@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+venv/
+logs/
+*.BIN
+terrain/
+*.parm
+*.tlog
+*.raw
+*.sdp
+metadata_cache/
+params/ardupilot/

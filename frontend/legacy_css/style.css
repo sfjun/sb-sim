@@ -1,0 +1,315 @@
+/* =========================================================================
+   style.css - 메인 관제 UI 마스터 레이아웃 및 공통 컴포넌트 스타일
+   ========================================================================= */
+
+/* 1. 기본 레이아웃 */
+body {
+    background-color: #0b141a;
+    color: #e2e8f0;
+    font-family: 'Pretendard', sans-serif;
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    height: 100vh;
+    max-height: 100vh;
+    padding: 20px;
+    box-sizing: border-box;
+    overflow: hidden;
+}
+
+.content {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    gap: 12px;
+    flex: 1;
+    width: 100%;
+    height: calc(100% - 40px);
+    min-height: 0;
+    overflow: hidden;
+}
+
+/* 2. 좌/중/우 패널 구조 (초기 크기 단일 관리) */
+.panel {
+    background: #0f172a;
+    border: 1px solid #1e293b;
+    border-radius: 8px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    position: relative;
+    min-width: 0;
+    min-height: 0;
+    height: 100%;
+}
+
+.left {
+    flex: 0 0 auto;
+    width: 340px;
+    min-width: 200px;
+    min-height: 400px;
+}
+
+.center {
+    flex: 1 1 250px;
+    min-width: 220px;
+    min-height: 400px;
+    overflow: hidden;
+}
+
+.right {
+    flex: 0 0 auto;
+    width: 430px;
+    min-width: 300px;
+    min-height: 500px;
+}
+
+/* 3. 타이포그래피 */
+h3 {
+    color: #94a3b8;
+    font-size: 14px;
+    margin: 0 0 15px 0;
+}
+
+.data-text {
+    color: #38bdf8;
+    font-size: 18px;
+    font-weight: bold;
+}
+
+/* 4. 입력창 및 공통 버튼 */
+input[type="text"] {
+    background: #1e293b;
+    color: #e2e8f0;
+    border: 1px solid #334155;
+    border-radius: 5px;
+    padding: 8px 10px;
+    margin-bottom: 6px;
+    width: 100%;
+    box-sizing: border-box;
+    font-size: 10pt;
+}
+
+button {
+    background: #1e293b;
+    color: #e2e8f0;
+    border: 1px solid #334155;
+    border-radius: 5px;
+    padding: 9px;
+    margin-bottom: 6px;
+    cursor: pointer;
+    font-weight: bold;
+    font-size: 10pt;
+    transition: background 0.2s;
+}
+
+button:hover:not(:disabled) {
+    background: #334155;
+}
+
+button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.left button {
+    width: 100%;
+}
+
+.btn-green  { background: #16a34a; border: none; }
+.btn-green:hover:not(:disabled)  { background: #15803d; }
+
+.btn-red    { background: #dc2626; border: none; }
+.btn-red:hover:not(:disabled)    { background: #b91c1c; }
+
+.btn-orange { background: #ea580c; border: none; }
+.btn-orange:hover:not(:disabled) { background: #c2410c; }
+
+.btn-blue   { background: #0284c7; border: none; }
+.btn-blue:hover:not(:disabled)   { background: #0369a1; }
+
+.btn-gray   { background: #475569; border: none; }
+.btn-gray:hover:not(:disabled)   { background: #334155; }
+
+/* 5. 중앙 패널 - 탭 및 비디오 영역 */
+.tabs {
+    display: flex;
+    gap: 5px;
+    margin-bottom: -1px;
+    flex-shrink: 0;
+}
+
+.tab-btn {
+    width: auto !important;
+    padding: 8px 15px;
+    margin-bottom: 0 !important;
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+    background: #0b141a;
+    color: #94a3b8;
+    font-size: 10pt;
+    border: 1px solid transparent;
+}
+
+.tab-btn.active {
+    background: #0f172a;
+    color: #38bdf8;
+    border: 1px solid #1e293b;
+    border-bottom: 3px solid #38bdf8;
+}
+
+.sub-tab-btn {
+    background: #0b141a;
+    color: #94a3b8;
+    border: 1px solid #1e293b;
+    cursor: pointer;
+    font-weight: bold;
+    border-radius: 4px 4px 0 0;
+    transition: background 0.2s;
+    width: auto;
+}
+
+.sub-tab-btn.active {
+    background: #0f172a !important;
+    color: #38bdf8 !important;
+    border-bottom: 2px solid #38bdf8 !important;
+}
+
+.tab-view {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+}
+
+.center .video-container {
+    background-color: #000;
+    flex: 1;
+    min-height: 200px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 0 5px 5px 5px;
+    border: 1px solid #1e293b;
+    margin-bottom: 10px;
+    overflow: hidden;
+    position: relative;
+}
+
+#video-canvas {
+    width: 100%;
+    height: 100%;
+    object-fit: fill;
+}
+
+.center > div:last-child {
+    flex-shrink: 0;
+    height: 170px;
+    display: flex;
+    flex-direction: column;
+}
+
+/* 6. 로그 및 채팅 영역 */
+#log-area,
+#chat-log-area {
+    background: #0b141a;
+    border: 1px solid #1e293b;
+    color: #cbd5e1;
+    font-family: 'Consolas', monospace;
+    padding: 8px;
+    flex: 1;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow-y: auto !important;
+    border-radius: 0 4px 4px 4px;
+    font-size: 10pt;
+    box-sizing: border-box;
+}
+
+#chat-log-area {
+    margin-bottom: 6px;
+}
+
+/* 7. AI 위험도 바 및 영상 HUD 오버레이 */
+.risk-row {
+    display: flex;
+    align-items: center;
+    margin-bottom: 5px;
+    font-size: 9.5pt;
+    color: #cbd5e1;
+}
+
+.risk-label {
+    width: 55px;
+}
+
+.progress-bg {
+    flex: 1;
+    background-color: #1e293b;
+    height: 8px;
+    border-radius: 4px;
+    overflow: hidden;
+}
+
+.progress-fill {
+    height: 100%;
+    border-radius: 5px;
+    transition: width 0.5s ease;
+}
+
+.ai-video-overlay {
+    position: absolute;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(15, 23, 42, 0.85);
+    color: #f87171;
+    padding: 6px 16px;
+    border-radius: 4px;
+    font-size: 13px;
+    font-weight: bold;
+    z-index: 1000;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+    pointer-events: none;
+    white-space: nowrap;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.3s ease-in-out, visibility 0.3s;
+}
+
+.ai-video-overlay.active {
+    opacity: 1;
+    visibility: visible;
+}
+
+.ai-person-tag {
+    position: absolute;
+    background: rgba(239, 68, 68, 0.9);
+    color: #ffffff;
+    padding: 2px 6px;
+    font-size: 11px;
+    font-weight: bold;
+    border-radius: 4px;
+    pointer-events: none;
+    white-space: nowrap;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+    transform: translate(-50%, -100%);
+    z-index: 50;
+    transition: all 0.1s ease-out;
+}
+
+/* 8. 반응형 날씨 바 */
+@media (max-width: 1350px) {
+    #weather-info {
+        gap: 12px !important;
+        padding: 8px 15px !important;
+    }
+
+    #weather-info > div {
+        flex-direction: column;
+        justify-content: center;
+        gap: 3px !important;
+        font-size: 0.85rem;
+    }
+}

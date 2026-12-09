@@ -1,0 +1,63 @@
+text
+====================================================================================================
+ [Phase 1. 사전 빌드 단계 (개발자 1회 실행 — 오프라인 정적 스키마 구축)]
+====================================================================================================
+  [T1] backend/config/metadata_cache/ardupilot_quadcopter.json
+       ├── 생성 시점: 메타데이터 최초 수집 또는 펌웨어 업데이트 시
+       ├── 담당 코드: backend/config/param_metadata.py  ➔ OfficialMetadataService.get_metadata()
+       └── 주요 내용: 공식 apm.pdef.xml 파싱 결과 (default, min/max, unit, values, bitmask, 영문 설명)
+
+  [T2] backend/config/metadata_cache/ardupilot_quadcopter_ko.json
+       ├── 생성 시점: [T1] 파일 생성 직후
+       ├── 담당 코드: scripts/translate_params.py  ➔ fill_all_korean_offline()
+       └── 주요 내용: 영문 설명을 드론 전문 용어 사전으로 번역한 한국어 설명 캐시
+
+  [T3] frontend/static/data/param_schema_ardupilot.json
+       ├── 생성 시점: [T1] + [T2] 완료 후 프론트엔드 배포 전
+       ├── 담당 코드: scripts/build_static_param_schema.py  ➔ build_static_schema()
+       └── 주요 내용: [T1]+[T2] 병합 + Step 0~5 선·후행 계층 + SETTING/MEASURE 분류 + 시스템 보호 태깅
+
+====================================================================================================
+ [Phase 2. 기체 연결 단계 (기체 연결 시 백엔드 자동 실행)]
+====================================================================================================
+  (실시간 식별) autopilot, frame_name, firmware_version, serial_id 추출
+       └── 담당 코드: backend/vehicles/drone_factory.py  ➔ get_drone_handler()
+                      backend/drone_manager.py  ➔ DroneManager.run()
+
+  [T4] backend/params/{펌웨어}/{버전}/{프레임}/{시리얼UID}/v0.0.0-default.json
+       ├── 생성 시점: 해당 시리얼(UID)의 기체가 최초 연결되어 초기 파라미터(990개) 수신 직후
+       ├── 담당 코드: backend/param_manager.py  ➔ ParamManager.ensure_default_snapshot()
+       │              backend/config/param_metadata.py  ➔ build_mingled_default_snapshot()
+       └── 주요 내용: 기체 실제 초기값 + 공식 메타데이터([T1]) + 캘리브레이션 보호 플래그 융합 기준본 (삭제 불가)
+
+====================================================================================================
+ [Phase 3. UI 로드 및 현장 실측·변경 단계 (웹 브라우저 런타임)]
+====================================================================================================
+  (메모리 병합) [T3] 정적 스키마 + 기체 실시간 값(svParams) + 안전 부등식 실시간 검증
+       └── 담당 코드: frontend/static/legacy_js/qgc_setup.js
+                      ├── svLoadStaticSchema() / svSyncMetaProfiles()  ➔ 정적 스키마 및 메타 병합
+                      ├── svRenderIntegratedTree()  ➔ Step 0~5 계층 및 셋팅용/측정용 UI 렌더링
+                      ├── svOpenMeasureModal()  ➔ RC PWM 캡처 · 배터리 역산 · 센서 6면 · 호버링 스로틀 실측
+                      └── svValidateSafetyRules()  ➔ 8대 핵심 안전 부등식 실시간 검사
+
+====================================================================================================
+ [Phase 4. 버전 저장 · Git 기록 · 외부 파일 출력 단계 (사용자 저장/내보내기 클릭 시)]
+====================================================================================================
+  [T5] backend/params/{펌웨어}/{버전}/{프레임}/{시리얼UID}/v1.x.x_{태그}.json  (+ Git 커밋)
+       ├── 생성 시점: 사용자가 UI에서 [💾 버전 저장] 또는 외부 파일 Import 후 버전 등록 시
+       ├── 담당 코드: frontend/static/legacy_js/qgc_setup.js  ➔ svSaveVersionSnapshot()
+       │              backend/config/param_adapter.py  ➔ ParamAdapter.to_standard_json()
+       │              backend/param_manager.py  ➔ ParamManager.save_snapshot()
+       └── 주요 내용: 미적용(Dirty) 항목 자동 반영 + 당시 기체 상태(telemetry_snapshot) + 파라미터 저장 및 Git 커밋
+
+  [T6] backend/params/serial_aliases.json
+       ├── 생성 시점: 사용자가 기체 시리얼 번호에 별칭(예: 소방1호기)을 최초 등록·수정할 때
+       ├── 담당 코드: frontend/static/legacy_js/qgc_setup.js  ➔ svEditSerialAlias()
+       │              backend/param_manager.py  ➔ ParamManager.set_alias()
+       └── 주요 내용: { "FC_3200280001513330": "소방1호기" } 형태의 기체 식별 별칭 매핑
+
+  [T7] {기체_버전}.param / .params / .json  (사용자 로컬 PC 다운로드 파일)
+       ├── 생성 시점: 사용자가 UI에서 [📤 내보내기] 버튼 클릭 시
+       ├── 담당 코드: frontend/static/legacy_js/qgc_setup.js  ➔ svExportParamFile()
+       │              backend/config/param_adapter.py  ➔ ParamAdapter.to_raw_file()
+       └── 주요 내용: Mission Planner(.param), QGC(.params), 표준 JSON 포맷으로 변환된 백업 파일

@@ -1,0 +1,242 @@
+
+newmtl Reflective6C737D
+Kd  0.4235294 0.4509804 0.4901961
+Ks  0.8 0.8 0.8
+Ka  00 00 00
+d  01
+Ns  925
+illum 5
+
+
+
+
+newmtl Reflective16203E
+Kd  0.0862745 0.1254902 0.24313728
+Ks  0.8 0.8 0.8
+Ka  00 00 00
+d  01
+Ns  925
+illum 5
+
+
+
+
+newmtl Standard596D68
+Kd  0.34901964 0.42745096 0.40784316
+Ks  00 00 00
+Ka  00 00 00
+d  01
+Ns  00
+illum 2
+
+
+
+
+newmtl Standard6E979B
+Kd  0.4313725 0.59215696 0.6078432
+Ks  00 00 00
+Ka  00 00 00
+d  01
+Ns  00
+illum 2
+
+
+
+
+newmtl Standard131515
+Kd  0.074509808 0.08235294 0.08235294
+Ks  00 00 00
+Ka  00 00 00
+d  01
+Ns  00
+illum 2
+
+
+
+
+newmtl Reflective41A95C
+Kd  0.25490198 0.66274504 0.3607843
+Ks  0.8 0.8 0.8
+Ka  00 00 00
+d  01
+Ns  925
+illum 5
+
+
+
+
+newmtl Reflective000000
+Kd  00 00 00
+Ks  0.8 0.8 0.8
+Ka  00 00 00
+d  01
+Ns  925
+illum 5
+
+
+
+
+newmtl ReflectiveD75B43
+Kd  0.8431374 0.35686276 0.26274512
+Ks  0.8 0.8 0.8
+Ka  00 00 00
+d  01
+Ns  925
+illum 5
+
+
+
+
+newmtl Reflective65669E
+Kd  0.39607848 0.4 0.6196079
+Ks  0.8 0.8 0.8
+Ka  00 00 00
+d  01
+Ns  925
+illum 5
+
+
+
+
+newmtl Reflective823990
+Kd  0.50980396 0.2235294 0.5647059
+Ks  0.8 0.8 0.8
+Ka  00 00 00
+d  01
+Ns  925
+illum 5
+
+
+
+
+newmtl Reflective5B9DEC
+Kd  0.35686276 0.6156863 0.9254901
+Ks  0.8 0.8 0.8
+Ka  00 00 00
+d  01
+Ns  925
+illum 5
+
+
+
+
+newmtl Reflective3A3074
+Kd  0.22745098 0.18823532 0.45490196
+Ks  0.8 0.8 0.8
+Ka  00 00 00
+d  01
+Ns  925
+illum 5
+
+
+
+
+newmtl ReflectiveE56077
+Kd  0.8980392 0.37647064 0.4666666
+Ks  0.8 0.8 0.8
+Ka  00 00 00
+d  01
+Ns  925
+illum 5
+
+
+
+
+newmtl ReflectiveABABAB
+Kd  0.67058824 0.67058824 0.67058824
+Ks  0.8 0.8 0.8
+Ka  00 00 00
+d  01
+Ns  925
+illum 5
+
+
+
+
+newmtl ReflectiveB1861A
+Kd  0.6941176 0.52549024 0.10196079
+Ks  0.8 0.8 0.8
+Ka  00 00 00
+d  01
+Ns  925
+illum 5
+
+
+
+
+newmtl Reflective7B5987
+Kd  0.48235296 0.34901964 0.52941176
+Ks  0.8 0.8 0.8
+Ka  00 00 00
+d  01
+Ns  925
+illum 5
+
+
+
+
+newmtl ReflectiveB07EA4
+Kd  0.690196 0.49411764 0.64313724
+Ks  0.8 0.8 0.8
+Ka  00 00 00
+d  01
+Ns  925
+illum 5
+
+
+
+
+newmtl ReflectiveA06D23
+Kd  0.627451 0.42745096 0.1372549
+Ks  0.8 0.8 0.8
+Ka  00 00 00
+d  01
+Ns  925
+illum 5
+
+
+
+
+newmtl ReflectiveDBEE11
+Kd  0.8588235 0.9333332 0.066666676
+Ks  0.8 0.8 0.8
+Ka  00 00 00
+d  01
+Ns  925
+illum 5
+
+
+
+
+newmtl Reflective404041
+Kd  0.2509804 0.2509804 0.25490198
+Ks  0.8 0.8 0.8
+Ka  00 00 00
+d  01
+Ns  925
+illum 5
+
+
+
+
+newmtl ReflectiveB2B5CE
+Kd  0.69803928 0.709804 0.80784304
+Ks  0.8 0.8 0.8
+Ka  00 00 00
+d  01
+Ns  925
+illum 5
+
+
+
+
+newmtl Standard613233
+Kd  0.38039216 0.19607844 0.2
+Ks  00 00 00
+Ka  00 00 00
+d  01
+Ns  00
+illum 2
+
+
+

@@ -1,0 +1,224 @@
+/* =========================================================================
+   🎮 가상 조종기 (3×3 십자패드 + 중앙 미니 스틱 + 비행 제어 버튼)
+   ========================================================================= */
+
+.virtual-gamepad {
+    position: fixed;
+    bottom: 70px;
+    left: 32px;
+    z-index: 9999;
+    background: #0f172a;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+    border-radius: 8px;
+    overflow: hidden;
+    background-clip: padding-box;
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+    width: auto;
+    margin: 0;
+    box-sizing: border-box;
+    user-select: none;
+}
+
+.gamepad-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    background: #1e293b;
+    padding: 6px 12px;
+    border-radius: 7px 7px 0 0;
+    cursor: grab;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.virtual-gamepad.collapsed .gamepad-header {
+    border-radius: 7px;
+    border-bottom: none;
+}
+
+.virtual-gamepad.hidden {
+    display: none !important;
+}
+
+.virtual-gamepad.collapsed .gamepad-body {
+    display: none;
+}
+
+.gamepad-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    background: rgba(30, 41, 59, 0.95);
+    padding: 6px 12px;
+    border-radius: 8px 8px 0 0;
+    cursor: grab;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+.gamepad-header:active {
+    cursor: grabbing;
+}
+
+.gamepad-title {
+    font-size: 12px;
+    font-weight: bold;
+    color: #e2e8f0;
+    white-space: nowrap;
+}
+
+.gamepad-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.gamepad-btn {
+    background: transparent;
+    border: none;
+    color: #94a3b8;
+    font-size: 16px;
+    cursor: pointer;
+    padding: 2px 8px;
+    margin: 0;
+    line-height: 1;
+    font-weight: bold;
+    transition: 0.2s;
+    width: auto;
+    border-radius: 4px;
+}
+.gamepad-btn:hover {
+    color: #38bdf8;
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.gamepad-body {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 20px;
+    padding: 12px 15px;
+}
+
+.pad-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.pad-label {
+    font-size: 11px;
+    color: #94a3b8;
+    margin-bottom: 8px;
+    font-weight: bold;
+    white-space: nowrap;
+    text-align: center;
+}
+
+.d-pad {
+    display: grid;
+    grid-template-columns: repeat(3, 28px);
+    grid-template-rows: repeat(3, 28px);
+    gap: 4px;
+}
+
+.pad-btn {
+    background: #1e293b;
+    color: #cbd5e1;
+    border: 1px solid #334155;
+    border-radius: 6px;
+    margin: 0 !important;
+    padding: 0;
+    font-size: 11px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    cursor: pointer;
+    transition: all 0.1s ease;
+    box-shadow: 0 3px 5px rgba(0, 0, 0, 0.3);
+}
+
+.pad-btn:hover {
+    background: #27374d;
+    color: #38bdf8;
+    border-color: #38bdf8;
+}
+
+.pad-btn:active,
+.pad-btn.active {
+    background: #0ea5e9;
+    color: #ffffff;
+    border-color: #0284c7;
+    transform: scale(0.92) translateY(1px);
+    box-shadow: inset 0 3px 6px rgba(0, 0, 0, 0.5);
+}
+
+/* 중앙 미니 조이스틱 */
+.joy-container-mini {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    min-width: 28px;
+    min-height: 28px;
+    background: rgba(255, 255, 255, 0.08);
+    border-radius: 50%;
+    border: 1px solid #334155;
+    touch-action: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: grab;
+}
+.joy-container-mini:active {
+    cursor: grabbing;
+}
+
+.joy-stick-mini {
+    position: absolute;
+    width: 14px;
+    height: 14px;
+    background: linear-gradient(145deg, #38bdf8, #2563eb);
+    border-radius: 50%;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5), inset 0 1px 2px rgba(255, 255, 255, 0.3);
+    pointer-events: none;
+    transition: transform 0.05s ease-out;
+}
+
+/* 중앙 비행 제어 버튼 영역 */
+.pad-center-controls {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    width: 84px;
+    flex-shrink: 0;
+}
+
+.pad-center-controls button {
+    padding: 6px 0 !important;
+    font-size: 10.5px !important;
+    margin: 0 !important;
+    width: 100%;
+    border-radius: 4px !important;
+    transition: all 0.1s ease;
+    box-shadow: 0 3px 5px rgba(0, 0, 0, 0.3);
+}
+
+.pad-center-controls button:active {
+    transform: scale(0.92) translateY(1px);
+    box-shadow: inset 0 3px 6px rgba(0, 0, 0, 0.5);
+}
+
+/* 비상 정지 (KILL) 버튼 강조 */
+.pad-center-controls .btn-kill {
+    background: #7f1d1d;
+    border: 1px solid #ef4444;
+    color: #fecaca;
+}
+.pad-center-controls .btn-kill:hover {
+    background: #991b1b;
+    color: #ffffff;
+}

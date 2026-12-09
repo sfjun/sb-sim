@@ -1,0 +1,80 @@
+/* =========================================================================
+   COMMAND CHAT 전용 스타일
+   ========================================================================= */
+
+#chat-log-area {
+    flex: 1;
+    background: #0b141a;
+    border: 1px solid #1e293b;
+    color: #cbd5e1;
+    font-family: "Consolas", monospace;
+    padding: 10px;
+    overflow-y: auto;
+    border-radius: 0 4px 4px 4px;
+    font-size: 10pt;
+    margin-bottom: 6px;
+    min-height: 120px;
+}
+
+.chat-message {
+    display: flex;
+    flex-direction: column;
+    width: fit-content;
+    max-width: 78%;
+    padding: 7px 10px;
+    margin: 6px 0;
+    border-radius: 8px;
+    word-break: break-word;
+    line-height: 1.4;
+    box-sizing: border-box;
+}
+
+.chat-message.sent {
+    margin-left: auto;
+    background: #1d4ed8;
+    color: white;
+    border-bottom-right-radius: 2px;
+}
+
+.chat-message.received {
+    margin-right: auto;
+    background: #1e293b;
+    color: #e2e8f0;
+    border: 1px solid #334155;
+    border-bottom-left-radius: 2px;
+}
+
+.chat-message.system {
+    margin-left: auto;
+    margin-right: auto;
+    background: rgba(14, 165, 233, 0.10);
+    color: #38bdf8;
+    border: 1px solid rgba(56, 189, 248, 0.25);
+    text-align: center;
+    max-width: 95%;
+}
+
+.chat-meta {
+    font-size: 9px;
+    opacity: 0.65;
+    margin-bottom: 3px;
+}
+
+.chat-text {
+    font-size: 13px;
+}
+
+#chat-input {
+    flex: 1;
+    margin-bottom: 0;
+    background: #0f172a;
+    border: 1px solid #334155;
+    color: white;
+    padding: 8px;
+    outline: none;
+    border-radius: 4px;
+}
+
+#chat-input:focus {
+    border-color: #38bdf8;
+}

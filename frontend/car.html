@@ -1,0 +1,101 @@
+<!-- car.html -->
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>출동 소방차</title>
+
+    <link rel="stylesheet" href="/static/legacy_css/style.css">
+    <link rel="stylesheet" href="/static/legacy_css/chat.css">
+    <link rel="icon" href="data:,">
+</head>
+
+<body>
+    <div class="header" style="display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 8px 0; margin-bottom: 10px;">
+        <!-- 좌측: 브랜드 로고(상단) + 출동 소방차 타이틀(하단) 세로 묶음 -->
+        <div style="display: flex; flex-direction: column; align-items: flex-start; gap: 4px;">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 284 44" height="24" fill="none" aria-label="SunBee systems" style="display: block;">
+                <g fill="#F1F5F9" transform="translate(0, 5) skewX(-11) scale(0.54)">
+                    <path d="M14 10 H48 L45 17 H17 V24 H44 A6 6 0 0 1 50 30 V38 A6 6 0 0 1 44 44 H8 L11 37 H41 V30 H12 A6 6 0 0 1 6 24 V16 A6 6 0 0 1 14 10 Z" />
+                    <path d="M58 20 H67 V37 H85 V20 H94 V38 A6 6 0 0 1 88 44 H64 A6 6 0 0 1 58 38 V20 Z" />
+                    <path d="M102 20 H132 A6 6 0 0 1 138 26 V44 H129 V27 H111 V44 H102 V20 Z" />
+                    <path d="M146 10 H178 A6 6 0 0 1 184 16 V23 A4 4 0 0 1 180 27 A4 4 0 0 1 184 31 V38 A6 6 0 0 1 178 44 H146 V10 Z M155 17 V24 H175 V17 H155 Z M155 30 V37 H175 V30 H155 Z" />
+                    <path d="M198 20 H220 A6 6 0 0 1 226 26 V34 H201 V37 H225 V44 H198 A6 6 0 0 1 192 38 V26 A6 6 0 0 1 198 20 Z M201 26 V29 H217 V26 H201 Z" />
+                    <path d="M238 20 H260 A6 6 0 0 1 266 26 V34 H241 V37 H265 V44 H238 A6 6 0 0 1 232 38 V26 A6 6 0 0 1 238 20 Z M241 26 V29 H257 V26 H241 Z" />
+                </g>
+
+                <line x1="155.5" y1="9" x2="150.5" y2="35" stroke="#64748B" stroke-width="2" stroke-linecap="round" />
+
+                <g fill="#CBD5E1" transform="translate(167, 15) skewX(-11) scale(0.46, 0.50)">
+                    <path d="M4 4 H24 A4 4 0 0 1 28 8 V10 H22 V9 H6 V13 H24 A4 4 0 0 1 28 17 V21 A4 4 0 0 1 24 25 H4 A4 4 0 0 1 0 21 V19 H6 V20 H22 V17 H4 A4 4 0 0 1 0 13 V8 A4 4 0 0 1 4 4 Z" />
+                    <path d="M36 4 H43 L50 18 L57 4 H64 L51 31 H44 L47 24 L36 4 Z" />
+                    <path d="M74 4 H94 A4 4 0 0 1 98 8 V10 H92 V9 H76 V13 H94 A4 4 0 0 1 98 17 V21 A4 4 0 0 1 94 25 H74 A4 4 0 0 1 70 21 V19 H76 V20 H92 V17 H74 A4 4 0 0 1 70 13 V8 A4 4 0 0 1 74 4 Z" />
+                    <path d="M112 0 H118 V4 H126 V9 H118 V20 H126 V25 H116 A4 4 0 0 1 112 21 V9 H106 V4 H112 V0 Z" />
+                    <path d="M138 4 H158 A4 4 0 0 1 162 8 V16 H140 V20 H161 V25 H138 A4 4 0 0 1 134 21 V8 A4 4 0 0 1 138 4 Z M140 9 V12 H156 V9 H140 Z" />
+                    <path d="M172 4 H206 A4 4 0 0 1 210 8 V25 H204 V9 H194 V25 H188 V9 H178 V25 H172 V4 Z" />
+                    <path d="M224 4 H244 A4 4 0 0 1 248 8 V10 H242 V9 H226 V13 H244 A4 4 0 0 1 248 17 V21 A4 4 0 0 1 244 25 H224 A4 4 0 0 1 220 21 V19 H226 V20 H242 V17 H224 A4 4 0 0 1 220 13 V8 A4 4 0 0 1 224 4 Z" />
+                </g>
+            </svg>
+
+            <h1 style="margin: 0; font-size: 1.5rem; line-height: 1.2;">🚒 출동 소방차</h1>
+        </div>
+
+        <!-- 우측: 수동 연결 및 상태 표시 -->
+        <div style="display: flex; align-items: center; gap: 12px; flex-shrink: 0;">
+            <button onclick="connectWebSocket()"
+                style="padding: 6px 12px; background: #0284c7; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 13px; white-space: nowrap;">
+                📡 수동 연결
+            </button>
+
+            <div id="status-label" class="status-label" style="margin: 0; font-size: 14px; white-space: nowrap;">
+                상태: 연결 끊김 🔴
+            </div>
+        </div>
+    </div>
+
+    <div class="content">
+        <div class="center panel">
+            <div class="tabs">
+                <button class="tab-btn active" onclick="switchVideoTab('RGB', this)">RGB LIVE</button>
+                <button class="tab-btn" onclick="switchVideoTab('THERMAL', this)">THERMAL</button>
+                <button class="tab-btn" onclick="switchVideoTab('AI_OVERLAY', this)">AI OVERLAY</button>
+            </div>
+
+            <div class="video-container">
+                <canvas id="video-canvas"></canvas>
+            </div>
+
+            <div style="display:flex; flex-direction:column; flex:1; min-height:180px;">
+                <div id="view-chat" class="chat-container"
+                    style="display: flex; flex-direction: column; flex: 1; height: 100%;">
+                    <div id="chat-log-area"
+                        style="flex: 1; overflow-y: auto; padding: 10px; margin-bottom: 4px; border: 1px solid #1e293b; border-radius: 4px; background: #0b141a;">
+                    </div>
+
+                    <div class="chat-input-area" style="display: flex; gap: 5px; margin-bottom: 0;">
+                        <input type="text" id="chat-input" placeholder="관제 메시지 입력..."
+                            onkeypress="if(event.key==='Enter') sendChat()"
+                            style="flex: 1; height: 34px; box-sizing: border-box; padding: 0 10px; margin: 0; background: #0f172a; color: white; border: 1px solid #334155; border-radius: 4px; outline: none; font-size: 13px;">
+                        <button onclick="sendChat()"
+                            style="height: 34px; box-sizing: border-box; padding: 0 15px; margin: 0; background: #0284c7; color: white; border: none; cursor: pointer; border-radius: 4px; font-weight: bold; font-size: 13px; line-height: 1;">전송</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 분리된 모듈 JS -->
+    <script src="/static/legacy_js/gcs_client.js"></script>
+    <script src="/static/legacy_js/chat_manager.js"></script>
+
+    <script>
+        window.addEventListener('beforeunload', function (e) {
+            e.preventDefault();
+            e.returnValue = '';
+        });
+    </script>
+</body>
+
+</html>

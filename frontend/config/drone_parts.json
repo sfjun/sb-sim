@@ -1,0 +1,17 @@
+{
+  "modelUrl": "/static/assets/hexa.glb",
+  "propPrefixes": ["prop-"],
+  "parts": {
+    "ALL": {
+      "title": "전체 기체 핵심 파라미터",
+      "desc": "시동 및 안전 설정 파라미터",
+      "prefixes": ["ARMING_", "COM_", "FS_", "SYS_"]
+    },
+    "MOTOR": {
+      "title": "모터 & 프로펠러",
+      "desc": "출력 및 PWM 설정 파라미터",
+      "keywords": ["prop", "motor", "esc"],
+      "prefixes": ["MOT_", "PWM_", "MC_", "SERVO"]
+    }
+  }
+}
