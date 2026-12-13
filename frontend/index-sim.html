@@ -259,11 +259,7 @@
                 style="background: #0f172a; color: #f8fafc; border: 1px solid #334155; padding: 8px 14px; border-radius: 6px; font-size: 14px; font-weight: bold; min-width: 150px; cursor: pointer; outline: none;">
                 <option value="sejong" selected>세동드론</option>
             </select>
-
-            <!-- 2번 Select Box -->
-            <select id="drone-line-select" onchange="window.onSelectDroneLine(this.value)"
-                style="background: #0f172a; color: #38bdf8; border: 1px solid #334155; padding: 8px 14px; border-radius: 6px; font-size: 14px; font-weight: bold; min-width: 150px; cursor: pointer; outline: none;">
-            </select>
+            
         </div>
 
         <div id="weather-info"
@@ -387,7 +383,7 @@
                     ◀
                 </button>
 
-                <div class="sidebar-title">🚁 GCS 스마트 웨이포인트 관제</div>
+                <div class="sidebar-title">🚁비행포트검색</div>
 
                 <!-- 1. 장소/주소 통합 검색 -->
                 <div class="search-box-container">
@@ -414,6 +410,15 @@
                     </div>
                 </div>
 
+                <!-- 검색창(.search-box-container) 닫는 </div> 바로 아래에 추가 -->
+                <div style="margin-bottom: 8px; width: 100%;">
+                    <select id="drone-line-select"
+                        style="width: 100%; background: #020617; color: #38bdf8; border: 1px solid #334155; padding: 5px 8px; border-radius: 5px; font-size: 11.5px; font-weight: 700; cursor: pointer; outline: none;">
+                        
+                    </select>
+                </div>
+
+
                 <!-- 2. 레이어 및 고도 최적화 옵션 -->
                 <div id="gcs_optimize_checkbox_wrapper">
                     <label>
@@ -421,9 +426,9 @@
                         <span>차도·인도 장애물 레이어</span>
                     </label>
                     <label>
-                        <input type="checkbox" id="gcs_streetlight_check" checked
-                            onchange="toggleStreetlightPoiLayer(this.checked)" />
-                        <span>소방차 전용구역 표시</span>
+                        <input type="checkbox" id="gcs_test_course_check" checked
+                            onchange="window.toggleTestCourseLayer(this.checked)" />
+                        <span>시험장 규격표시</span>
                     </label>
                     <label for="gcs_use_optimize_check">
                         <input type="checkbox" id="gcs_use_optimize_check" checked
@@ -434,8 +439,73 @@
 
                 <!-- 3. 스크롤 통합 영역: 비행노드 리스트 -> 여유 여백 -> 경로 최적화 & 인라인 옵션 -> HUD & 다운로드 -->
                 <div class="gcs-scroll-body">
-                    <div class="gcs-section-label">📋 비행노드 리스트 (실시간 편집)</div>
+                    <div class="gcs-section-label">📋포트리스트</div>
                     <div id="wp_list_container"></div>
+
+                    <!-- 분리된 Home(포트 설정) 카드 정적 레이아웃 템플릿 -->
+                    <template id="gcs-home-card-template">
+                        <!-- 1줄: 포트명 입력창 + 저장/삭제 버튼 -->
+                        <div style="display:flex; align-items:center; justify-content:space-between; gap:4px; margin-bottom:6px;">
+                            <span style="color:#facc15; font-weight:800; font-size:11px; white-space:nowrap;">포트명:</span>
+                            <input type="text" id="gcs_port_name_input" placeholder="포트명 입력..."
+                                style="flex:1; min-width:0; background:#020617; color:#ffffff; border:1px solid #475569; border-radius:4px; padding:3px 6px; font-size:11px; font-weight:700; outline:none;">
+                            <button type="button" class="gcs-home-save-btn"
+                                style="background:#f1c40f; color:#000; border:none; border-radius:4px; padding:3px 7px; font-size:10.5px; font-weight:800; cursor:pointer; white-space:nowrap;">
+                                💾 저장
+                            </button>
+                            <button type="button" class="gcs-home-delete-btn"
+                                style="background:#dc2626; color:#fff; border:none; border-radius:4px; padding:3px 7px; font-size:10.5px; font-weight:800; cursor:pointer; white-space:nowrap;">
+                                🗑️ 삭제
+                            </button>
+                        </div>
+
+                        <!-- 2줄: 기체헤딩 실시간 조절창 (포트명 바로 아래 배치) -->
+                        <div style="display:flex; align-items:center; justify-content:space-between; background:#0f172a; border:1px solid #334155; border-radius:4px; padding:4px 8px; margin-bottom:6px; font-size:11px;">
+                            <div style="display:flex; align-items:center; gap:5px;">
+                                <span style="color:#94a3b8; font-weight:700;">기체헤딩:</span>
+                                <span id="gcs_port_heading_dir" style="color:#facc15; font-weight:800; font-family:Consolas, monospace;">N</span>
+                            </div>
+                            <div style="display:flex; align-items:center; gap:4px;">
+                                <button type="button" onclick="window.adjustPortCamera('heading', -5)" style="background:#1e293b; color:#fff; border:1px solid #475569; border-radius:3px; width:20px; height:20px; cursor:pointer; font-size:10px; padding:0;">▼</button>
+                                <input type="number" id="gcs_port_cam_heading" min="0" max="359" onchange="window.adjustPortCamera('heading', 0, this.value)"
+                                    style="width:46px; background:#020617; color:#facc15; border:1px solid #334155; border-radius:3px; text-align:right; font-weight:700; font-size:11px; padding:2px 4px;">
+                                <span style="color:#94a3b8;">°</span>
+                                <button type="button" onclick="window.adjustPortCamera('heading', 5)" style="background:#1e293b; color:#fff; border:1px solid #475569; border-radius:3px; width:20px; height:20px; cursor:pointer; font-size:10px; padding:0;">▲</button>
+                            </div>
+                        </div>
+
+                        <!-- 3줄: X, Y 좌표 + 지면고도 표기 -->
+                        <div style="display:flex; align-items:center; justify-content:space-between; font-size:10.5px; color:#cbd5e1; background:rgba(2,6,23,0.65); padding:4px 6px; border-radius:4px; margin-bottom:6px; font-family:Consolas, monospace;">
+                            <span class="tpl-home-coords">X: 0.00000, Y: 0.00000</span>
+                            <span class="tpl-home-ground-alt" style="color:#38bdf8; font-weight:700;">지면고도: 0m</span>
+                        </div>
+
+                        <!-- 4줄: 카메라 높이 & 각도 실시간 조절창 -->
+                        <div style="display:flex; flex-direction:column; gap:5px; font-size:11px;">
+                            <div style="display:flex; align-items:center; justify-content:space-between; background:#0f172a; border:1px solid #334155; border-radius:4px; padding:4px 8px;">
+                                <span style="color:#94a3b8; font-weight:700;">카메라 높이:</span>
+                                <div style="display:flex; align-items:center; gap:4px;">
+                                    <button type="button" onclick="window.adjustPortCamera('height', -2)" style="background:#1e293b; color:#fff; border:1px solid #475569; border-radius:3px; width:20px; height:20px; cursor:pointer; font-size:10px; padding:0;">▼</button>
+                                    <input type="number" id="gcs_port_cam_height" onchange="window.adjustPortCamera('height', 0, this.value)"
+                                        style="width:46px; background:#020617; color:#34d399; border:1px solid #334155; border-radius:3px; text-align:right; font-weight:700; font-size:11px; padding:2px 4px;">
+                                    <span style="color:#94a3b8;">m</span>
+                                    <button type="button" onclick="window.adjustPortCamera('height', 2)" style="background:#1e293b; color:#fff; border:1px solid #475569; border-radius:3px; width:20px; height:20px; cursor:pointer; font-size:10px; padding:0;">▲</button>
+                                </div>
+                            </div>
+
+                            <div style="display:flex; align-items:center; justify-content:space-between; background:#0f172a; border:1px solid #334155; border-radius:4px; padding:4px 8px;">
+                                <span style="color:#94a3b8; font-weight:700;">각도:</span>
+                                <div style="display:flex; align-items:center; gap:4px;">
+                                    <button type="button" onclick="window.adjustPortCamera('pitch', -2)" style="background:#1e293b; color:#fff; border:1px solid #475569; border-radius:3px; width:20px; height:20px; cursor:pointer; font-size:10px; padding:0;">▼</button>
+                                    <input type="number" id="gcs_port_cam_pitch" onchange="window.adjustPortCamera('pitch', 0, this.value)"
+                                        style="width:46px; background:#020617; color:#38bdf8; border:1px solid #334155; border-radius:3px; text-align:right; font-weight:700; font-size:11px; padding:2px 4px;">
+                                    <span style="color:#94a3b8;">°</span>
+                                    <button type="button" onclick="window.adjustPortCamera('pitch', 2)" style="background:#1e293b; color:#fff; border:1px solid #475569; border-radius:3px; width:20px; height:20px; cursor:pointer; font-size:10px; padding:0;">▲</button>
+                                </div>
+                            </div>
+                        </div>
+                    </template>
+
 
                     <!-- 비행경로 최적화 실행 버튼 -->
                     <button type="button"
@@ -450,10 +520,12 @@
                 </div>
             </div>
 
-            <div id="gcs_context_menu">
-                <div>🛸 홈 설정</div>
-                <div>📍 경유지 추가</div>
-                <div>🎯 목적지 설정</div>
+            <!-- index-sim.html 내 우클릭 컨텍스트 메뉴 부분 -->
+            <div id="gcs_context_menu" style="display:none; position:fixed; background:#1e293b; border:1px solid #38bdf8; border-radius:6px; padding:4px 0; min-width:155px; box-shadow:0 8px 20px rgba(0,0,0,0.6); z-index:999999;">
+                <div id="ctx_menu_home" style="padding:8px 14px; color:#facc15; font-size:13px; font-weight:bold; cursor:pointer; border-bottom:1px solid #334155;">🏠홈 설정</div>
+                <div id="ctx_menu_port" style="padding:8px 14px; color:#38bdf8; font-size:13px; font-weight:bold; cursor:pointer; border-bottom:1px solid #334155;">🛸새포트 추가</div>
+                <div id="ctx_menu_wp" style="padding:8px 14px; color:#e2e8f0; font-size:13px; cursor:pointer; border-bottom:1px solid #334155;">📍경유지 추가</div>
+                <div id="ctx_menu_dest" style="padding:8px 14px; color:#f87171; font-size:13px; font-weight:bold; cursor:pointer;">🎯목적지 설정</div>
             </div>
 
             <div id="gcs_internal_hud_container" style="position: fixed; right: 20px; bottom: 20px; width: 380px; height: auto; min-height: 280px; z-index: 10000; background: rgba(16, 23, 41, 0.95); border: 1px solid #2c3e50; border-radius: 6px; box-shadow: 0 4px 20px rgba(0,0,0,0.5); overflow: hidden; display: none;">

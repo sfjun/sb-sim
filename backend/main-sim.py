@@ -32,6 +32,7 @@ from fastapi.responses import JSONResponse
 import re
 from fastapi.responses import StreamingResponse
 
+
 def cleanup_old_logs(log_dir="logs", max_files=50):
     if not os.path.exists(log_dir):
         return
@@ -247,6 +248,9 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+from routers import gcs_storage
+app.include_router(gcs_storage.router)
 
 class ParamUpdateReq(BaseModel):
     param_id: str
