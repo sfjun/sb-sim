@@ -73,34 +73,67 @@ window.gcsBlockRadarClearFlag = true;
 window.gcsIsSubsequentFlightActive = false;
 
 // =========================================================================
-// 3. 초기 위치 설정 (서버 DB 연동은 sim-manager.js에서 전담) 및 3D 지도 기동
+// 3. 초기 위치 설정 (DB 홈카드 선행 로드 후 단 1회 VWorld 지도 기동 - 하드코딩 제거)
 // =========================================================================
 var initHeadingDeg = 0;
-var initPitchDeg = -30;
-var NANGOK_LON = 127.289;
-var NANGOK_LAT = 36.480;
-var NANGOK_INIT_ALT = 500;
+var initPitchDeg = -35;
+var NANGOK_LON = 127.8;
+var NANGOK_LAT = 36.5;
+var NANGOK_INIT_ALT = 250000;
 var currentPlaceName = "";
 var initCamLon = NANGOK_LON;
 var initCamLat = NANGOK_LAT;
+window._gcsVWorldMapStarted = false;
 
-gcsInitializeVWorldMap();
-
-// map_3d.js -> gcsInitializeVWorldMap() 내부
-function gcsInitializeVWorldMap() {
+window.gcsInitializeVWorldMap = function (bootHomePort) {
+    if (window._gcsVWorldMapStarted) return;
     if (typeof vw === "undefined" || !vw || typeof vw.Map !== "function") {
-        setTimeout(gcsInitializeVWorldMap, 100);
+        setTimeout(function () { window.gcsInitializeVWorldMap(bootHomePort); }, 100);
         return;
     }
+    window._gcsVWorldMapStarted = true;
 
-    // VWorld SDK 필수 조건: initPosition이 null이면 '초기 지도 위치 설정이 필요합니다' 경고창 발생
-    var safeLon = (initCamLon !== null && !isNaN(initCamLon)) ? initCamLon : 127.289;
-    var safeLat = (initCamLat !== null && !isNaN(initCamLat)) ? initCamLat : 36.480;
-    var safeAlt = (NANGOK_INIT_ALT !== null && !isNaN(NANGOK_INIT_ALT)) ? NANGOK_INIT_ALT : 500;
+    var safeLon = 127.8;
+    var safeLat = 36.5;
+    var safeAlt = 250000;
+    var safeHdg = 0;
+    var safePitch = -89;
+
+    if (bootHomePort && !isNaN(parseFloat(bootHomePort.lon)) && !isNaN(parseFloat(bootHomePort.lat))) {
+        var pLon = parseFloat(bootHomePort.lon);
+        var pLat = parseFloat(bootHomePort.lat);
+        var floorH = parseFloat(bootHomePort.roofBase || bootHomePort.alt || 0);
+
+        // 홈카드 DB에 저장된 카메라 높이·각도·헤딩 그대로 사용
+        var camH = parseFloat(bootHomePort.camHeight !== undefined ? bootHomePort.camHeight : (bootHomePort.cam_height || 26));
+        var camP = Math.abs(parseFloat(bootHomePort.camPitch !== undefined ? bootHomePort.camPitch : (bootHomePort.cam_pitch_deg || 27)));
+        safeHdg = parseFloat(bootHomePort.heading_deg !== undefined ? bootHomePort.heading_deg : (bootHomePort.cam_heading_deg || 0));
+        safePitch = -Math.max(5, Math.min(89, camP));
+
+        // 저장된 카메라 좌표(cam_lon, cam_lat, cam_alt)가 있으면 최우선 직결, 없으면 홈카드 공식으로 산출
+        if (!isNaN(parseFloat(bootHomePort.cam_lon)) && !isNaN(parseFloat(bootHomePort.cam_lat))) {
+            safeLon = parseFloat(bootHomePort.cam_lon);
+            safeLat = parseFloat(bootHomePort.cam_lat);
+            safeAlt = !isNaN(parseFloat(bootHomePort.cam_alt)) ? parseFloat(bootHomePort.cam_alt) : (floorH + camH);
+        } else {
+            var hdgRad = (safeHdg * Math.PI) / 180.0;
+            var pitchRad = (Math.abs(safePitch) * Math.PI) / 180.0;
+            var backDist = Math.max(15, Math.min(90, camH / Math.tan(Math.max(0.21, pitchRad))));
+            safeLon = pLon - (backDist * Math.sin(hdgRad)) / (111320.0 * Math.cos((pLat * Math.PI) / 180.0));
+            safeLat = pLat - (backDist * Math.cos(hdgRad)) / 111320.0;
+            safeAlt = floorH + camH;
+        }
+
+        initCamLon = safeLon;
+        initCamLat = safeLat;
+        NANGOK_INIT_ALT = safeAlt;
+        initHeadingDeg = safeHdg;
+        initPitchDeg = safePitch;
+    }
 
     var initPos = new vw.CameraPosition(
         new vw.CoordZ(safeLon, safeLat, safeAlt),
-        new vw.Direction(initHeadingDeg || 0, initPitchDeg || -30, 0)
+        new vw.Direction(safeHdg, safePitch, 0)
     );
 
     var options = {
@@ -119,10 +152,66 @@ function gcsInitializeVWorldMap() {
 
     map.onInit = function () {
         if (typeof window.renderWaypointListUI === "function") window.renderWaypointListUI();
+        if (typeof window.rebuildGcsPipelineAndLabels === "function") window.rebuildGcsPipelineAndLabels();
     };
     map.start();
-}
 
+    // map.start() 직후 VWorld 초기 자동 트윈만 차단하고, flyTo(라인 이동) 및 사용자 조작 시 즉시 허용
+    var shieldCount = 0;
+    var bootShieldTimer = setInterval(function () {
+        shieldCount++;
+        if (typeof ws3d !== "undefined" && ws3d && ws3d.viewer && ws3d.viewer.camera) {
+            clearInterval(bootShieldTimer);
+            var cam = ws3d.viewer.camera;
+            window._gcsAllowVworldTween = false;
+
+            // 사용자가 화면을 터치·휠 조작하면 즉시 해제
+            var canvas = ws3d.viewer.scene.canvas;
+            if (canvas) {
+                canvas.addEventListener("pointerdown", function () { window._gcsAllowVworldTween = true; }, { once: true });
+                canvas.addEventListener("wheel", function () { window._gcsAllowVworldTween = true; }, { once: true });
+            }
+
+            if (!cam._vworldTweenBlocked) {
+                cam._vworldTweenBlocked = true;
+                var origSetView = cam.setView.bind(cam);
+                var origFlyTo = cam.flyTo.bind(cam);
+
+                cam.setView = function (opts) {
+                    var stack = (new Error().stack) || "";
+                    if (!window._gcsAllowVworldTween && stack.indexOf("WSViewerStartup.js") !== -1) {
+                        return;
+                    }
+                    return origSetView(opts);
+                };
+
+                cam.flyTo = function (opts) {
+                    var stack = (new Error().stack) || "";
+                    if (!window._gcsAllowVworldTween && stack.indexOf("WSViewerStartup.js") !== -1) {
+                        return;
+                    }
+                    // 우리 코드(라인 카드 이동 등)가 flyTo를 호출하면 트윈 애니메이션 정상 허용
+                    window._gcsAllowVworldTween = true;
+                    return origFlyTo(opts);
+                };
+            }
+
+            if (bootHomePort && !isNaN(safeLon) && !isNaN(safeLat)) {
+                cam.lookAtTransform(Cesium.Matrix4.IDENTITY);
+                cam.setView({
+                    destination: Cesium.Cartesian3.fromDegrees(safeLon, safeLat, safeAlt),
+                    orientation: {
+                        heading: Cesium.Math.toRadians(safeHdg || 0),
+                        pitch: Cesium.Math.toRadians(safePitch || -36),
+                        roll: 0.0
+                    }
+                });
+                ws3d.viewer.scene.requestRender();
+            }
+        }
+        if (shieldCount > 200) clearInterval(bootShieldTimer);
+    }, 10);
+};
 
 // =========================================================================
 // 4. VWorld 장소/주소 검색 및 기상 정보 연동
@@ -1061,412 +1150,411 @@ window.getGcsDestinationAltitude = function (baseFloorHeight) {
     return Math.round(parseFloat(baseFloorHeight) + Math.round(currentPanelReadingHeight / activeRatio));
 };
 
+// 지형·건물 고도 최적화 코드 삭제:
+// window.toggleGcsTerrainOptimization = function (isChecked) {
+//     if (isChecked) {
+//         window.runGcsRouteOptimization();
+//     } else {
+//         var list = window.GcsApp?.state?.waypointList || window.waypointList || [];
+//         var cleaned = list.filter(function (n) { return n && !String(n.id).startsWith("WP_AUTO_"); });
+//         window.GcsApp.state.waypointList = cleaned;
+//         window.waypointList = cleaned;
 
-window.toggleGcsTerrainOptimization = function (isChecked) {
-    if (isChecked) {
-        window.runGcsRouteOptimization();
-    } else {
-        var list = window.GcsApp?.state?.waypointList || window.waypointList || [];
-        var cleaned = list.filter(function (n) { return n && !String(n.id).startsWith("WP_AUTO_"); });
-        window.GcsApp.state.waypointList = cleaned;
-        window.waypointList = cleaned;
+//         var modal = document.getElementById("gcs_route_opt_choice_modal");
+//         if (modal) modal.remove();
 
-        var modal = document.getElementById("gcs_route_opt_choice_modal");
-        if (modal) modal.remove();
-
-        if (typeof ws3d !== "undefined" && ws3d && ws3d.viewer) {
-            var line = ws3d.viewer.entities.getById("GCS_3D_MAP_COMPASS_LINE");
-            if (line) ws3d.viewer.entities.remove(line);
-        }
-        if (typeof window.renderWaypointListUI === "function") window.renderWaypointListUI();
-        if (typeof window.rebuildGcsPipelineAndLabels === "function") window.rebuildGcsPipelineAndLabels();
-    }
-};
+//         if (typeof ws3d !== "undefined" && ws3d && ws3d.viewer) {
+//             var line = ws3d.viewer.entities.getById("GCS_3D_MAP_COMPASS_LINE");
+//             if (line) ws3d.viewer.entities.remove(line);
+//         }
+//         if (typeof window.renderWaypointListUI === "function") window.renderWaypointListUI();
+//         if (typeof window.rebuildGcsPipelineAndLabels === "function") window.rebuildGcsPipelineAndLabels();
+//     }
+// };
 
 
+// window.runGcsRouteOptimization = function (forcedPlanMode) {
+//     if (typeof ws3d === "undefined" || !ws3d || !ws3d.viewer) return;
+//     var mainViewer = ws3d.viewer;
+//     var scene = mainViewer.scene;
 
-window.runGcsRouteOptimization = function (forcedPlanMode) {
-    if (typeof ws3d === "undefined" || !ws3d || !ws3d.viewer) return;
-    var mainViewer = ws3d.viewer;
-    var scene = mainViewer.scene;
+//     var list = window.GcsApp?.state?.waypointList || window.waypointList || [];
+//     if (!Array.isArray(list) || list.length < 2) return;
 
-    var list = window.GcsApp?.state?.waypointList || window.waypointList || [];
-    if (!Array.isArray(list) || list.length < 2) return;
+//     var manualNodes = list.filter(function (n) { return n && !String(n.id).startsWith("WP_AUTO_"); });
+//     var homeNode = manualNodes.find(function (n) { return String(n.id).toLowerCase() === "home"; }) || manualNodes[0];
+//     var destNode = manualNodes.find(function (n) { return n.id === "Destination"; }) || manualNodes[manualNodes.length - 1];
 
-    var manualNodes = list.filter(function (n) { return n && !String(n.id).startsWith("WP_AUTO_"); });
-    var homeNode = manualNodes.find(function (n) { return String(n.id).toLowerCase() === "home"; }) || manualNodes[0];
-    var destNode = manualNodes.find(function (n) { return n.id === "Destination"; }) || manualNodes[manualNodes.length - 1];
+//     var homeBaseH = Math.round(parseFloat(homeNode.roofBase) || 86);
+//     var fenceAltInput = document.getElementById("sitl-p-FENCE_ALT_MAX");
+//     var fenceLimitRel = fenceAltInput ? (parseFloat(fenceAltInput.value) || 150) : 150;
+//     var legalMaxAmsl = homeBaseH + fenceLimitRel;
 
-    var homeBaseH = Math.round(parseFloat(homeNode.roofBase) || 86);
-    var fenceAltInput = document.getElementById("sitl-p-FENCE_ALT_MAX");
-    var fenceLimitRel = fenceAltInput ? (parseFloat(fenceAltInput.value) || 150) : 150;
-    var legalMaxAmsl = homeBaseH + fenceLimitRel;
+//     // 3D 건물(Tileset) + 지형(Terrain) 통합 최고 표고 샘플링 헬퍼
+//     var sampleMaxSurfaceAmsl = function (lon, lat) {
+//         var terrainH = scene.globe ? (scene.globe.getHeight(Cesium.Cartographic.fromDegrees(lon, lat)) || 86) : 86;
+//         var maxH = terrainH;
 
-    // 3D 건물(Tileset) + 지형(Terrain) 통합 최고 표고 샘플링 헬퍼
-    var sampleMaxSurfaceAmsl = function (lon, lat) {
-        var terrainH = scene.globe ? (scene.globe.getHeight(Cesium.Cartographic.fromDegrees(lon, lat)) || 86) : 86;
-        var maxH = terrainH;
+//         try {
+//             if (typeof scene.pickFromRay === "function") {
+//                 var rayOrigin = Cesium.Cartesian3.fromDegrees(lon, lat, terrainH + 450.0);
+//                 var rayTarget = Cesium.Cartesian3.fromDegrees(lon, lat, terrainH - 10.0);
+//                 var rayDir = Cesium.Cartesian3.normalize(
+//                     Cesium.Cartesian3.subtract(rayTarget, rayOrigin, new Cesium.Cartesian3()),
+//                     new Cesium.Cartesian3()
+//                 );
+//                 var hit = scene.pickFromRay(new Cesium.Ray(rayOrigin, rayDir));
+//                 if (Cesium.defined(hit) && Cesium.defined(hit.position)) {
+//                     var hitCarto = Cesium.Cartographic.fromCartesian(hit.position);
+//                     if (hitCarto && !isNaN(hitCarto.height) && hitCarto.height > maxH && hitCarto.height < terrainH + 400.0) {
+//                         maxH = hitCarto.height;
+//                     }
+//                 }
+//             }
+//         } catch (e) { }
 
-        try {
-            if (typeof scene.pickFromRay === "function") {
-                var rayOrigin = Cesium.Cartesian3.fromDegrees(lon, lat, terrainH + 450.0);
-                var rayTarget = Cesium.Cartesian3.fromDegrees(lon, lat, terrainH - 10.0);
-                var rayDir = Cesium.Cartesian3.normalize(
-                    Cesium.Cartesian3.subtract(rayTarget, rayOrigin, new Cesium.Cartesian3()),
-                    new Cesium.Cartesian3()
-                );
-                var hit = scene.pickFromRay(new Cesium.Ray(rayOrigin, rayDir));
-                if (Cesium.defined(hit) && Cesium.defined(hit.position)) {
-                    var hitCarto = Cesium.Cartographic.fromCartesian(hit.position);
-                    if (hitCarto && !isNaN(hitCarto.height) && hitCarto.height > maxH && hitCarto.height < terrainH + 400.0) {
-                        maxH = hitCarto.height;
-                    }
-                }
-            }
-        } catch (e) { }
+//         try {
+//             if (scene.pickPositionSupported) {
+//                 var probeCart = Cesium.Cartesian3.fromDegrees(lon, lat, terrainH + 50.0);
+//                 var winPos = Cesium.SceneTransforms.wgs84ToWindowCoordinates(scene, probeCart);
+//                 if (Cesium.defined(winPos)) {
+//                     var pickedCart = scene.pickPosition(winPos);
+//                     if (Cesium.defined(pickedCart)) {
+//                         var pCarto = Cesium.Cartographic.fromCartesian(pickedCart);
+//                         if (pCarto && !isNaN(pCarto.height) && pCarto.height > maxH && pCarto.height < terrainH + 400.0) {
+//                             maxH = pCarto.height;
+//                         }
+//                     }
+//                 }
+//             }
+//         } catch (e) { }
 
-        try {
-            if (scene.pickPositionSupported) {
-                var probeCart = Cesium.Cartesian3.fromDegrees(lon, lat, terrainH + 50.0);
-                var winPos = Cesium.SceneTransforms.wgs84ToWindowCoordinates(scene, probeCart);
-                if (Cesium.defined(winPos)) {
-                    var pickedCart = scene.pickPosition(winPos);
-                    if (Cesium.defined(pickedCart)) {
-                        var pCarto = Cesium.Cartographic.fromCartesian(pickedCart);
-                        if (pCarto && !isNaN(pCarto.height) && pCarto.height > maxH && pCarto.height < terrainH + 400.0) {
-                            maxH = pCarto.height;
-                        }
-                    }
-                }
-            }
-        } catch (e) { }
+//         // 기존 sampleMaxSurfaceAmsl(lon, lat)의 return 직전에 아래 2줄 추가!
+//         var wallObstacleH = getSidewalkWallHeightAt(lon, lat);
+//         if (wallObstacleH > maxH) maxH = wallObstacleH;
 
-        // 기존 sampleMaxSurfaceAmsl(lon, lat)의 return 직전에 아래 2줄 추가!
-        var wallObstacleH = getSidewalkWallHeightAt(lon, lat);
-        if (wallObstacleH > maxH) maxH = wallObstacleH;
+//         return maxH;
+//     };
 
-        return maxH;
-    };
+//     // runGcsRouteOptimization 내부에 도로월 높이 반영 함수 추가
+//     var getSidewalkWallHeightAt = function (lon, lat) {
+//         var walls = window.gcsSidewalkWallSegments || [];
+//         var maxWallH = 0;
+//         var mLat = 111320.0;
+//         var mLon = 111320.0 * Math.cos(Cesium.Math.toRadians(lat));
 
-    // runGcsRouteOptimization 내부에 도로월 높이 반영 함수 추가
-    var getSidewalkWallHeightAt = function (lon, lat) {
-        var walls = window.gcsSidewalkWallSegments || [];
-        var maxWallH = 0;
-        var mLat = 111320.0;
-        var mLon = 111320.0 * Math.cos(Cesium.Math.toRadians(lat));
+//         for (var w = 0; w < walls.length; w++) {
+//             var pts = walls[w].points;
+//             for (var p = 0; p < pts.length - 1; p++) {
+//                 var a = pts[p], b = pts[p + 1];
+//                 // 점(lon, lat)과 선분(a-b) 사이의 최단 수평 거리(m) 계산
+//                 var px = (lon - a.lon) * mLon, py = (lat - a.lat) * mLat;
+//                 var bx = (b.lon - a.lon) * mLon, by = (b.lat - a.lat) * mLat;
+//                 var lenSq = bx * bx + by * by;
+//                 var t = lenSq > 0 ? Math.max(0, Math.min(1, (px * bx + py * by) / lenSq)) : 0;
+//                 var distM = Math.hypot(px - t * bx, py - t * by);
 
-        for (var w = 0; w < walls.length; w++) {
-            var pts = walls[w].points;
-            for (var p = 0; p < pts.length - 1; p++) {
-                var a = pts[p], b = pts[p + 1];
-                // 점(lon, lat)과 선분(a-b) 사이의 최단 수평 거리(m) 계산
-                var px = (lon - a.lon) * mLon, py = (lat - a.lat) * mLat;
-                var bx = (b.lon - a.lon) * mLon, by = (b.lat - a.lat) * mLat;
-                var lenSq = bx * bx + by * by;
-                var t = lenSq > 0 ? Math.max(0, Math.min(1, (px * bx + py * by) / lenSq)) : 0;
-                var distM = Math.hypot(px - t * bx, py - t * by);
+//                 // 도로월 반경 12m 이내를 지날 경우 해당 도로월 상단 높이(maxH) 반환
+//                 if (distM <= 12.0) {
+//                     var segTopH = Math.max(a.maxH, b.maxH);
+//                     if (segTopH > maxWallH) maxWallH = segTopH;
+//                 }
+//             }
+//         }
+//         return maxWallH;
+//     };
 
-                // 도로월 반경 12m 이내를 지날 경우 해당 도로월 상단 높이(maxH) 반환
-                if (distM <= 12.0) {
-                    var segTopH = Math.max(a.maxH, b.maxH);
-                    if (segTopH > maxWallH) maxWallH = segTopH;
-                }
-            }
-        }
-        return maxWallH;
-    };
+//     // 1. 경로상 최고점(위치+고도) 및 구간별 수평 우회 지점 탐색
+//     var highestObstacleAmsl = homeBaseH;
+//     var highestPeakInfo = {
+//         afterIndex: 0,
+//         lon: (parseFloat(homeNode.lon) + parseFloat(destNode.lon)) * 0.5,
+//         lat: (parseFloat(homeNode.lat) + parseFloat(destNode.lat)) * 0.5,
+//         height: homeBaseH
+//     };
 
-    // 1. 경로상 최고점(위치+고도) 및 구간별 수평 우회 지점 탐색
-    var highestObstacleAmsl = homeBaseH;
-    var highestPeakInfo = {
-        afterIndex: 0,
-        lon: (parseFloat(homeNode.lon) + parseFloat(destNode.lon)) * 0.5,
-        lat: (parseFloat(homeNode.lat) + parseFloat(destNode.lat)) * 0.5,
-        height: homeBaseH
-    };
+//     manualNodes.forEach(function (n, nIdx) {
+//         var bH = Math.max(parseFloat(n.roofBase) || 0, sampleMaxSurfaceAmsl(parseFloat(n.lon), parseFloat(n.lat)));
+//         if (bH > highestObstacleAmsl) {
+//             highestObstacleAmsl = bH;
+//             highestPeakInfo = {
+//                 afterIndex: Math.min(nIdx, manualNodes.length - 2),
+//                 lon: parseFloat(n.lon),
+//                 lat: parseFloat(n.lat),
+//                 height: bH
+//             };
+//         }
+//     });
 
-    manualNodes.forEach(function (n, nIdx) {
-        var bH = Math.max(parseFloat(n.roofBase) || 0, sampleMaxSurfaceAmsl(parseFloat(n.lon), parseFloat(n.lat)));
-        if (bH > highestObstacleAmsl) {
-            highestObstacleAmsl = bH;
-            highestPeakInfo = {
-                afterIndex: Math.min(nIdx, manualNodes.length - 2),
-                lon: parseFloat(n.lon),
-                lat: parseFloat(n.lat),
-                height: bH
-            };
-        }
-    });
+//     var detourWaypoints = [];
+//     var detourCount = 0;
 
-    var detourWaypoints = [];
-    var detourCount = 0;
+//     for (var i = 0; i < manualNodes.length - 1; i++) {
+//         var pStart = manualNodes[i];
+//         var pEnd = manualNodes[i + 1];
+//         var sLon = parseFloat(pStart.lon), sLat = parseFloat(pStart.lat);
+//         var eLon = parseFloat(pEnd.lon), eLat = parseFloat(pEnd.lat);
 
-    for (var i = 0; i < manualNodes.length - 1; i++) {
-        var pStart = manualNodes[i];
-        var pEnd = manualNodes[i + 1];
-        var sLon = parseFloat(pStart.lon), sLat = parseFloat(pStart.lat);
-        var eLon = parseFloat(pEnd.lon), eLat = parseFloat(pEnd.lat);
+//         var mLat = 111320.0;
+//         var mLon = 111320.0 * Math.cos(Cesium.Math.toRadians((sLat + eLat) * 0.5));
+//         var dN = (eLat - sLat) * mLat;
+//         var dE = (eLon - sLon) * mLon;
+//         var segLen = Math.hypot(dN, dE) || 1.0;
+//         var perpN = -dE / segLen;
+//         var perpE = dN / segLen;
 
-        var mLat = 111320.0;
-        var mLon = 111320.0 * Math.cos(Cesium.Math.toRadians((sLat + eLat) * 0.5));
-        var dN = (eLat - sLat) * mLat;
-        var dE = (eLon - sLon) * mLon;
-        var segLen = Math.hypot(dN, dE) || 1.0;
-        var perpN = -dE / segLen;
-        var perpE = dN / segLen;
+//         var steps = Math.max(16, Math.min(40, Math.ceil(segLen / 15.0)));
+//         var blockedSample = null;
 
-        var steps = Math.max(16, Math.min(40, Math.ceil(segLen / 15.0)));
-        var blockedSample = null;
+//         for (var step = 1; step < steps; step++) {
+//             var ratio = step / steps;
+//             var cLon = sLon + (eLon - sLon) * ratio;
+//             var cLat = sLat + (eLat - sLat) * ratio;
 
-        for (var step = 1; step < steps; step++) {
-            var ratio = step / steps;
-            var cLon = sLon + (eLon - sLon) * ratio;
-            var cLat = sLat + (eLat - sLat) * ratio;
+//             var hCenter = sampleMaxSurfaceAmsl(cLon, cLat);
+//             var hLeft = sampleMaxSurfaceAmsl(cLon + (perpE * 35.0) / mLon, cLat + (perpN * 35.0) / mLat);
+//             var hRight = sampleMaxSurfaceAmsl(cLon - (perpE * 35.0) / mLon, cLat - (perpN * 35.0) / mLat);
+//             var sampleH = Math.max(hCenter, hLeft, hRight);
 
-            var hCenter = sampleMaxSurfaceAmsl(cLon, cLat);
-            var hLeft = sampleMaxSurfaceAmsl(cLon + (perpE * 35.0) / mLon, cLat + (perpN * 35.0) / mLat);
-            var hRight = sampleMaxSurfaceAmsl(cLon - (perpE * 35.0) / mLon, cLat - (perpN * 35.0) / mLat);
-            var sampleH = Math.max(hCenter, hLeft, hRight);
+//             // 경로상 최고점 기록 (방안 A에서 이 위치에 WP_AUTO_PEAK 생성)
+//             if (sampleH > highestObstacleAmsl) {
+//                 highestObstacleAmsl = sampleH;
+//                 highestPeakInfo = {
+//                     afterIndex: i,
+//                     lon: cLon,
+//                     lat: cLat,
+//                     height: sampleH
+//                 };
+//             }
 
-            // 경로상 최고점 기록 (방안 A에서 이 위치에 WP_AUTO_PEAK 생성)
-            if (sampleH > highestObstacleAmsl) {
-                highestObstacleAmsl = sampleH;
-                highestPeakInfo = {
-                    afterIndex: i,
-                    lon: cLon,
-                    lat: cLat,
-                    height: sampleH
-                };
-            }
+//             // 법정 고도 한도(legalMaxAmsl) 대비 여유고도 20m 미만 건물 감지 (방안 B 우회 대상)
+//             if ((sampleH + 20.0) > legalMaxAmsl && !blockedSample) {
+//                 blockedSample = { lon: cLon, lat: cLat, height: sampleH };
+//             }
+//         }
 
-            // 법정 고도 한도(legalMaxAmsl) 대비 여유고도 20m 미만 건물 감지 (방안 B 우회 대상)
-            if ((sampleH + 20.0) > legalMaxAmsl && !blockedSample) {
-                blockedSample = { lon: cLon, lat: cLat, height: sampleH };
-            }
-        }
+//         // 방안 B: 건물 관통 방지를 위한 수평 우회 WP 반드시 생성 (좌/우 110m 중 낮은 쪽 선택)
+//         if (blockedSample) {
+//             var offsetMeters = 110.0;
+//             var leftLon = blockedSample.lon + (perpE * offsetMeters) / mLon;
+//             var leftLat = blockedSample.lat + (perpN * offsetMeters) / mLat;
+//             var rightLon = blockedSample.lon - (perpE * offsetMeters) / mLon;
+//             var rightLat = blockedSample.lat - (perpN * offsetMeters) / mLat;
 
-        // 방안 B: 건물 관통 방지를 위한 수평 우회 WP 반드시 생성 (좌/우 110m 중 낮은 쪽 선택)
-        if (blockedSample) {
-            var offsetMeters = 110.0;
-            var leftLon = blockedSample.lon + (perpE * offsetMeters) / mLon;
-            var leftLat = blockedSample.lat + (perpN * offsetMeters) / mLat;
-            var rightLon = blockedSample.lon - (perpE * offsetMeters) / mLon;
-            var rightLat = blockedSample.lat - (perpN * offsetMeters) / mLat;
+//             var leftH = sampleMaxSurfaceAmsl(leftLon, leftLat);
+//             var rightH = sampleMaxSurfaceAmsl(rightLon, rightLat);
+//             var useLeft = (leftH <= rightH);
 
-            var leftH = sampleMaxSurfaceAmsl(leftLon, leftLat);
-            var rightH = sampleMaxSurfaceAmsl(rightLon, rightLat);
-            var useLeft = (leftH <= rightH);
+//             detourCount++;
+//             detourWaypoints.push({
+//                 afterIndex: i,
+//                 node: {
+//                     id: "WP_AUTO_DETOUR_" + detourCount,
+//                     lon: useLeft ? leftLon : rightLon,
+//                     lat: useLeft ? leftLat : rightLat,
+//                     roofBase: Math.round(useLeft ? leftH : rightH),
+//                     address: "↪️ 건물 회피 우회 지점 #" + detourCount,
+//                     isBuilding: false
+//                 }
+//             });
+//         }
+//     }
 
-            detourCount++;
-            detourWaypoints.push({
-                afterIndex: i,
-                node: {
-                    id: "WP_AUTO_DETOUR_" + detourCount,
-                    lon: useLeft ? leftLon : rightLon,
-                    lat: useLeft ? leftLat : rightLat,
-                    roofBase: Math.round(useLeft ? leftH : rightH),
-                    address: "↪️ 건물 회피 우회 지점 #" + detourCount,
-                    isBuilding: false
-                }
-            });
-        }
-    }
+//     highestObstacleAmsl = Math.round(highestObstacleAmsl);
 
-    highestObstacleAmsl = Math.round(highestObstacleAmsl);
+//     // 2. 방안 A(최고점 WP + 150m) 및 방안 B(우회 WP 삽입) 노드 구성
+//     var buildPlanNodes = function (planMode) {
+//         var origDestAlt = Math.round(parseFloat(destNode.alt) || (parseFloat(destNode.roofBase) + 35));
+//         var planCruiseAlt;
 
-    // 2. 방안 A(최고점 WP + 150m) 및 방안 B(우회 WP 삽입) 노드 구성
-    var buildPlanNodes = function (planMode) {
-        var origDestAlt = Math.round(parseFloat(destNode.alt) || (parseFloat(destNode.roofBase) + 35));
-        var planCruiseAlt;
+//         if (planMode === "PLAN_A") {
+//             // [방안 A] 경로 주변 최고점 기준 +150m
+//             planCruiseAlt = Math.round(highestObstacleAmsl + 150);
+//         } else {
+//             // [방안 B] 법정 150m 한도 준수 + 우회 WP로 건물 회피
+//             var safeClearanceAlt = highestObstacleAmsl + 25;
+//             planCruiseAlt = Math.round(Math.min(legalMaxAmsl, Math.max(safeClearanceAlt, parseFloat(homeNode.alt) || 150)));
+//         }
 
-        if (planMode === "PLAN_A") {
-            // [방안 A] 경로 주변 최고점 기준 +150m
-            planCruiseAlt = Math.round(highestObstacleAmsl + 150);
-        } else {
-            // [방안 B] 법정 150m 한도 준수 + 우회 WP로 건물 회피
-            var safeClearanceAlt = highestObstacleAmsl + 25;
-            planCruiseAlt = Math.round(Math.min(legalMaxAmsl, Math.max(safeClearanceAlt, parseFloat(homeNode.alt) || 150)));
-        }
+//         var resultNodes = [];
+//         for (var idx = 0; idx < manualNodes.length; idx++) {
+//             var n = Object.assign({}, manualNodes[idx]);
+//             if (n.id === "Destination") continue;
 
-        var resultNodes = [];
-        for (var idx = 0; idx < manualNodes.length; idx++) {
-            var n = Object.assign({}, manualNodes[idx]);
-            if (n.id === "Destination") continue;
+//             n.alt = planCruiseAlt;
+//             n.altitude_Z = planCruiseAlt;
+//             resultNodes.push(n);
 
-            n.alt = planCruiseAlt;
-            n.altitude_Z = planCruiseAlt;
-            resultNodes.push(n);
+//             // [방안 A] 경로상 최고점 위치에 WP_AUTO_PEAK 반드시 추가
+//             if (planMode === "PLAN_A" && highestPeakInfo.afterIndex === idx) {
+//                 resultNodes.push({
+//                     id: "WP_AUTO_PEAK",
+//                     lon: highestPeakInfo.lon,
+//                     lat: highestPeakInfo.lat,
+//                     alt: planCruiseAlt,
+//                     altitude_Z: planCruiseAlt,
+//                     roofBase: Math.round(highestPeakInfo.height),
+//                     address: "⛰️ 경로 최고점(" + Math.round(highestPeakInfo.height) + "m) +150m 돌파 WP",
+//                     isBuilding: true
+//                 });
+//             }
 
-            // [방안 A] 경로상 최고점 위치에 WP_AUTO_PEAK 반드시 추가
-            if (planMode === "PLAN_A" && highestPeakInfo.afterIndex === idx) {
-                resultNodes.push({
-                    id: "WP_AUTO_PEAK",
-                    lon: highestPeakInfo.lon,
-                    lat: highestPeakInfo.lat,
-                    alt: planCruiseAlt,
-                    altitude_Z: planCruiseAlt,
-                    roofBase: Math.round(highestPeakInfo.height),
-                    address: "⛰️ 경로 최고점(" + Math.round(highestPeakInfo.height) + "m) +150m 돌파 WP",
-                    isBuilding: true
-                });
-            }
+//             // [방안 B] 감지된 우회 지점에 WP_AUTO_DETOUR 반드시 추가
+//             if (planMode === "PLAN_B") {
+//                 detourWaypoints.forEach(function (dw) {
+//                     if (dw.afterIndex === idx) {
+//                         var dNode = Object.assign({}, dw.node);
+//                         dNode.alt = planCruiseAlt;
+//                         dNode.altitude_Z = planCruiseAlt;
+//                         resultNodes.push(dNode);
+//                     }
+//                 });
+//             }
+//         }
 
-            // [방안 B] 감지된 우회 지점에 WP_AUTO_DETOUR 반드시 추가
-            if (planMode === "PLAN_B") {
-                detourWaypoints.forEach(function (dw) {
-                    if (dw.afterIndex === idx) {
-                        var dNode = Object.assign({}, dw.node);
-                        dNode.alt = planCruiseAlt;
-                        dNode.altitude_Z = planCruiseAlt;
-                        resultNodes.push(dNode);
-                    }
-                });
-            }
-        }
+//         // 목적지 직상공까지 안전 순항 고도를 유지한 뒤 수직 하강
+//         var lastLegAlt = resultNodes.length > 0 ? Math.round(parseFloat(resultNodes[resultNodes.length - 1].alt)) : planCruiseAlt;
+//         if (lastLegAlt > origDestAlt) {
+//             resultNodes.push({
+//                 id: "WP_AUTO_GUARD",
+//                 lon: parseFloat(destNode.lon),
+//                 lat: parseFloat(destNode.lat),
+//                 alt: lastLegAlt,
+//                 altitude_Z: lastLegAlt,
+//                 roofBase: parseFloat(destNode.roofBase) || 0,
+//                 address: (destNode.address || "목적지") + " 직상공 수직 진입점",
+//                 isBuilding: false,
+//                 heading_deg: destNode.heading_deg || 0,
+//                 heading_H: destNode.heading_H || 0
+//             });
+//         }
 
-        // 목적지 직상공까지 안전 순항 고도를 유지한 뒤 수직 하강
-        var lastLegAlt = resultNodes.length > 0 ? Math.round(parseFloat(resultNodes[resultNodes.length - 1].alt)) : planCruiseAlt;
-        if (lastLegAlt > origDestAlt) {
-            resultNodes.push({
-                id: "WP_AUTO_GUARD",
-                lon: parseFloat(destNode.lon),
-                lat: parseFloat(destNode.lat),
-                alt: lastLegAlt,
-                altitude_Z: lastLegAlt,
-                roofBase: parseFloat(destNode.roofBase) || 0,
-                address: (destNode.address || "목적지") + " 직상공 수직 진입점",
-                isBuilding: false,
-                heading_deg: destNode.heading_deg || 0,
-                heading_H: destNode.heading_H || 0
-            });
-        }
+//         var finalDest = Object.assign({}, destNode);
+//         finalDest.alt = origDestAlt;
+//         finalDest.altitude_Z = origDestAlt;
+//         resultNodes.push(finalDest);
 
-        var finalDest = Object.assign({}, destNode);
-        finalDest.alt = origDestAlt;
-        finalDest.altitude_Z = origDestAlt;
-        resultNodes.push(finalDest);
+//         return {
+//             nodes: resultNodes,
+//             cruiseAlt: planCruiseAlt,
+//             relAlt: planCruiseAlt - homeBaseH,
+//             detourCount: planMode === "PLAN_B" ? detourCount : 0
+//         };
+//     };
 
-        return {
-            nodes: resultNodes,
-            cruiseAlt: planCruiseAlt,
-            relAlt: planCruiseAlt - homeBaseH,
-            detourCount: planMode === "PLAN_B" ? detourCount : 0
-        };
-    };
+//     var planB = buildPlanNodes("PLAN_B");
+//     var planA = buildPlanNodes("PLAN_A");
 
-    var planB = buildPlanNodes("PLAN_B");
-    var planA = buildPlanNodes("PLAN_A");
+//     var applySelectedPlan = function (selectedMode) {
+//         var chosen = (selectedMode === "PLAN_A") ? planA : planB;
+//         window.gcsActiveOptPlanMode = selectedMode;
+//         window.GcsApp.state.waypointList = chosen.nodes;
+//         window.waypointList = chosen.nodes;
+//         window.gcsAutoNodesPreparedGuard = true;
 
-    var applySelectedPlan = function (selectedMode) {
-        var chosen = (selectedMode === "PLAN_A") ? planA : planB;
-        window.gcsActiveOptPlanMode = selectedMode;
-        window.GcsApp.state.waypointList = chosen.nodes;
-        window.waypointList = chosen.nodes;
-        window.gcsAutoNodesPreparedGuard = true;
+//         // 방안 A 선택 시 경로 고도/반경에 맞춰 지오펜스 상한 자동 확장
+//         if (selectedMode === "PLAN_A") {
+//             var maxDistMeters = 300;
+//             chosen.nodes.forEach(function (n) {
+//                 var d = Cesium.Cartesian3.distance(
+//                     Cesium.Cartesian3.fromDegrees(parseFloat(homeNode.lon), parseFloat(homeNode.lat), 0),
+//                     Cesium.Cartesian3.fromDegrees(parseFloat(n.lon), parseFloat(n.lat), 0)
+//                 );
+//                 if (d > maxDistMeters) maxDistMeters = d;
+//             });
 
-        // 방안 A 선택 시 경로 고도/반경에 맞춰 지오펜스 상한 자동 확장
-        if (selectedMode === "PLAN_A") {
-            var maxDistMeters = 300;
-            chosen.nodes.forEach(function (n) {
-                var d = Cesium.Cartesian3.distance(
-                    Cesium.Cartesian3.fromDegrees(parseFloat(homeNode.lon), parseFloat(homeNode.lat), 0),
-                    Cesium.Cartesian3.fromDegrees(parseFloat(n.lon), parseFloat(n.lat), 0)
-                );
-                if (d > maxDistMeters) maxDistMeters = d;
-            });
+//             var altEl = document.getElementById("sitl-p-FENCE_ALT_MAX");
+//             var radEl = document.getElementById("sitl-p-FENCE_RADIUS");
+//             if (altEl && chosen.relAlt >= parseFloat(altEl.value || 150)) {
+//                 altEl.value = Math.ceil((chosen.relAlt + 50) / 10) * 10;
+//             }
+//             if (radEl && maxDistMeters >= parseFloat(radEl.value || 300)) {
+//                 radEl.value = Math.ceil((maxDistMeters + 200) / 100) * 100;
+//             }
+//             if (typeof window.sitl3dApplyInlineParams === "function") {
+//                 window.sitl3dApplyInlineParams();
+//             }
+//         }
 
-            var altEl = document.getElementById("sitl-p-FENCE_ALT_MAX");
-            var radEl = document.getElementById("sitl-p-FENCE_RADIUS");
-            if (altEl && chosen.relAlt >= parseFloat(altEl.value || 150)) {
-                altEl.value = Math.ceil((chosen.relAlt + 50) / 10) * 10;
-            }
-            if (radEl && maxDistMeters >= parseFloat(radEl.value || 300)) {
-                radEl.value = Math.ceil((maxDistMeters + 200) / 100) * 100;
-            }
-            if (typeof window.sitl3dApplyInlineParams === "function") {
-                window.sitl3dApplyInlineParams();
-            }
-        }
+//         if (typeof window.renderWaypointListUI === "function") window.renderWaypointListUI();
+//         if (typeof window.rebuildGcsPipelineAndLabels === "function") window.rebuildGcsPipelineAndLabels();
+//         scene.requestRender();
+//     };
 
-        if (typeof window.renderWaypointListUI === "function") window.renderWaypointListUI();
-        if (typeof window.rebuildGcsPipelineAndLabels === "function") window.rebuildGcsPipelineAndLabels();
-        scene.requestRender();
-    };
+//     var activeMode = forcedPlanMode || "PLAN_B";
+//     applySelectedPlan(activeMode);
 
-    var activeMode = forcedPlanMode || "PLAN_B";
-    applySelectedPlan(activeMode);
+//     var oldModal = document.getElementById("gcs_route_opt_choice_modal");
+//     if (oldModal) oldModal.remove();
 
-    var oldModal = document.getElementById("gcs_route_opt_choice_modal");
-    if (oldModal) oldModal.remove();
+//     var inlineContainer = document.getElementById("gcs_inline_opt_options_container");
+//     if (inlineContainer) {
+//         inlineContainer.style.display = "block";
+//         inlineContainer.innerHTML = `
+//             <div style="background:rgba(2,6,23,0.85); border:1px solid #334155; border-radius:6px; padding:7px 8px; font-family:'Malgun Gothic',sans-serif;">
+//                 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
+//                     <span style="color:#38bdf8; font-size:11px; font-weight:800;">🧭 경로 최적화 (최고점 ${highestObstacleAmsl}m 감지)</span>
+//                     <button type="button" id="gcs_opt_inline_close_btn" style="background:none; border:none; color:#94a3b8; cursor:pointer; font-size:12px; padding:0; margin:0;">✕</button>
+//                 </div>
 
-    var inlineContainer = document.getElementById("gcs_inline_opt_options_container");
-    if (inlineContainer) {
-        inlineContainer.style.display = "block";
-        inlineContainer.innerHTML = `
-            <div style="background:rgba(2,6,23,0.85); border:1px solid #334155; border-radius:6px; padding:7px 8px; font-family:'Malgun Gothic',sans-serif;">
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
-                    <span style="color:#38bdf8; font-size:11px; font-weight:800;">🧭 경로 최적화 (최고점 ${highestObstacleAmsl}m 감지)</span>
-                    <button type="button" id="gcs_opt_inline_close_btn" style="background:none; border:none; color:#94a3b8; cursor:pointer; font-size:12px; padding:0; margin:0;">✕</button>
-                </div>
+//                 <div id="gcs_opt_card_B" style="border:1.5px solid #34d399; background:rgba(6,78,59,0.35); border-radius:5px; padding:6px 8px; margin-bottom:5px; cursor:pointer;">
+//                     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:2px;">
+//                         <strong style="color:#34d399; font-size:11px;">🛡️ 방안 B: 법정 150m·우회 WP</strong>
+//                         <span style="background:#059669; color:#fff; font-size:9.5px; padding:1px 5px; border-radius:3px;">DEFAULT</span>
+//                     </div>
+//                     <div style="font-size:10.5px; color:#cbd5e1; line-height:1.4;">
+//                         • 순항고도: <b>${planB.cruiseAlt}m</b> (홈 대비 +${planB.relAlt}m / 한도 ${fenceLimitRel}m)<br>
+//                         • 우회 WP 추가: <b>${planB.detourCount}개 지점</b> 자동 설계
+//                     </div>
+//                 </div>
 
-                <div id="gcs_opt_card_B" style="border:1.5px solid #34d399; background:rgba(6,78,59,0.35); border-radius:5px; padding:6px 8px; margin-bottom:5px; cursor:pointer;">
-                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:2px;">
-                        <strong style="color:#34d399; font-size:11px;">🛡️ 방안 B: 법정 150m·우회 WP</strong>
-                        <span style="background:#059669; color:#fff; font-size:9.5px; padding:1px 5px; border-radius:3px;">DEFAULT</span>
-                    </div>
-                    <div style="font-size:10.5px; color:#cbd5e1; line-height:1.4;">
-                        • 순항고도: <b>${planB.cruiseAlt}m</b> (홈 대비 +${planB.relAlt}m / 한도 ${fenceLimitRel}m)<br>
-                        • 우회 WP 추가: <b>${planB.detourCount}개 지점</b> 자동 설계
-                    </div>
-                </div>
+//                 <div id="gcs_opt_card_A" style="border:1px solid #475569; background:rgba(30,41,59,0.6); border-radius:5px; padding:6px 8px; cursor:pointer;">
+//                     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:2px;">
+//                         <strong style="color:#facc15; font-size:11px;">🚀 방안 A: 최고점 WP +150m 돌파</strong>
+//                         <span style="background:#b45309; color:#fff; font-size:9.5px; padding:1px 5px; border-radius:3px;">직선최단</span>
+//                     </div>
+//                     <div style="font-size:10.5px; color:#cbd5e1; line-height:1.4;">
+//                         • 순항고도: <b>${planA.cruiseAlt}m</b> (최고점 ${highestObstacleAmsl}m + 150m)<br>
+//                         • 최고점 상공 <b>WP_AUTO_PEAK</b> 추가 설계
+//                     </div>
+//                 </div>
+//             </div>
+//         `;
 
-                <div id="gcs_opt_card_A" style="border:1px solid #475569; background:rgba(30,41,59,0.6); border-radius:5px; padding:6px 8px; cursor:pointer;">
-                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:2px;">
-                        <strong style="color:#facc15; font-size:11px;">🚀 방안 A: 최고점 WP +150m 돌파</strong>
-                        <span style="background:#b45309; color:#fff; font-size:9.5px; padding:1px 5px; border-radius:3px;">직선최단</span>
-                    </div>
-                    <div style="font-size:10.5px; color:#cbd5e1; line-height:1.4;">
-                        • 순항고도: <b>${planA.cruiseAlt}m</b> (최고점 ${highestObstacleAmsl}m + 150m)<br>
-                        • 최고점 상공 <b>WP_AUTO_PEAK</b> 추가 설계
-                    </div>
-                </div>
-            </div>
-        `;
+//         var cardB = document.getElementById("gcs_opt_card_B");
+//         var cardA = document.getElementById("gcs_opt_card_A");
+//         var highlightSelected = function (mode) {
+//             if (mode === "PLAN_B") {
+//                 cardB.style.border = "1.5px solid #34d399";
+//                 cardB.style.background = "rgba(6,78,59,0.4)";
+//                 cardA.style.border = "1px solid #475569";
+//                 cardA.style.background = "rgba(30,41,59,0.6)";
+//             } else {
+//                 cardA.style.border = "1.5px solid #facc15";
+//                 cardA.style.background = "rgba(120,53,15,0.4)";
+//                 cardB.style.border = "1px solid #475569";
+//                 cardB.style.background = "rgba(30,41,59,0.6)";
+//             }
+//             if (typeof window.sitl3dSyncRouteSelector === "function") {
+//                 window.sitl3dSyncRouteSelector(mode);
+//             }
+//         };
 
-        var cardB = document.getElementById("gcs_opt_card_B");
-        var cardA = document.getElementById("gcs_opt_card_A");
-        var highlightSelected = function (mode) {
-            if (mode === "PLAN_B") {
-                cardB.style.border = "1.5px solid #34d399";
-                cardB.style.background = "rgba(6,78,59,0.4)";
-                cardA.style.border = "1px solid #475569";
-                cardA.style.background = "rgba(30,41,59,0.6)";
-            } else {
-                cardA.style.border = "1.5px solid #facc15";
-                cardA.style.background = "rgba(120,53,15,0.4)";
-                cardB.style.border = "1px solid #475569";
-                cardB.style.background = "rgba(30,41,59,0.6)";
-            }
-            if (typeof window.sitl3dSyncRouteSelector === "function") {
-                window.sitl3dSyncRouteSelector(mode);
-            }
-        };
+//         highlightSelected(activeMode);
 
-        highlightSelected(activeMode);
-
-        cardB.onclick = function () {
-            applySelectedPlan("PLAN_B");
-            highlightSelected("PLAN_B");
-        };
-        cardA.onclick = function () {
-            applySelectedPlan("PLAN_A");
-            highlightSelected("PLAN_A");
-        };
-        document.getElementById("gcs_opt_inline_close_btn").onclick = function () {
-            inlineContainer.style.display = "none";
-        };
-    }
-};
+//         cardB.onclick = function () {
+//             applySelectedPlan("PLAN_B");
+//             highlightSelected("PLAN_B");
+//         };
+//         cardA.onclick = function () {
+//             applySelectedPlan("PLAN_A");
+//             highlightSelected("PLAN_A");
+//         };
+//         document.getElementById("gcs_opt_inline_close_btn").onclick = function () {
+//             inlineContainer.style.display = "none";
+//         };
+//     }
+// };
 
 
 
@@ -2092,37 +2180,29 @@ window.switchGcsMainWindowAndHud = function (forceSwap) {
         window.setupGcsHudHeaderControls();
     }
 
-    // 4. [수정] 좌측 패널 위(앞면)에 표시 + 재실행 시 화면 밖(-left) 이탈 원천 차단
+    // 4. [수정] 현재 HUD 창의 위치와 크기를 그대로 유지한 채 내부 내용물만 스위칭 (우측 끝선 16px 정렬)
     if (hudContainer.parentElement !== document.body) {
         document.body.appendChild(hudContainer);
     }
 
-    var hostRect = mapHost.getBoundingClientRect();
-    var defaultLeftPx = Math.max(12, Math.round(hostRect.left + 15));
-    var defaultTopPx = Math.max(54, Math.round(hostRect.top + 45));
+    var curRect = hudContainer.getBoundingClientRect();
+    var targetW = 340;
+    var openH = 255;
+    var targetHeight = window.isGcsHudCollapsed ? "38px" : (openH + "px");
+    var numericHeight = window.isGcsHudCollapsed ? 38 : openH;
+    // 기본 위치: 우측 끝선(right: 16px) 정렬, 드래그로 옮긴 위치가 있으면 그 좌표 그대로 유지
+    var rightAlignedLeft = Math.max(12, window.innerWidth - targetW - 16);
+    var defaultTopPx = 58;
 
-    // 좌측 패널이 펼쳐져 있을 때만 좌측 패널의 시작점(left, top)에 정렬 (접혀있으면 기본 위치 유지)
-    var leftPanel = typeof window.getGcsLeftPanelElement === "function" ? window.getGcsLeftPanelElement() : null;
-    if (leftPanel && leftPanel.offsetWidth > 120 && getComputedStyle(leftPanel).display !== "none") {
-        var leftRect = leftPanel.getBoundingClientRect();
-        if (leftRect.left >= 0) {
-            defaultLeftPx = Math.max(12, Math.round(leftRect.left));
-            defaultTopPx = Math.max(54, Math.round(leftRect.top));
-        }
-    }
-
-    var targetHeight = window.isGcsHudCollapsed ? "38px" : "250px";
-    var numericHeight = window.isGcsHudCollapsed ? 38 : 250;
-
-    var rawPos = window.gcsHudSavedPos || { left: defaultLeftPx + "px", top: defaultTopPx + "px", right: "auto", bottom: "auto" };
+    var rawPos = window.gcsHudSavedPos || { left: rightAlignedLeft + "px", top: defaultTopPx + "px" };
     var parsedLeft = parseInt(rawPos.left, 10);
     var parsedTop = parseInt(rawPos.top, 10);
-    var safeLeft = isNaN(parsedLeft) ? defaultLeftPx : Math.max(8, Math.min(window.innerWidth - 348, parsedLeft));
+    var safeLeft = isNaN(parsedLeft) ? rightAlignedLeft : Math.max(8, Math.min(window.innerWidth - targetW - 8, parsedLeft));
     var safeTop = isNaN(parsedTop) ? defaultTopPx : Math.max(48, Math.min(window.innerHeight - numericHeight - 8, parsedTop));
 
     hudContainer.style.cssText = [
         "position: fixed !important",
-        "width: 340px !important",
+        "width: " + targetW + "px !important",
         "height: " + targetHeight + " !important",
         "min-height: " + targetHeight + " !important",
         "max-height: " + targetHeight + " !important",
@@ -2411,7 +2491,7 @@ window.startGcsDroneSimulation = function () {
 
     if (window.gcsAutoNodesPreparedGuard === false && !alreadyOptimized) {
         window.gcsLocked12OClockHeading = undefined;
-        if (typeof window.runGcsRouteOptimization === "function") window.runGcsRouteOptimization();
+        // if (typeof window.runGcsRouteOptimization === "function") window.runGcsRouteOptimization();
         window.gcsAutoNodesPreparedGuard = true;
     }
 
@@ -3093,7 +3173,7 @@ window.rebuildGcsPipelineAndLabels = function () {
         if (/^WP_\d+/.test(txt)) toRemoveWp.push(ent);
     });
     toRemoveWp.forEach(function (ent) { mainViewer.entities.remove(ent); });
-    
+
     window.GcsApp.state.gcsFireZoneEntities = [];
 
     ["GCS_HPAD_CORE", "GCS_HPAD_PIN"].forEach(function (id) {
@@ -3560,10 +3640,10 @@ window.exportMissionJSON = function () {
     }
 
     var hasAutoWp = list.some(function (n) { return n && String(n.id).startsWith("WP_AUTO_"); });
-    if (!hasAutoWp && typeof window.runGcsRouteOptimization === "function") {
-        window.runGcsRouteOptimization();
-        list = window.GcsApp.state.waypointList || list;
-    }
+    // if (!hasAutoWp && typeof window.runGcsRouteOptimization === "function") {
+    //     window.runGcsRouteOptimization();
+    //     list = window.GcsApp.state.waypointList || list;
+    // }
 
     var scene = (typeof ws3d !== "undefined" && ws3d && ws3d.viewer) ? ws3d.viewer.scene : null;
     var calcBearingDeg = function (fromNode, toNode) {
@@ -3821,6 +3901,7 @@ window.closeGcsHudPanelWithLayoutRestore = function () {
 // 2. HUD 체크박스 토글 (비행 무관 항상 표시)
 window.toggleGcsHudVisibility = function (isChecked) {
     var hudContainer = document.getElementById("gcs_internal_hud_container");
+    hudContainer.style.setProperty("display", "flex", "important");
     if (!hudContainer) return;
     if (isChecked) {
         hudContainer.style.display = "block";
@@ -3828,6 +3909,7 @@ window.toggleGcsHudVisibility = function (isChecked) {
     } else {
         window.closeGcsHudPanelWithLayoutRestore();
     }
+    window.updateSitlToggleButtonsUI();
 };
 
 
@@ -3880,172 +3962,173 @@ window.gcsInjectMasterLayoutCssShield();
     window.gcsAvoidDebounceTimer = null;
     window.gcsLastRequestBboxString = "";
 
-    window.toggleSidewalkObstacleLayer = function (isChecked) {
-        var source = window.GcsApp.state.sidewalkLayerSource;
-        if (!source) return;
-        if (isChecked && window.GcsApp.state.isDroneTakeoffOrLanding) {
-            if (!viewer.dataSources.contains(source)) viewer.dataSources.add(source);
-            window.fetchLiveSidewalkDataDebounced();
-            viewer.camera.moveEnd.removeEventListener(window.fetchLiveSidewalkDataDebounced);
-            viewer.camera.moveEnd.addEventListener(window.fetchLiveSidewalkDataDebounced);
-        } else {
-            source.entities.removeAll();
-            window.gcsRenderedSidewalkRegistry.clear();
-            window.gcsSidewalkWallSegments = []; // [추가] 도로월 충돌/브레이크 데이터 초기화
-            window.gcsLastRequestBboxString = "";
-            viewer.camera.moveEnd.removeEventListener(window.fetchLiveSidewalkDataDebounced);
-        }
-        viewer.scene.requestRender();
-    };
+    // //차도·인도 장애물 레이어 코드 삭제:
+    // window.toggleSidewalkObstacleLayer = function (isChecked) {
+    //     var source = window.GcsApp.state.sidewalkLayerSource;
+    //     if (!source) return;
+    //     if (isChecked && window.GcsApp.state.isDroneTakeoffOrLanding) {
+    //         if (!viewer.dataSources.contains(source)) viewer.dataSources.add(source);
+    //         window.fetchLiveSidewalkDataDebounced();
+    //         viewer.camera.moveEnd.removeEventListener(window.fetchLiveSidewalkDataDebounced);
+    //         viewer.camera.moveEnd.addEventListener(window.fetchLiveSidewalkDataDebounced);
+    //     } else {
+    //         source.entities.removeAll();
+    //         window.gcsRenderedSidewalkRegistry.clear();
+    //         window.gcsSidewalkWallSegments = []; // [추가] 도로월 충돌/브레이크 데이터 초기화
+    //         window.gcsLastRequestBboxString = "";
+    //         viewer.camera.moveEnd.removeEventListener(window.fetchLiveSidewalkDataDebounced);
+    //     }
+    //     viewer.scene.requestRender();
+    // };
 
-    window.fetchLiveSidewalkData = function () {
-        var cameraRectangle = viewer.camera.computeViewRectangle(viewer.scene.globe.ellipsoid);
-        if (!Cesium.defined(cameraRectangle)) return;
+    // window.fetchLiveSidewalkData = function () {
+    //     var cameraRectangle = viewer.camera.computeViewRectangle(viewer.scene.globe.ellipsoid);
+    //     if (!Cesium.defined(cameraRectangle)) return;
 
-        var bboxString = [
-            Cesium.Math.toDegrees(cameraRectangle.west).toFixed(5),
-            Cesium.Math.toDegrees(cameraRectangle.south).toFixed(5),
-            Cesium.Math.toDegrees(cameraRectangle.east).toFixed(5),
-            Cesium.Math.toDegrees(cameraRectangle.north).toFixed(5)
-        ].join(",");
+    //     var bboxString = [
+    //         Cesium.Math.toDegrees(cameraRectangle.west).toFixed(5),
+    //         Cesium.Math.toDegrees(cameraRectangle.south).toFixed(5),
+    //         Cesium.Math.toDegrees(cameraRectangle.east).toFixed(5),
+    //         Cesium.Math.toDegrees(cameraRectangle.north).toFixed(5)
+    //     ].join(",");
 
-        var cleanDomain = window.location.hostname || "localhost";
-        if (cleanDomain === "127.0.0.1" || cleanDomain === "localhost") cleanDomain = "localhost";
+    //     var cleanDomain = window.location.hostname || "localhost";
+    //     if (cleanDomain === "127.0.0.1" || cleanDomain === "localhost") cleanDomain = "localhost";
 
-        var oldScript = document.getElementById("gcs_vworld_jsonp_script");
-        if (oldScript) oldScript.remove();
+    //     var oldScript = document.getElementById("gcs_vworld_jsonp_script");
+    //     if (oldScript) oldScript.remove();
 
-        var script = document.createElement("script");
-        script.id = "gcs_vworld_jsonp_script";
-        script.src = "https://api.vworld.kr/req/data?key=" + VWORLD_KEY +
-            "&domain=" + encodeURIComponent(cleanDomain) +
-            "&service=data&version=2.0&request=GetFeature&data=LT_L_MOCTLINK" +
-            "&geomFilter=" + encodeURIComponent("BOX(" + bboxString + ")") +
-            "&crs=EPSG:4326&size=100&format=json&callback=gcsSidewalkDynamicCallback";
-        script.charset = "utf-8";
-        document.body.appendChild(script);
-    };
+    //     var script = document.createElement("script");
+    //     script.id = "gcs_vworld_jsonp_script";
+    //     script.src = "https://api.vworld.kr/req/data?key=" + VWORLD_KEY +
+    //         "&domain=" + encodeURIComponent(cleanDomain) +
+    //         "&service=data&version=2.0&request=GetFeature&data=LT_L_MOCTLINK" +
+    //         "&geomFilter=" + encodeURIComponent("BOX(" + bboxString + ")") +
+    //         "&crs=EPSG:4326&size=100&format=json&callback=gcsSidewalkDynamicCallback";
+    //     script.charset = "utf-8";
+    //     document.body.appendChild(script);
+    // };
 
-    window.gcsSidewalkDynamicCallback = function (resData) {
-        // gcsSidewalkDynamicCallback 함수 상단에 초기화 추가
-        window.gcsSidewalkWallSegments = window.gcsSidewalkWallSegments || [];
+    // window.gcsSidewalkDynamicCallback = function (resData) {
+    //     // gcsSidewalkDynamicCallback 함수 상단에 초기화 추가
+    //     window.gcsSidewalkWallSegments = window.gcsSidewalkWallSegments || [];
 
-        try {
-            if (!resData || !resData.response || resData.response.status === "ERROR" || resData.response.status === "NOT_FOUND" || !resData.response.result) return;
-            var features = resData.response.result.featureCollection.features;
-            if (!features || features.length === 0) return;
+    //     try {
+    //         if (!resData || !resData.response || resData.response.status === "ERROR" || resData.response.status === "NOT_FOUND" || !resData.response.result) return;
+    //         var features = resData.response.result.featureCollection.features;
+    //         if (!features || features.length === 0) return;
 
-            var list = window.GcsApp.state.waypointList || window.waypointList || [];
-            var startCartesian = null, endCartesian = null;
-            if (Array.isArray(list) && list.length >= 1) {
-                var homeNode = list.find(function (n) { return n && String(n.id).toUpperCase().indexOf("HOME") !== -1; }) || list[0];
-                var destNode = list.find(function (n) { return n && String(n.id).toUpperCase().indexOf("DEST") !== -1; }) || list[list.length - 1];
-                if (homeNode && homeNode.lon && homeNode.lat) startCartesian = Cesium.Cartesian3.fromDegrees(parseFloat(homeNode.lon), parseFloat(homeNode.lat), parseFloat(homeNode.alt || 0));
-                if (destNode && destNode.lon && destNode.lat) endCartesian = Cesium.Cartesian3.fromDegrees(parseFloat(destNode.lon), parseFloat(destNode.lat), parseFloat(destNode.alt || 0));
-            }
+    //         var list = window.GcsApp.state.waypointList || window.waypointList || [];
+    //         var startCartesian = null, endCartesian = null;
+    //         if (Array.isArray(list) && list.length >= 1) {
+    //             var homeNode = list.find(function (n) { return n && String(n.id).toUpperCase().indexOf("HOME") !== -1; }) || list[0];
+    //             var destNode = list.find(function (n) { return n && String(n.id).toUpperCase().indexOf("DEST") !== -1; }) || list[list.length - 1];
+    //             if (homeNode && homeNode.lon && homeNode.lat) startCartesian = Cesium.Cartesian3.fromDegrees(parseFloat(homeNode.lon), parseFloat(homeNode.lat), parseFloat(homeNode.alt || 0));
+    //             if (destNode && destNode.lon && destNode.lat) endCartesian = Cesium.Cartesian3.fromDegrees(parseFloat(destNode.lon), parseFloat(destNode.lat), parseFloat(destNode.alt || 0));
+    //         }
 
-            var hasValidWaypoints = (startCartesian !== null || endCartesian !== null);
-            var scene = viewer.scene;
+    //         var hasValidWaypoints = (startCartesian !== null || endCartesian !== null);
+    //         var scene = viewer.scene;
 
-            features.forEach(function (feature) {
-                if (!feature.geometry || !feature.geometry.coordinates) return;
-                var cesiumDegrees = [];
-                (function extract(arr) {
-                    if (Array.isArray(arr)) {
-                        if (arr.length === 2 && typeof arr[0] === 'number' && typeof arr[1] === 'number') {
-                            cesiumDegrees.push(Number(arr[0]), Number(arr[1]));
-                        } else {
-                            for (var i = 0; i < arr.length; i++) extract(arr[i]);
-                        }
-                    }
-                })(feature.geometry.coordinates);
+    //         features.forEach(function (feature) {
+    //             if (!feature.geometry || !feature.geometry.coordinates) return;
+    //             var cesiumDegrees = [];
+    //             (function extract(arr) {
+    //                 if (Array.isArray(arr)) {
+    //                     if (arr.length === 2 && typeof arr[0] === 'number' && typeof arr[1] === 'number') {
+    //                         cesiumDegrees.push(Number(arr[0]), Number(arr[1]));
+    //                     } else {
+    //                         for (var i = 0; i < arr.length; i++) extract(arr[i]);
+    //                     }
+    //                 }
+    //             })(feature.geometry.coordinates);
 
-                if (cesiumDegrees.length < 4) return;
-                var featureId = feature.id || (feature.properties ? feature.properties.link_id : null) || ("WALL_L_" + cesiumDegrees[0].toFixed(5) + "_" + cesiumDegrees[1].toFixed(5));
-                if (window.gcsRenderedSidewalkRegistry.has(featureId)) return;
+    //             if (cesiumDegrees.length < 4) return;
+    //             var featureId = feature.id || (feature.properties ? feature.properties.link_id : null) || ("WALL_L_" + cesiumDegrees[0].toFixed(5) + "_" + cesiumDegrees[1].toFixed(5));
+    //             if (window.gcsRenderedSidewalkRegistry.has(featureId)) return;
 
-                var positionsValue = Cesium.Cartesian3.fromDegreesArray(cesiumDegrees);
-                if (hasValidWaypoints) {
-                    var isInsideTargetZone = false;
-                    for (var idx = 0; idx < positionsValue.length; idx++) {
-                        var cCarto = Cesium.Cartographic.fromCartesian(positionsValue[idx]);
-                        var flatCurrent = Cesium.Cartesian3.fromDegrees(cCarto.longitude * Cesium.Math.RADIANS_PER_DEGREE, cCarto.latitude * Cesium.Math.RADIANS_PER_DEGREE, 0);
-                        if (startCartesian) {
-                            var sCarto = Cesium.Cartographic.fromCartesian(startCartesian);
-                            if (Cesium.Cartesian3.distance(flatCurrent, Cesium.Cartesian3.fromDegrees(sCarto.longitude * Cesium.Math.RADIANS_PER_DEGREE, sCarto.latitude * Cesium.Math.RADIANS_PER_DEGREE, 0)) <= 350.0) { isInsideTargetZone = true; break; }
-                        }
-                        if (endCartesian) {
-                            var eCarto = Cesium.Cartographic.fromCartesian(endCartesian);
-                            if (Cesium.Cartesian3.distance(flatCurrent, Cesium.Cartesian3.fromDegrees(eCarto.longitude * Cesium.Math.RADIANS_PER_DEGREE, eCarto.latitude * Cesium.Math.RADIANS_PER_DEGREE, 0)) <= 350.0) { isInsideTargetZone = true; break; }
-                        }
-                    }
-                    if (!isInsideTargetZone) return;
-                }
+    //             var positionsValue = Cesium.Cartesian3.fromDegreesArray(cesiumDegrees);
+    //             if (hasValidWaypoints) {
+    //                 var isInsideTargetZone = false;
+    //                 for (var idx = 0; idx < positionsValue.length; idx++) {
+    //                     var cCarto = Cesium.Cartographic.fromCartesian(positionsValue[idx]);
+    //                     var flatCurrent = Cesium.Cartesian3.fromDegrees(cCarto.longitude * Cesium.Math.RADIANS_PER_DEGREE, cCarto.latitude * Cesium.Math.RADIANS_PER_DEGREE, 0);
+    //                     if (startCartesian) {
+    //                         var sCarto = Cesium.Cartographic.fromCartesian(startCartesian);
+    //                         if (Cesium.Cartesian3.distance(flatCurrent, Cesium.Cartesian3.fromDegrees(sCarto.longitude * Cesium.Math.RADIANS_PER_DEGREE, sCarto.latitude * Cesium.Math.RADIANS_PER_DEGREE, 0)) <= 350.0) { isInsideTargetZone = true; break; }
+    //                     }
+    //                     if (endCartesian) {
+    //                         var eCarto = Cesium.Cartographic.fromCartesian(endCartesian);
+    //                         if (Cesium.Cartesian3.distance(flatCurrent, Cesium.Cartesian3.fromDegrees(eCarto.longitude * Cesium.Math.RADIANS_PER_DEGREE, eCarto.latitude * Cesium.Math.RADIANS_PER_DEGREE, 0)) <= 350.0) { isInsideTargetZone = true; break; }
+    //                     }
+    //                 }
+    //                 if (!isInsideTargetZone) return;
+    //             }
 
-                var pointCount = positionsValue.length;
-                var maxHeightsArray = new Array(pointCount);
-                var minHeightsArray = new Array(pointCount);
+    //             var pointCount = positionsValue.length;
+    //             var maxHeightsArray = new Array(pointCount);
+    //             var minHeightsArray = new Array(pointCount);
 
-                // 2. gcsSidewalkDynamicCallback 내부 (벽면 생성 직전 좌표/높이 저장)
-                window.gcsSidewalkWallSegments = window.gcsSidewalkWallSegments || [];
-                var wallCoords = [];
-                for (var hIdx = 0; hIdx < pointCount; hIdx++) {
-                    var pureTerrainHeight = scene.globe ? (scene.globe.getHeight(Cesium.Cartographic.fromDegrees(cesiumDegrees[hIdx * 2], cesiumDegrees[hIdx * 2 + 1])) || 0) : 0;
-                    if (pureTerrainHeight <= 0 || isNaN(pureTerrainHeight)) pureTerrainHeight = 86.0;
-                    minHeightsArray[hIdx] = pureTerrainHeight + 1.0;
-                    maxHeightsArray[hIdx] = pureTerrainHeight + 21.0;
-                    wallCoords.push({
-                        lon: cesiumDegrees[hIdx * 2],
-                        lat: cesiumDegrees[hIdx * 2 + 1],
-                        maxH: maxHeightsArray[hIdx]
-                    });
-                }
+    //             // 2. gcsSidewalkDynamicCallback 내부 (벽면 생성 직전 좌표/높이 저장)
+    //             window.gcsSidewalkWallSegments = window.gcsSidewalkWallSegments || [];
+    //             var wallCoords = [];
+    //             for (var hIdx = 0; hIdx < pointCount; hIdx++) {
+    //                 var pureTerrainHeight = scene.globe ? (scene.globe.getHeight(Cesium.Cartographic.fromDegrees(cesiumDegrees[hIdx * 2], cesiumDegrees[hIdx * 2 + 1])) || 0) : 0;
+    //                 if (pureTerrainHeight <= 0 || isNaN(pureTerrainHeight)) pureTerrainHeight = 86.0;
+    //                 minHeightsArray[hIdx] = pureTerrainHeight + 1.0;
+    //                 maxHeightsArray[hIdx] = pureTerrainHeight + 21.0;
+    //                 wallCoords.push({
+    //                     lon: cesiumDegrees[hIdx * 2],
+    //                     lat: cesiumDegrees[hIdx * 2 + 1],
+    //                     maxH: maxHeightsArray[hIdx]
+    //                 });
+    //             }
 
-                // 충돌 검사용 도로월 세그먼트 데이터 등록
-                window.gcsSidewalkWallSegments.push({
-                    id: featureId,
-                    points: wallCoords
-                });
+    //             // 충돌 검사용 도로월 세그먼트 데이터 등록
+    //             window.gcsSidewalkWallSegments.push({
+    //                 id: featureId,
+    //                 points: wallCoords
+    //             });
 
-                window.GcsApp.state.sidewalkLayerSource.entities.add(new Cesium.Entity({
-                    id: "GCS_SIDEWALK_WALL_" + featureId,
-                    wall: new Cesium.WallGraphics({
-                        positions: positionsValue,
-                        maximumHeights: maxHeightsArray,
-                        minimumHeights: minHeightsArray,
-                        // [수정] 눈부신 형광 발광 제거 -> 은은한 반투명 붉은색 계열(살몬/레드) 적용
-                        material: Cesium.Color.fromCssColorString("#ef4444").withAlpha(0.28),
-                        outline: true,
-                        outlineColor: Cesium.Color.fromCssColorString("#f87171").withAlpha(0.45),
-                        outlineWidth: 1.0
-                    })
-                }));
-                window.gcsRenderedSidewalkRegistry.add(featureId);
-            });
-            viewer.scene.requestRender();
-        } catch (e) {
-            console.error("❌ [GCS 수신기] 데이터 병합 오류:", e);
-        }
-    };
+    //             window.GcsApp.state.sidewalkLayerSource.entities.add(new Cesium.Entity({
+    //                 id: "GCS_SIDEWALK_WALL_" + featureId,
+    //                 wall: new Cesium.WallGraphics({
+    //                     positions: positionsValue,
+    //                     maximumHeights: maxHeightsArray,
+    //                     minimumHeights: minHeightsArray,
+    //                     // [수정] 눈부신 형광 발광 제거 -> 은은한 반투명 붉은색 계열(살몬/레드) 적용
+    //                     material: Cesium.Color.fromCssColorString("#ef4444").withAlpha(0.28),
+    //                     outline: true,
+    //                     outlineColor: Cesium.Color.fromCssColorString("#f87171").withAlpha(0.45),
+    //                     outlineWidth: 1.0
+    //                 })
+    //             }));
+    //             window.gcsRenderedSidewalkRegistry.add(featureId);
+    //         });
+    //         viewer.scene.requestRender();
+    //     } catch (e) {
+    //         console.error("❌ [GCS 수신기] 데이터 병합 오류:", e);
+    //     }
+    // };
 
-    window.fetchLiveSidewalkDataDebounced = function () {
-        if (!window.GcsApp.state.isDroneTakeoffOrLanding) return;
-        if (window.gcsAvoidDebounceTimer) clearTimeout(window.gcsAvoidDebounceTimer);
-        window.gcsAvoidDebounceTimer = setTimeout(function () {
-            if (typeof ws3d === "undefined" || !ws3d || !ws3d.viewer) return;
-            var rect = ws3d.viewer.camera.computeViewRectangle(ws3d.viewer.scene.globe.ellipsoid);
-            if (!Cesium.defined(rect)) return;
-            var bboxString = [
-                Cesium.Math.toDegrees(rect.west).toFixed(5),
-                Cesium.Math.toDegrees(rect.south).toFixed(5),
-                Cesium.Math.toDegrees(rect.east).toFixed(5),
-                Cesium.Math.toDegrees(rect.north).toFixed(5)
-            ].join(",");
-            if (window.gcsLastRequestBboxString === bboxString) return;
-            window.gcsLastRequestBboxString = bboxString;
-            window.fetchLiveSidewalkData();
-        }, 500);
-    };
+    // window.fetchLiveSidewalkDataDebounced = function () {
+    //     if (!window.GcsApp.state.isDroneTakeoffOrLanding) return;
+    //     if (window.gcsAvoidDebounceTimer) clearTimeout(window.gcsAvoidDebounceTimer);
+    //     window.gcsAvoidDebounceTimer = setTimeout(function () {
+    //         if (typeof ws3d === "undefined" || !ws3d || !ws3d.viewer) return;
+    //         var rect = ws3d.viewer.camera.computeViewRectangle(ws3d.viewer.scene.globe.ellipsoid);
+    //         if (!Cesium.defined(rect)) return;
+    //         var bboxString = [
+    //             Cesium.Math.toDegrees(rect.west).toFixed(5),
+    //             Cesium.Math.toDegrees(rect.south).toFixed(5),
+    //             Cesium.Math.toDegrees(rect.east).toFixed(5),
+    //             Cesium.Math.toDegrees(rect.north).toFixed(5)
+    //         ].join(",");
+    //         if (window.gcsLastRequestBboxString === bboxString) return;
+    //         window.gcsLastRequestBboxString = bboxString;
+    //         window.fetchLiveSidewalkData();
+    //     }, 500);
+    // };
 
     window.toggleStreetlightPoiLayer = function (isChecked) {
         var source = window.GcsApp.state.fireZoneSource;
@@ -4200,8 +4283,8 @@ window.gcsInjectMasterLayoutCssShield();
     };
 
     setTimeout(function () {
-        if (typeof window.toggleSidewalkObstacleLayer === "function") window.toggleSidewalkObstacleLayer(true);
-        if (typeof window.toggleStreetlightPoiLayer === "function") window.toggleStreetlightPoiLayer(true);
+        // if (typeof window.toggleSidewalkObstacleLayer === "function") window.toggleSidewalkObstacleLayer(true);
+        // if (typeof window.toggleStreetlightPoiLayer === "function") window.toggleStreetlightPoiLayer(true);
     }, 2000);
 })();
 
@@ -4473,9 +4556,14 @@ window.createOrUpdateDrone3AxisGizmo = function (viewer) {
         if (!panel || panel.dataset.eventsBound === "true") return;
         panel.dataset.eventsBound = "true";
 
-        // 1) 좌측 경계 사이드 화살표 탭('▶' <-> '◀') 슬라이드 접기/펼치기
+        // 1) 좌측 경계 사이드 화살표 탭('▶' <-> '◀') 슬라이드 접기/펼치기 (기본값: 닫힘)
         var sideTabBtn = document.getElementById("btn-right-panel-side-tab");
         if (sideTabBtn) {
+            // 초기 부팅 시 우측 패드는 default로 닫아둠
+            window._isRightPanelCollapsed = true;
+            panel.style.setProperty("transform", "translateX(calc(100% + 15px))", "important");
+            sideTabBtn.textContent = "◀";
+
             sideTabBtn.onclick = function (e) {
                 e.stopPropagation();
                 window._isRightPanelCollapsed = !window._isRightPanelCollapsed;
@@ -4656,12 +4744,14 @@ window.toggleVirtualGamepadPanel = function (forceState) {
         });
 
         var staticPanel = document.getElementById("right-sitl-static-panel");
-        var topY = 460, rightX = 15, widthPx = 350;
-        if (staticPanel) {
-            var r = staticPanel.getBoundingClientRect();
-            topY = Math.round(r.bottom + 6);
-            rightX = Math.max(0, Math.round(window.innerWidth - r.right));
-            widthPx = Math.round(r.width);
+        
+        var topY = 322, rightX = 16, widthPx = 376;
+        var hudEl = document.getElementById("gcs_internal_hud_container");
+        if (hudEl && hudEl.style.display !== "none" && getComputedStyle(hudEl).display !== "none") {
+            var hr = hudEl.getBoundingClientRect();
+            if (hr.bottom > 60 && hr.bottom < window.innerHeight - 180) {
+                topY = Math.round(hr.bottom + 8);
+            }
         }
 
         vPad.style.setProperty("position", "fixed", "important");
@@ -4670,8 +4760,11 @@ window.toggleVirtualGamepadPanel = function (forceState) {
         vPad.style.setProperty("left", "auto", "important");
         vPad.style.setProperty("bottom", "auto", "important");
         vPad.style.setProperty("width", widthPx + "px", "important");
+        vPad.style.setProperty("max-width", "calc(100vw - 32px)", "important");
+        vPad.style.setProperty("box-sizing", "border-box", "important");
         vPad.style.setProperty("z-index", "9999", "important");
         vPad.style.setProperty("display", "flex", "important");
+        vPad.style.setProperty("flex-direction", "column", "important");
         vPad.style.setProperty("visibility", "visible", "important");
         vPad.style.setProperty("opacity", "1", "important");
 
@@ -4958,29 +5051,43 @@ window.ensureThirdPanelExpandBar = function () {
     return true;
 };
 
+
 window.updateSitlToggleButtonsUI = function () {
     var hudBtn = document.getElementById("btn-sitl-hud-toggle");
     var vpadBtn = document.getElementById("btn-open-virtual-pad");
     var hudChk = document.getElementById("gcs_hud_use_toggle");
-    var hudContainer = document.getElementById("gcs_internal_hud_container");
-    var vPad = window.findExistingVirtualGamepad ? window.findExistingVirtualGamepad() : null;
+    var leftHudChk = document.getElementById("chk-left-hud-view");
+    var leftVpadChk = document.getElementById("chk-left-virtual-gamepad");
+    var leftBarChk = document.getElementById("chk-left-flight-status-bar");
 
+    var hudContainer = document.getElementById("gcs_internal_hud_container");
+    var vPad = window.findExistingVirtualGamepad ? window.findExistingVirtualGamepad() : document.getElementById("virtual-gamepad");
+    var statusBar = document.getElementById("gcs_class1_playback_bar");
+
+    // 1) HUD 창(2D/3D뷰) 상태 동기화
     var isHudOn = Boolean(hudContainer && hudContainer.style.display !== "none" && getComputedStyle(hudContainer).display !== "none");
     if (hudChk && hudChk.checked !== isHudOn) hudChk.checked = isHudOn;
+    if (leftHudChk && leftHudChk.checked !== isHudOn) leftHudChk.checked = isHudOn;
     if (hudBtn) {
         hudBtn.style.setProperty("background", isHudOn ? "#0284c7" : "#1e293b", "important");
         hudBtn.style.setProperty("border-color", isHudOn ? "#38bdf8" : "#475569", "important");
         hudBtn.style.setProperty("color", isHudOn ? "#ffffff" : "#94a3b8", "important");
     }
 
+    // 2) 가상조종기 상태 동기화
     var isVpadOn = Boolean(vPad && vPad.style.display !== "none" && getComputedStyle(vPad).display !== "none");
+    if (leftVpadChk && leftVpadChk.checked !== isVpadOn) leftVpadChk.checked = isVpadOn;
     if (vpadBtn) {
-
         vpadBtn.style.setProperty("background", isVpadOn ? "#2563eb" : "#1e293b", "important");
         vpadBtn.style.setProperty("border-color", isVpadOn ? "#60a5fa" : "#475569", "important");
         vpadBtn.style.setProperty("color", isVpadOn ? "#ffffff" : "#94a3b8", "important");
     }
+
+    // 3) 비행 상황바 상태 동기화
+    var isBarOn = Boolean(statusBar && statusBar.style.display !== "none" && getComputedStyle(statusBar).display !== "none");
+    if (leftBarChk && leftBarChk.checked !== isBarOn) leftBarChk.checked = isBarOn;
 };
+
 // 통합 실행 루프
 // =========================================================================
 // [통합 실행 루프] 구버전 패널 숨김, 가상조종기 초기 숨김, 자율비행/수동조종 감지
@@ -5014,8 +5121,8 @@ window.updateSitlToggleButtonsUI = function () {
         if (typeof window.syncLegacyEngineAndTelemetry === "function") window.syncLegacyEngineAndTelemetry();
         if (typeof window.ensureThirdPanelExpandBar === "function") window.ensureThirdPanelExpandBar();
 
-        // 2) 초기 로드 시 하단에 떠 있는 가상 조종기 패널 숨김 처리
-        if (!window._isVPadUserOpened && typeof window.findExistingVirtualGamepad === "function") {
+        // 2) 초기 로드 시 하단에 떠 있는 가상 조종기 패널 숨김 처리 (자율비행 디스플레이 중에는 유지)
+        if (!window._isVPadUserOpened && !window._isClass1AutoFlightActive && typeof window.findExistingVirtualGamepad === "function") {
             var vp = window.findExistingVirtualGamepad();
             if (vp && vp.style.display !== "none") {
                 vp.style.setProperty("display", "none", "important");
@@ -5841,18 +5948,18 @@ window.updateSitlToggleButtonsUI = function () {
             }
         }
 
-        // 4) 카메라가 순간이동(setView)만 해서 VWorld 3D 타일 로더가 잠들어 있을 경우 0.5m 미세 이동으로 로더 깨우기
-        if (!cameraWiggled && viewer.camera && viewer.camera.positionCartographic) {
-            var carto = viewer.camera.positionCartographic;
-            if (carto && carto.height < 5000 && carto.height > 10) {
-                cameraWiggled = true;
-                viewer.camera.moveForward(0.5);
-                setTimeout(function () {
-                    viewer.camera.moveBackward(0.5);
-                    scene.requestRender();
-                }, 150);
-            }
-        }
+        // // 4) 카메라가 순간이동(setView)만 해서 VWorld 3D 타일 로더가 잠들어 있을 경우 0.5m 미세 이동으로 로더 깨우기
+        // if (!cameraWiggled && viewer.camera && viewer.camera.positionCartographic) {
+        //     var carto = viewer.camera.positionCartographic;
+        //     if (carto && carto.height < 5000 && carto.height > 10) {
+        //         cameraWiggled = true;
+        //         viewer.camera.moveForward(0.5);
+        //         setTimeout(function () {
+        //             viewer.camera.moveBackward(0.5);
+        //             scene.requestRender();
+        //         }, 150);
+        //     }
+        // }
     }
 
     var count = 0;

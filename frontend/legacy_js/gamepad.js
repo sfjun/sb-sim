@@ -430,12 +430,22 @@
     }
 
     function applyDefaultDockPosition(pad) {
+        if (!pad) return;
+        let topY = 322;
+        const hudEl = document.getElementById("gcs_internal_hud_container");
+        if (hudEl && hudEl.style.display !== "none" && getComputedStyle(hudEl).display !== "none") {
+            const hr = hudEl.getBoundingClientRect();
+            if (hr.bottom > 60 && hr.bottom < window.innerHeight - 180) {
+                topY = Math.round(hr.bottom + 8);
+            }
+        }
         pad.style.setProperty("position", "fixed", "important");
         pad.style.setProperty("left", "auto", "important");
-        pad.style.setProperty("top", "auto", "important");
-        pad.style.setProperty("right", "18px", "important");
-        pad.style.setProperty("bottom", "18px", "important");
-        pad.style.setProperty("z-index", "10010", "important");
+        pad.style.setProperty("bottom", "auto", "important");
+        pad.style.setProperty("right", "16px", "important");
+        pad.style.setProperty("top", topY + "px", "important");
+        pad.style.setProperty("width", "376px", "important");
+        pad.style.setProperty("box-sizing", "border-box", "important");
     }
 
     // hexa-sb-logo.glb의 시각적 허브 중심 반환
@@ -1065,9 +1075,10 @@
 
         const leftStick = document.querySelector("#joy-left .joy-stick-mini");
         const rightStick = document.querySelector("#joy-right .joy-stick-mini");
-        if (leftStick) leftStick.style.transform = `translate(${rawYaw * 10}px, ${-smoothThrottle * 10}px)`;
-        if (rightStick) rightStick.style.transform = `translate(${rawRoll * 10}px, ${-rawPitch * 10}px)`;
-
+        
+        if (leftStick) leftStick.style.transform = `translate(${rawYaw * 19}px, ${-smoothThrottle * 19}px)`;
+        if (rightStick) rightStick.style.transform = `translate(${rawRoll * 19}px, ${-rawPitch * 19}px)`;
+        
         const isMoving = (hwState.vx !== 0 || hwState.vy !== 0 || hwState.vz !== 0 || hwState.yaw !== 0);
 
         if (isMoving) {
@@ -1213,6 +1224,90 @@
     function createGamepadDOM() {
         if (document.getElementById("virtual-gamepad")) return;
 
+        if (!document.getElementById("gcs-gamepad-big-stick-style")) {
+            const st = document.createElement("style");
+            st.id = "gcs-gamepad-big-stick-style";
+            st.textContent = `
+                #virtual-gamepad {
+                    width: 376px !important;
+                    box-sizing: border-box !important;
+                }
+                #virtual-gamepad .gamepad-body {
+                    display: flex !important;
+                    align-items: center !important;
+                    justify-content: space-between !important;
+                    gap: 4px !important;
+                    padding: 8px 8px !important;
+                    box-sizing: border-box !important;
+                }
+                #virtual-gamepad .pad-group {
+                    display: flex !important;
+                    flex-direction: column !important;
+                    align-items: center !important;
+                    flex-shrink: 0 !important;
+                }
+                #virtual-gamepad .pad-label {
+                    font-size: 10.5px !important;
+                    white-space: nowrap !important;
+                    margin-bottom: 4px !important;
+                }
+                #virtual-gamepad .pad-center-controls {
+                    width: 82px !important;
+                    min-width: 82px !important;
+                    flex-shrink: 0 !important;
+                    display: flex !important;
+                    flex-direction: column !important;
+                    gap: 5px !important;
+                }
+                #virtual-gamepad .pad-center-controls button {
+                    width: 100% !important;
+                    padding: 5px 2px !important;
+                    font-size: 11px !important;
+                    white-space: nowrap !important;
+                }
+                #virtual-gamepad .d-pad {
+                    display: grid !important;
+                    grid-template-columns: 20px 76px 20px !important;
+                    grid-template-rows: 20px 76px 20px !important;
+                    gap: 2px !important;
+                    align-items: center !important;
+                    justify-items: center !important;
+                }
+                #virtual-gamepad .pad-btn {
+                    width: 20px !important;
+                    height: 20px !important;
+                    min-width: 20px !important;
+                    min-height: 20px !important;
+                    padding: 0 !important;
+                    font-size: 9px !important;
+                    line-height: 20px !important;
+                    border-radius: 4px !important;
+                }
+                #virtual-gamepad .joy-container-mini {
+                    width: 76px !important;
+                    height: 76px !important;
+                    border-radius: 50% !important;
+                    border: 2px solid #38bdf8 !important;
+                    background: radial-gradient(circle, rgba(30,41,59,0.95) 0%, rgba(15,23,42,0.98) 100%) !important;
+                    box-shadow: inset 0 0 10px rgba(56,189,248,0.28) !important;
+                    display: flex !important;
+                    align-items: center !important;
+                    justify-content: center !important;
+                    position: relative !important;
+                }
+                #virtual-gamepad .joy-stick-mini {
+                    width: 30px !important;
+                    height: 30px !important;
+                    border-radius: 50% !important;
+                    background: radial-gradient(circle at 35% 35%, #60a5fa, #1d4ed8) !important;
+                    border: 2px solid #bfdbfe !important;
+                    box-shadow: 0 2px 8px rgba(0,0,0,0.65) !important;
+                }
+            `;
+            document.head.appendChild(st);
+        }
+
+
         const pad = document.createElement("div");
         pad.id = "virtual-gamepad";
         pad.className = "virtual-gamepad collapsed";
@@ -1333,7 +1428,7 @@
         const container = document.getElementById(containerId);
         if (!container) return;
         const stick = container.querySelector(".joy-stick-mini");
-        const maxRadius = 10;
+        const maxRadius = 19; // 기존 28 -> 19로 2배 이상 확대
         let dragging = false;
 
         function updateStick(clientX, clientY) {
@@ -1692,6 +1787,118 @@
         jogState.vx = 0; jogState.vy = 0; jogState.vz = 0; jogState.yaw = 0;
         joyState.vx = 0; joyState.vy = 0; joyState.vz = 0; joyState.yaw = 0;
         hwState.vx = 0; hwState.vy = 0; hwState.vz = 0; hwState.yaw = 0;
+    };
+
+        // =========================================================================
+    // [자율비행 전용] 가상조종기 패드 자동 펼치기/닫기 및 스틱·버튼 실시간 디스플레이
+    // =========================================================================
+    window.setVirtualGamepadAutoDisplayMode = function (enable) {
+        let pad = document.getElementById("virtual-gamepad");
+        if (!pad) {
+            createGamepadDOM();
+            pad = document.getElementById("virtual-gamepad");
+        }
+        if (!pad) return;
+
+        const collapseBtn = pad.querySelector("#btn-pad-collapse");
+        const hwBar = pad.querySelector(".hw-gamepad-bar");
+        const bodyEl = pad.querySelector(".gamepad-body");
+
+        if (enable) {
+            // 자율비행 중에는 수동 물리 루프(manualPose)가 개입하지 않도록 차단
+            isAutoFlightLocked = true;
+            manualPose.active = false;
+
+            pad.classList.remove("collapsed");
+            pad.style.setProperty("display", "block", "important");
+            applyDefaultDockPosition(pad);
+            pad.style.setProperty("left", "auto", "important");
+            pad.style.setProperty("right", "16px", "important");
+            pad.style.setProperty("bottom", "16px", "important");
+
+            if (collapseBtn) collapseBtn.textContent = "−";
+            if (hwBar) hwBar.style.display = "flex";
+            if (bodyEl) bodyEl.style.removeProperty("display");
+
+            // 디스플레이 시 버튼이 흐리게(opacity 0.4) 보이지 않도록 선명하게 표시
+            pad.querySelectorAll(".pad-btn[data-cmd], .pad-center-controls button, #joy-left, #joy-right").forEach(el => {
+                el.style.opacity = "1";
+                el.style.pointerEvents = "none"; // 자율비행 중 오클릭 방지
+            });
+        } else {
+            isAutoFlightLocked = false;
+            window.renderVirtualGamepadAutoInput(0, 0, 0, 0, false, "GPS");
+
+            pad.querySelectorAll(".pad-btn[data-cmd], .pad-center-controls button, #joy-left, #joy-right").forEach(el => {
+                el.style.pointerEvents = "";
+            });
+            updateArmingLockUI();
+
+            pad.classList.add("collapsed");
+            pad.style.setProperty("display", "none", "important");
+            if (collapseBtn) collapseBtn.textContent = "+";
+            if (hwBar) hwBar.style.display = "none";
+        }
+    };
+
+    window.renderVirtualGamepadAutoInput = function (fwdNorm, rightNorm, climbNorm, yawNorm, isArmed, flightMode) {
+        const pad = document.getElementById("virtual-gamepad");
+        if (!pad || pad.classList.contains("collapsed")) return;
+
+        const clamp = (v) => Math.max(-1, Math.min(1, v));
+        const f = clamp(fwdNorm);
+        const r = clamp(rightNorm);
+        const c = clamp(climbNorm);
+        const y = clamp(yawNorm);
+
+        // Mode 1 / Mode 2 현재 선택된 조작 모드에 맞춰 좌·우 스틱 위치 자동 계산
+        const leftStick = pad.querySelector("#joy-left .joy-stick-mini");
+        const rightStick = pad.querySelector("#joy-right .joy-stick-mini");
+        
+        if (currentStickMode === "MODE1") {
+            if (leftStick) leftStick.style.transform = `translate(${(y * 19).toFixed(1)}px, ${(-f * 19).toFixed(1)}px)`;
+            if (rightStick) rightStick.style.transform = `translate(${(r * 19).toFixed(1)}px, ${(-c * 19).toFixed(1)}px)`;
+        } else {
+            if (leftStick) leftStick.style.transform = `translate(${(y * 19).toFixed(1)}px, ${(-c * 19).toFixed(1)}px)`;
+            if (rightStick) rightStick.style.transform = `translate(${(r * 19).toFixed(1)}px, ${(-f * 19).toFixed(1)}px)`;
+        }
+
+        // 십자 방향키 하이라이트 점등
+        const setPadBtnHighlight = (cmd, active) => {
+            const btn = pad.querySelector(`.pad-btn[data-cmd="${cmd}"]`);
+            if (!btn) return;
+            if (active) {
+                btn.classList.add("active");
+                btn.style.background = "#0284c7";
+                btn.style.borderColor = "#38bdf8";
+                btn.style.color = "#ffffff";
+            } else {
+                btn.classList.remove("active");
+                btn.style.background = "";
+                btn.style.borderColor = "";
+                btn.style.color = "";
+            }
+        };
+
+        setPadBtnHighlight("RC_THROTTLE_UP", c > 0.15);
+        setPadBtnHighlight("RC_THROTTLE_DOWN", c < -0.15);
+        setPadBtnHighlight("RC_YAW_LEFT", y < -0.15);
+        setPadBtnHighlight("RC_YAW_RIGHT", y > 0.15);
+        setPadBtnHighlight("RC_PITCH_DOWN", f > 0.15);
+        setPadBtnHighlight("RC_PITCH_UP", f < -0.15);
+        setPadBtnHighlight("RC_ROLL_LEFT", r < -0.15);
+        setPadBtnHighlight("RC_ROLL_RIGHT", r > 0.15);
+
+        // 시동 버튼 및 비행모드 드롭다운 실시간 동기화
+        const armBtn = pad.querySelector('button[data-action="ARM_TOGGLE"]');
+        if (armBtn) {
+            armBtn.textContent = isArmed ? "🔴 시동 끄기" : "🟢 시동";
+            armBtn.style.background = isArmed ? "#dc2626" : "#16a34a";
+        }
+        const modeSel = pad.querySelector("#select-flight-mode");
+        if (modeSel && flightMode && modeSel.value !== flightMode) {
+            modeSel.value = flightMode;
+        }
     };
 
     lastCh6ArmSwitchState = null;

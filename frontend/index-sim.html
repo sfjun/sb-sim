@@ -255,11 +255,10 @@
 
         <div id="fire-control-header-bar" style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
             <!-- 1번 Select Box -->
-            <select id="drone-group-select" onchange="updateDroneLineOptions()"
+            <select id="drone-group-select" onchange="fetchAndApplyPortsFromServer(this.value)"
                 style="background: #0f172a; color: #f8fafc; border: 1px solid #334155; padding: 8px 14px; border-radius: 6px; font-size: 14px; font-weight: bold; min-width: 150px; cursor: pointer; outline: none;">
-                <option value="sejong" selected>세동드론</option>
-            </select>
-            
+                <option value="sedong" selected>세동드론</option>
+            </select>            
         </div>
 
         <div id="weather-info"
@@ -420,20 +419,22 @@
 
 
                 <!-- 2. 레이어 및 고도 최적화 옵션 -->
-                <div id="gcs_optimize_checkbox_wrapper">
-                    <label>
-                        <input type="checkbox" checked onchange="toggleSidewalkObstacleLayer(this.checked)">
-                        <span>차도·인도 장애물 레이어</span>
+                <div id="gcs-left-layer-toggles" style="display:flex; flex-direction:column; gap:6px; padding:8px 10px; background:rgba(15,23,42,0.75); border:1px solid #334155; border-radius:6px; font-size:12.5px; color:#e2e8f0;">
+                    <label style="display:flex; align-items:center; gap:7px; cursor:pointer;">
+                        <input type="checkbox" id="chk-left-virtual-gamepad" onchange="toggleVirtualGamepadPanel(this.checked)">
+                        <span>가상조종기</span>
                     </label>
-                    <label>
-                        <input type="checkbox" id="gcs_test_course_check" checked
-                            onchange="window.toggleTestCourseLayer(this.checked)" />
+                    <label style="display:flex; align-items:center; gap:7px; cursor:pointer;">
+                        <input type="checkbox" id="chk-exam-course-grid" checked onchange="if(typeof toggleExamCourseGrid==='function') toggleExamCourseGrid(this.checked)">
                         <span>시험장 규격표시</span>
                     </label>
-                    <label for="gcs_use_optimize_check">
-                        <input type="checkbox" id="gcs_use_optimize_check" checked
-                            onchange="window.toggleGcsTerrainOptimization(this.checked)" />
-                        <span>지형·건물 고도 최적화</span>
+                    <label style="display:flex; align-items:center; gap:7px; cursor:pointer;">
+                        <input type="checkbox" id="chk-left-hud-view" onchange="toggleGcsHudVisibility(this.checked)">
+                        <span>HUD 창(2D/3D뷰)</span>
+                    </label>
+                    <label style="display:flex; align-items:center; gap:7px; cursor:pointer;">
+                        <input type="checkbox" id="chk-left-flight-status-bar" onchange="toggleClass1PlaybackBar(this.checked)">
+                        <span>비행 상황바</span>
                     </label>
                 </div>
 
@@ -860,7 +861,33 @@
             event.returnValue = '';
         });
     </script>
-    <!-- 초기 웨이포인트 렌더링, Select Box 연동 & 이탈 경고 -->
     
+    <!-- map_3d.js가 즉시 실행되지 않고, 서버 DB에서 비행장 목록 + 홈카드 좌표를 받은 뒤 window.initGcs3DMap(homePort)를 호출 -->
+    <script>
+    (async function bootstrapGcsFromDatabase() {
+        try {
+            const groupSelect = document.getElementById('drone-group-select');
+            const savedGroup = localStorage.getItem('gcs_last_group');
+            if (groupSelect && savedGroup && Array.from(groupSelect.options).some(o => o.value === savedGroup)) {
+                groupSelect.value = savedGroup;
+            }
+            const activeGroup = (groupSelect && groupSelect.value) ? groupSelect.value : 'sedong';
+
+            const portRes = await fetch(`/api/gcs/ports/${encodeURIComponent(activeGroup)}`);
+            const ports = portRes.ok ? await portRes.json() : [];
+            const homeCard = Array.isArray(ports) ? (ports.find(p => p && p.isHomeCard) || ports[0] || null) : null;
+
+            window._gcsPreloadedPorts = { group: activeGroup, ports: ports, homeCard: homeCard };
+            if (typeof window.gcsInitializeVWorldMap === 'function') {
+                window.gcsInitializeVWorldMap(homeCard);
+            }
+        } catch (e) {
+            console.error('초기 DB 부팅 실패:', e);
+            if (typeof window.gcsInitializeVWorldMap === 'function') {
+                window.gcsInitializeVWorldMap(null);
+            }
+        }
+    })();
+    </script>
 </body>
 </html>
