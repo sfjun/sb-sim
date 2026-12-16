@@ -416,43 +416,75 @@ function svStartRcTelemetryLoop() {
         };
     }
 
+    const updateChannelUi = (ch, val) => {
+        if (isNaN(val) || val < 500 || val > 2500) return;
+        const st = svRcCaptured[ch];
+        st.cur = val;
+        if (svRcCapturing) {
+            if (val < st.min) st.min = val;
+            if (val > st.max) st.max = val;
+        }
+        const pct = Math.max(0, Math.min(100, ((val - 800) / 1400) * 100));
+        const barEl = document.getElementById(`sv-rc-bar-${ch}`);
+        const curEl = document.getElementById(`sv-rc-cur-${ch}`);
+        const minEl = document.getElementById(`sv-rc-min-${ch}`);
+        const maxEl = document.getElementById(`sv-rc-max-${ch}`);
+
+        if (barEl) barEl.style.width = `${pct}%`;
+        if (curEl) curEl.textContent = val;
+        if (minEl) minEl.textContent = st.min;
+        if (maxEl) maxEl.textContent = st.max;
+    };
+
     svRcPollTimer = setInterval(async () => {
+        let hasFcRc = false;
+
+        // 1순위: 실제 FC(MAVLink) 수신기 텔레메트리 조회
         try {
             const res = await fetch('/api/web/telemetry');
-            if (!res.ok) return;
-            const tData = await res.json();
-            const rcRaw = tData.rc_channels || tData.rc || tData;
-            if (!rcRaw) return;
-
-            for (let ch = 1; ch <= 8; ch++) {
-                const val = Number(rcRaw[`chan${ch}_raw`] ?? rcRaw[`ch${ch}`] ?? rcRaw[ch - 1]);
-                if (isNaN(val) || val < 500 || val > 2500) continue;
-
-                const st = svRcCaptured[ch];
-                st.cur = val;
-                if (svRcCapturing) {
-                    if (val < st.min) st.min = val;
-                    if (val > st.max) st.max = val;
+            if (res.ok) {
+                const tData = await res.json();
+                const rcRaw = tData.rc_channels || tData.rc || tData;
+                if (rcRaw) {
+                    for (let ch = 1; ch <= 8; ch++) {
+                        const val = Number(rcRaw[`chan${ch}_raw`] ?? rcRaw[`ch${ch}`] ?? rcRaw[ch - 1]);
+                        if (!isNaN(val) && val >= 800 && val <= 2200 && val !== 1500) {
+                            hasFcRc = true;
+                        }
+                        if (!isNaN(val) && val >= 500 && val <= 2500) {
+                            updateChannelUi(ch, val);
+                        }
+                    }
                 }
-
-                const pct = Math.max(0, Math.min(100, ((val - 800) / 1400) * 100));
-                const barEl = document.getElementById(`sv-rc-bar-${ch}`);
-                const curEl = document.getElementById(`sv-rc-cur-${ch}`);
-                const minEl = document.getElementById(`sv-rc-min-${ch}`);
-                const maxEl = document.getElementById(`sv-rc-max-${ch}`);
-
-                if (barEl) barEl.style.width = `${pct}%`;
-                if (curEl) curEl.textContent = val;
-                if (minEl) minEl.textContent = st.min;
-                if (maxEl) maxEl.textContent = st.max;
-            }
-
-            const fsRecEl = document.getElementById('sv-rc-fs-rec');
-            if (fsRecEl && svRcCaptured[3]) {
-                fsRecEl.textContent = Math.max(900, svRcCaptured[3].min - 15);
             }
         } catch (_) {}
-    }, 120);
+
+        // 2순위: FC 텔레메트리 RC가 없으면 PC USB 조종기(Web Gamepad API) 축을 PWM(1000~2000us)으로 변환 표시
+        if (!hasFcRc && navigator.getGamepads) {
+            const pads = navigator.getGamepads();
+            let activePad = null;
+            for (let i = 0; i < pads.length; i++) {
+                if (pads[i] && pads[i].axes && pads[i].axes.length > 0) {
+                    activePad = pads[i];
+                    break;
+                }
+            }
+            if (activePad) {
+                for (let ch = 1; ch <= 8; ch++) {
+                    const axisVal = activePad.axes[ch - 1];
+                    if (typeof axisVal === 'number' && !isNaN(axisVal)) {
+                        const pwm = Math.round(1500 + Math.max(-1, Math.min(1, axisVal)) * 500);
+                        updateChannelUi(ch, pwm);
+                    }
+                }
+            }
+        }
+
+        const fsRecEl = document.getElementById('sv-rc-fs-rec');
+        if (fsRecEl && svRcCaptured[3]) {
+            fsRecEl.textContent = Math.max(900, svRcCaptured[3].min - 15);
+        }
+    }, 80);
 }
 
 

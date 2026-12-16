@@ -2111,14 +2111,14 @@ window.switchGcsMainWindowAndHud = function (forceSwap) {
         }
     }
 
+    var targetHeight = window.isGcsHudCollapsed ? "38px" : "250px";
+    var numericHeight = window.isGcsHudCollapsed ? 38 : 250;
+
     var rawPos = window.gcsHudSavedPos || { left: defaultLeftPx + "px", top: defaultTopPx + "px", right: "auto", bottom: "auto" };
-    // 저장된 좌표가 있더라도 화면 바깥으로 나가지 않도록 안전 클램핑
     var parsedLeft = parseInt(rawPos.left, 10);
     var parsedTop = parseInt(rawPos.top, 10);
     var safeLeft = isNaN(parsedLeft) ? defaultLeftPx : Math.max(8, Math.min(window.innerWidth - 348, parsedLeft));
-    var safeTop = isNaN(parsedTop) ? defaultTopPx : Math.max(48, Math.min(window.innerHeight - 45, parsedTop));
-
-    var targetHeight = window.isGcsHudCollapsed ? "38px" : "250px";
+    var safeTop = isNaN(parsedTop) ? defaultTopPx : Math.max(48, Math.min(window.innerHeight - numericHeight - 8, parsedTop));
 
     hudContainer.style.cssText = [
         "position: fixed !important",
@@ -2175,25 +2175,25 @@ window.switchGcsMainWindowAndHud = function (forceSwap) {
         ].join(";");
     }
 
-    // 불필요한 기존 자식 숨김 (새로 만든 OpenLayers 2D 맵 컨테이너는 절대 숨기지 않도록 예외 처리!)
+    // 불필요한 기존 자식 숨김 (2D맵, 위성뷰, 시설뷰 컨테이너 모두 보호)
     Array.from(hudContainer.children).forEach(function (child) {
         if (
             child !== hudHeaderBar &&
             child !== hud2dBox &&
             child !== mapContainer &&
-            child.id !== "gcs_hud_ol_2d_box" // [핵심 수정] 2D맵 컨테이너 보호!
+            child.id !== "gcs_hud_ol_2d_box" &&
+            child.id !== "gcs_hud_three_facility_box"
         ) {
             child.style.setProperty("display", "none", "important");
         }
     });
 
-
-    // switchGcsMainWindowAndHud 내부 5번 섹션: 활성 뷰만 표시하고 비활성 뷰는 확실히 숨김
     var olBox = document.getElementById("gcs_hud_ol_2d_box");
-    var activeHudView = (window.isHudOl2dMode && olBox) ? olBox : hud2dBox;
-    var inactiveHudView = (window.isHudOl2dMode && olBox) ? hud2dBox : olBox;
+    var facBox = document.getElementById("gcs_hud_three_facility_box");
+    var activeHudView = (window.hudViewMode === "FACILITY" && facBox)
+        ? facBox
+        : ((window.hudViewMode === "2D" && olBox) ? olBox : hud2dBox);
 
-    // 5. [핵심] 저장된 원래 mapHost(3번째 패널 내부)와 작은 창(hudContainer) 간 1:1 완벽 맞교환!
     if (window.isGcsLayoutSwapped) {
         if (activeHudView.parentElement !== mapHost) mapHost.insertBefore(activeHudView, mapHost.firstChild);
         activeHudView.style.cssText = "position: absolute !important; left: 0 !important; top: 0 !important; width: 100% !important; height: 100% !important; margin: 0 !important; padding: 0 !important; z-index: 1 !important; display: block !important; visibility: visible !important;";
@@ -2212,10 +2212,11 @@ window.switchGcsMainWindowAndHud = function (forceSwap) {
             : "position: relative !important; left: auto !important; top: auto !important; width: 100% !important; height: calc(100% - 38px) !important; flex: 1 !important; margin: 0 !important; padding: 0 !important; z-index: 1 !important; overflow: hidden !important; display: block !important; visibility: visible !important;";
     }
 
-    // [핵심 수정] 마지막에 비활성 뷰를 확실히 숨겨 위아래 반반 쪼개짐 원천 차단!
-    if (inactiveHudView) {
-        inactiveHudView.style.setProperty("display", "none", "important");
-    }
+    [olBox, hud2dBox, facBox].forEach(function (viewEl) {
+        if (viewEl && viewEl !== activeHudView) {
+            viewEl.style.setProperty("display", "none", "important");
+        }
+    });
 
     if (typeof window.bindGcsHudDragHandler === "function") {
         window.bindGcsHudDragHandler();
@@ -3083,6 +3084,16 @@ window.rebuildGcsPipelineAndLabels = function () {
 
     var fireZoneEntities = window.GcsApp.state.gcsFireZoneEntities || [];
     fireZoneEntities.forEach(function (e) { if (e && mainViewer.entities.contains(e)) mainViewer.entities.remove(e); });
+    
+    // 잔여 WP_n 라벨 및 공역 프레임 엔티티 정리
+    var toRemoveWp = [];
+    mainViewer.entities.values.forEach(function (ent) {
+        if (!ent || !ent.label || !ent.label.text) return;
+        var txt = String(ent.label.text.getValue(mainViewer.clock.currentTime) || "");
+        if (/^WP_\d+/.test(txt)) toRemoveWp.push(ent);
+    });
+    toRemoveWp.forEach(function (ent) { mainViewer.entities.remove(ent); });
+    
     window.GcsApp.state.gcsFireZoneEntities = [];
 
     ["GCS_HPAD_CORE", "GCS_HPAD_PIN"].forEach(function (id) {
@@ -3286,7 +3297,7 @@ window.renderWaypointListUI = function () {
             : "rgba(30, 39, 46, 0.95)";
 
         card.style.cssText = "margin: 4px 0 6px 0; padding: 12px; background: " + cardBgColor + "; border-left: 4px solid " + themeColor + "; border: 1px solid " + (isHomeCardType ? "rgba(16, 185, 129, 0.4)" : "transparent") + "; border-left-width: 4px; border-radius: 6px; box-sizing: border-box; color: #ffffff; text-align: left; width: 100%; box-shadow: 0 4px 15px rgba(0,0,0,0.2); cursor: pointer; transition: 0.2s;";
-        
+
         var cardTitle = wp.id === "Home" ? "🚩 출발지 (Home)" : (wp.id === "Destination" ? "🎯 목적지 (Destination)" : "🛸 경유지 (" + wp.id + ")");
         var actionBtnHtml = (wp.id === "Home")
             ? `<button class="gcs-home-save-btn" style="background: #f1c40f; border: none; color: #000; cursor: pointer; padding: 3px 8px; border-radius: 4px; font-weight: bold; font-size: 11px; z-index: 10; transition: 0.2s;">💾 저장</button>`
@@ -3460,9 +3471,9 @@ window.renderWaypointListUI = function () {
             btnDown.addEventListener("click", function (e) {
                 e.stopPropagation();
                 var inputEl = card.querySelector(".gcs-node-alt-dynamic-input");
-            var nextVal = Math.max(minAllowedAlt, (parseInt(inputEl.value, 10) || 150) - stepMeters);
-            inputEl.value = nextVal; wp.alt = nextVal; wp.altitude_Z = nextVal;
-            if (typeof window.rebuildGcsPipelineAndLabels === "function") window.rebuildGcsPipelineAndLabels();
+                var nextVal = Math.max(minAllowedAlt, (parseInt(inputEl.value, 10) || 150) - stepMeters);
+                inputEl.value = nextVal; wp.alt = nextVal; wp.altitude_Z = nextVal;
+                if (typeof window.rebuildGcsPipelineAndLabels === "function") window.rebuildGcsPipelineAndLabels();
             });
         }
 
@@ -5018,7 +5029,12 @@ window.updateSitlToggleButtonsUI = function () {
             ws3d.viewer.clock && ws3d.viewer.clock.shouldAnimate &&
             window.gcsSimulatedDroneEntity
         );
-        var isManual = Boolean(window._gcsManualPoseRef && window._gcsManualPoseRef.active);
+
+        var isManual = Boolean(
+            !window._isClass1AutoFlightActive &&
+            window._gcsManualPoseRef &&
+            window._gcsManualPoseRef.active
+        );
 
         // 4) 3D 자율비행 시작 시: 좌측 패널 자동 접힘 + HUD 활성화
         if (isAuto && !wasAuto) {
@@ -5044,12 +5060,13 @@ window.updateSitlToggleButtonsUI = function () {
 })();
 
 
+
 // =========================================================================
-// [HUD 제목줄 토글] 2D맵(Default) <-> 위성뷰 토글 (지도 회전 + 정방향 동적 건물라벨)
+// [HUD 제목줄 3단 토글] 2D맵 -> 위성뷰 -> 시설뷰(Three.js 2D 평면) 순환
 // =========================================================================
-(function initHudOl2dMapToggle() {
-    // [수정 2] HUD 열릴 때 순수 2D맵을 기본값(Default)으로 설정
-    window.isHudOl2dMode = true;
+(function initHudThreeModeToggle() {
+    window.hudViewMode = "FACILITY"; // 디폴트: 시설뷰 ("FACILITY" | "2D" | "SATELLITE")
+    window.isHudOl2dMode = false;
     window._hudOlMap = null;
     window._hudOlDroneFeature = null;
     window._hudOlRouteFeature = null;
@@ -5057,7 +5074,25 @@ window.updateSitlToggleButtonsUI = function () {
     window._hudOlLabelSource = null;
     window._lastOlLabelFetchKey = "";
 
-    // 1) HUD 제목줄에 [🛰️ 위성뷰 / 🗺️ 2D맵] 토글 버튼 생성 및 부착
+    var facilityThree = {
+        initialized: false,
+        renderer: null,
+        scene: null,
+        camera: null,
+        droneGroup: null,
+        smoothCamHeight: 25.0
+    };
+
+    function getActiveHudViewElement() {
+        if (window.hudViewMode === "FACILITY") {
+            return document.getElementById("gcs_hud_three_facility_box");
+        }
+        if (window.hudViewMode === "2D") {
+            return document.getElementById("gcs_hud_ol_2d_box");
+        }
+        return document.getElementById("gcs_hud_2d_map_box");
+    }
+
     function injectHudOlToggleBtn() {
         var hudHeader = document.getElementById("gcs_hud_header");
         if (!hudHeader || document.getElementById("btn-hud-ol2d-toggle")) return;
@@ -5070,21 +5105,9 @@ window.updateSitlToggleButtonsUI = function () {
         var toggleBtn = document.createElement("button");
         toggleBtn.id = "btn-hud-ol2d-toggle";
         toggleBtn.type = "button";
-        // 기본값이 2D맵이므로 버튼은 위성뷰 전환을 안내
-        toggleBtn.textContent = "🛰️ 위성뷰";
-        toggleBtn.title = "위성뷰 / 순수 2D 벡터맵 전환";
-        toggleBtn.style.cssText = [
-            "background: #059669",
-            "color: #ffffff",
-            "border: 1px solid #34d399",
-            "border-radius: 4px",
-            "padding: 3px 8px",
-            "font-size: 11px",
-            "font-weight: bold",
-            "cursor: pointer",
-            "margin-right: 4px",
-            "white-space: nowrap"
-        ].join(";");
+        toggleBtn.textContent = "📐 시설뷰";
+        toggleBtn.title = "클릭 시 순환: 시설뷰 → 2D맵 → 위성뷰";
+        toggleBtn.style.cssText = "background:#7c3aed; color:#ffffff; border:1px solid #a78bfa; border-radius:4px; padding:3px 8px; font-size:11px; font-weight:bold; cursor:pointer; margin-right:4px; white-space:nowrap;";
 
         toggleBtn.addEventListener("mousedown", function (e) { e.stopPropagation(); });
         toggleBtn.onclick = function (e) {
@@ -5100,7 +5123,312 @@ window.updateSitlToggleButtonsUI = function () {
         }
     }
 
-    // [수정 1] VWorld 도로명주소 건물(LT_C_SPBD) 동적 조회 -> 지도 회전 시에도 글자는 항상 정방향 유지
+    function initThreeFacilityCanvas() {
+        if (facilityThree.initialized) return true;
+        var glCanvas = document.getElementById("gcs_hud_facility_three_canvas");
+        if (!glCanvas || typeof THREE === "undefined") return false;
+
+        var scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x0b1220);
+
+        var renderer = new THREE.WebGLRenderer({ canvas: glCanvas, antialias: true });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+
+        // 3D 원근 카메라 (상승 시 드론이 카메라에 가까워지며 자연스럽게 확대됨)
+        var camera = new THREE.PerspectiveCamera(48, 340 / 212, 0.5, 300);
+        camera.up.set(0, 0, 1);
+        camera.position.set(0, -3.5, 26.0);
+        camera.lookAt(0, 1.5, 0);
+
+        var makeLine = function (pts3D, color, dashed) {
+            var geom = new THREE.BufferGeometry().setFromPoints(
+                pts3D.map(function (p) { return new THREE.Vector3(p[0], p[1], p[2] || 0); })
+            );
+            var mat = dashed
+                ? new THREE.LineDashedMaterial({ color: color, dashSize: 1.2, gapSize: 0.8 })
+                : new THREE.LineBasicMaterial({ color: color });
+            var line = new THREE.Line(geom, mat);
+            if (dashed) line.computeLineDistances();
+            return line;
+        };
+
+        var makeBox = function (cx, cy, size, color) {
+            var h = size * 0.5;
+            return makeLine([
+                [cx - h, cy + h, 0], [cx + h, cy + h, 0],
+                [cx + h, cy - h, 0], [cx - h, cy - h, 0], [cx - h, cy + h, 0]
+            ], color, false);
+        };
+
+        // 배경 5m 격자
+        for (var gx = -20; gx <= 20; gx += 5) {
+            scene.add(makeLine([[gx, -5, 0], [gx, 55, 0]], 0x1e293b, false));
+        }
+        for (var gy = -5; gy <= 55; gy += 5) {
+            scene.add(makeLine([[-20, gy, 0], [20, gy, 0]], 0x1e293b, false));
+        }
+
+        // 세로 중심축 (H[0] ~ E[47.5]) & 가로축 (B[-7.5] ~ D[+7.5])
+        scene.add(makeLine([[0, 0, 0], [0, 47.5, 0]], 0x94a3b8, false));
+        scene.add(makeLine([[-7.5, 7.5, 0], [7.5, 7.5, 0]], 0x94a3b8, false));
+
+        // 반경 7.5m 원주비행 원
+        var circlePts = [];
+        for (var deg = 0; deg <= 360; deg += 5) {
+            var rad = (deg * Math.PI) / 180;
+            circlePts.push([7.5 * Math.sin(rad), 7.5 + 7.5 * Math.cos(rad), 0]);
+        }
+        scene.add(makeLine(circlePts, 0xcbd5e1, false));
+
+        // 삼각비행 파선 (B - C - D)
+        scene.add(makeLine([[-7.5, 7.5, 0], [0, 15, 0], [7.5, 7.5, 0], [-7.5, 7.5, 0]], 0x38bdf8, true));
+
+        // F - H - F 라인 패드
+        scene.add(makeBox(0, 0, 2.0, 0xfacc15));     // H
+        scene.add(makeBox(-7.5, 0, 2.0, 0xf97316));  // F 좌
+        scene.add(makeBox(7.5, 0, 2.0, 0xf97316));   // F 우
+
+        // 주요 포인트 (A, B, C, D, E)
+        [
+            { x: 0, y: 7.5, c: 0xfacc15 },
+            { x: -7.5, y: 7.5, c: 0xffffff },
+            { x: 0, y: 15.0, c: 0xf97316 },
+            { x: 7.5, y: 7.5, c: 0xffffff },
+            { x: 0, y: 47.5, c: 0xef4444 }
+        ].forEach(function (pt) {
+            var dot = new THREE.Mesh(
+                new THREE.CircleGeometry(0.55, 16),
+                new THREE.MeshBasicMaterial({ color: pt.c })
+            );
+            dot.position.set(pt.x, pt.y, 0.05);
+            scene.add(dot);
+        });
+
+        // 3D 드론 마커 (지상에서는 작게, 상승하면 3D 원근으로 점점 커짐)
+        var droneGroup = new THREE.Group();
+        var body = new THREE.Mesh(
+            new THREE.SphereGeometry(0.65, 20, 16),
+            new THREE.MeshBasicMaterial({ color: 0xef4444 })
+        );
+        droneGroup.add(body);
+
+        var arrowShape = new THREE.Shape();
+        arrowShape.moveTo(0, 2.2);
+        arrowShape.lineTo(-0.78, 0.65);
+        arrowShape.lineTo(0, 0.95);
+        arrowShape.lineTo(0.78, 0.65);
+        arrowShape.closePath();
+
+        var arrowMesh = new THREE.Mesh(
+            new THREE.ShapeGeometry(arrowShape),
+            new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide })
+        );
+        arrowMesh.position.z = 0.05;
+        droneGroup.add(arrowMesh);
+        scene.add(droneGroup);
+
+        // 바닥 투영 그림자 점 + 수직 고도 파선
+        var shadowDot = new THREE.Mesh(
+            new THREE.CircleGeometry(0.45, 16),
+            new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.6 })
+        );
+        shadowDot.position.z = 0.04;
+        scene.add(shadowDot);
+
+        var dropGeom = new THREE.BufferGeometry().setFromPoints([
+            new THREE.Vector3(0, 0, 0),
+            new THREE.Vector3(0, 0, 0.1)
+        ]);
+        var dropLine = new THREE.Line(
+            dropGeom,
+            new THREE.LineDashedMaterial({ color: 0x38bdf8, dashSize: 0.6, gapSize: 0.4 })
+        );
+        scene.add(dropLine);
+
+        facilityThree.renderer = renderer;
+        facilityThree.scene = scene;
+        facilityThree.camera = camera;
+        facilityThree.droneGroup = droneGroup;
+        facilityThree.shadowDot = shadowDot;
+        facilityThree.dropLine = dropLine;
+        facilityThree.initialized = true;
+        return true;
+    }
+
+    window.syncThreeFacilityView = function () {
+        if (window.hudViewMode !== "FACILITY") return;
+        if (!initThreeFacilityCanvas()) return;
+
+        var box = document.getElementById("gcs_hud_three_facility_box");
+        var labelCanvas = document.getElementById("gcs_hud_facility_label_canvas");
+        if (!box) return;
+
+        var w = box.clientWidth || 340;
+        var h = box.clientHeight || 212;
+
+        facilityThree.renderer.setSize(w, h, false);
+        facilityThree.camera.aspect = w / Math.max(1, h);
+        facilityThree.camera.updateProjectionMatrix();
+
+        var list = (window.GcsApp && window.GcsApp.state && window.GcsApp.state.waypointList) || [];
+        var homeNode = list.find(function (n) { return n && String(n.id).toLowerCase() === "home"; });
+        var fwd = 0, right = 0, relHdgDeg = 0, relAlt = 0, portTitle = "미설정";
+
+        if (homeNode) {
+            var baseLon = parseFloat(homeNode.lon);
+            var baseLat = parseFloat(homeNode.lat);
+            var cfg = window.GCS_DRONE_MODEL_CFG || {};
+            var baseH = (typeof cfg.LOCKED_PAD_GROUND_ALT === "number" && !isNaN(cfg.LOCKED_PAD_GROUND_ALT))
+                ? cfg.LOCKED_PAD_GROUND_ALT
+                : (parseFloat(homeNode.roofBase) || 0);
+            var courseHdg = parseFloat(homeNode.fixedCourseHeading);
+            if (isNaN(courseHdg)) courseHdg = parseFloat(homeNode.heading_deg) || 0;
+            courseHdg = ((courseHdg % 360) + 360) % 360;
+            portTitle = homeNode.portName || "H";
+
+            var dLon = baseLon, dLat = baseLat, dAlt = baseH, dHdgDeg = courseHdg;
+            if (window._gcsManualPoseRef && window._gcsManualPoseRef.active) {
+                dLon = window._gcsManualPoseRef.lon;
+                dLat = window._gcsManualPoseRef.lat;
+                dAlt = window._gcsManualPoseRef.alt;
+                dHdgDeg = ((Cesium.Math.toDegrees(window._gcsManualPoseRef.heading || 0) % 360) + 360) % 360;
+            } else if (typeof ws3d !== "undefined" && ws3d && ws3d.viewer) {
+                var ent = window.gcsSimulatedDroneEntity || ws3d.viewer.entities.getById("GCS_HOME_GROUND_DRONE_MODEL");
+                if (ent && ent.position) {
+                    var pos = ent.position.getValue(ws3d.viewer.clock.currentTime);
+                    if (Cesium.defined(pos)) {
+                        var c = Cesium.Cartographic.fromCartesian(pos);
+                        dLon = Cesium.Math.toDegrees(c.longitude);
+                        dLat = Cesium.Math.toDegrees(c.latitude);
+                        dAlt = c.height;
+                    }
+                }
+            }
+
+            var rad = Cesium.Math.toRadians(courseHdg);
+            var dNorth = (dLat - baseLat) * 111320.0;
+            var dEast = (dLon - baseLon) * 111320.0 * Math.cos(Cesium.Math.toRadians(baseLat));
+            fwd = dNorth * Math.cos(rad) + dEast * Math.sin(rad);
+            right = -dNorth * Math.sin(rad) + dEast * Math.cos(rad);
+            relHdgDeg = (dHdgDeg - courseHdg + 360) % 360;
+            relAlt = Math.max(0, dAlt - baseH);
+        }
+
+        // 1) 드론 3D 위치(z = relAlt) 및 바닥 투영·수직선 갱신
+        var visualZ = Math.min(25.0, relAlt);
+        facilityThree.droneGroup.position.set(right, fwd, visualZ + 0.35);
+        facilityThree.droneGroup.rotation.z = -Cesium.Math.toRadians(relHdgDeg);
+
+        if (facilityThree.shadowDot) {
+            facilityThree.shadowDot.position.set(right, fwd, 0.04);
+            facilityThree.shadowDot.visible = (relAlt > 0.15);
+        }
+        if (facilityThree.dropLine) {
+            var posAttr = facilityThree.dropLine.geometry.attributes.position;
+            posAttr.setXYZ(0, right, fwd, 0.04);
+            posAttr.setXYZ(1, right, fwd, visualZ + 0.35);
+            posAttr.needsUpdate = true;
+            facilityThree.dropLine.computeLineDistances();
+            facilityThree.dropLine.visible = (relAlt > 0.15);
+        }
+
+        // 2) 주요 포인트(H, A, B, C, D, E, F) 근접 시 자동 줌인 / 이탈 시 천천히 줌아웃
+        var keyPoints = [
+            { x: 0, y: 0, name: "H" },
+            { x: -7.5, y: 0, name: "F" },
+            { x: 7.5, y: 0, name: "F" },
+            { x: 0, y: 7.5, name: "A" },
+            { x: -7.5, y: 7.5, name: "B" },
+            { x: 0, y: 15.0, name: "C" },
+            { x: 7.5, y: 7.5, name: "D" },
+            { x: 0, y: 47.5, name: "E" }
+        ];
+
+        var minDist = Infinity;
+        var nearestPtName = "";
+        for (var i = 0; i < keyPoints.length; i++) {
+            var d = Math.hypot(right - keyPoints[i].x, fwd - keyPoints[i].y);
+            if (d < minDist) {
+                minDist = d;
+                nearestPtName = keyPoints[i].name;
+            }
+        }
+
+        // 0~1.5m 이내: 최대 줌인(높이 6.5m) / 1.5~4.5m: 점진적 전환 / 4.5m 이상: 기본 높이(25.0m)
+        var zoomFactor = 0.0; // 1.0 = 최대 줌인, 0.0 = 기본 광역 뷰
+        if (minDist <= 1.5) {
+            zoomFactor = 1.0;
+        } else if (minDist < 4.5) {
+            var t = (4.5 - minDist) / 3.0;
+            zoomFactor = t * t * (3.0 - 2.0 * t); // Smoothstep
+        }
+
+        var zoomedInHeight = 6.5;   // 포인트 위에서 HUD에 거의 가득 차는 높이
+        var zoomedOutHeight = 25.0; // 이동 중 주변 코스가 보이는 기본 높이
+        var targetCamHeight = zoomedOutHeight - (zoomedOutHeight - zoomedInHeight) * zoomFactor;
+
+        if (typeof facilityThree.smoothCamHeight !== "number" || isNaN(facilityThree.smoothCamHeight)) {
+            facilityThree.smoothCamHeight = targetCamHeight;
+        }
+        // 줌인(0.14)과 줌아웃(0.06) 속도 차등 적용으로 이탈 시 천천히 부드럽게 복귀
+        var lerpAlpha = (targetCamHeight < facilityThree.smoothCamHeight) ? 0.14 : 0.06;
+        facilityThree.smoothCamHeight += (targetCamHeight - facilityThree.smoothCamHeight) * lerpAlpha;
+
+        var curH = facilityThree.smoothCamHeight;
+        var camBackOffset = 1.2 + (curH / zoomedOutHeight) * 3.0;
+        var lookAheadOffset = 0.3 + (curH / zoomedOutHeight) * 1.2;
+
+        facilityThree.camera.position.set(right, fwd - camBackOffset, visualZ + curH);
+        facilityThree.camera.lookAt(right, fwd + lookAheadOffset, visualZ * 0.4);
+
+        facilityThree.renderer.render(facilityThree.scene, facilityThree.camera);
+
+        if (labelCanvas) {
+            var dpr = Math.min(window.devicePixelRatio || 1, 2);
+            if (labelCanvas.width !== Math.round(w * dpr) || labelCanvas.height !== Math.round(h * dpr)) {
+                labelCanvas.width = Math.round(w * dpr);
+                labelCanvas.height = Math.round(h * dpr);
+            }
+            var ctx = labelCanvas.getContext("2d");
+            ctx.save();
+            ctx.scale(dpr, dpr);
+            ctx.clearRect(0, 0, w, h);
+
+            var toScreen = function (wx, wy, wz) {
+                var v = new THREE.Vector3(wx, wy, wz || 0).project(facilityThree.camera);
+                if (v.z > 1) return { x: -999, y: -999 };
+                return { x: (v.x * 0.5 + 0.5) * w, y: (-v.y * 0.5 + 0.5) * h };
+            };
+
+            ctx.font = 'bold 12px "Malgun Gothic", sans-serif';
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+
+            [
+                { x: 0, y: -2.0, t: "H", c: "#facc15" },
+                { x: -7.5, y: -2.0, t: "F", c: "#fb923c" },
+                { x: 7.5, y: -2.0, t: "F", c: "#fb923c" },
+                { x: -1.5, y: 7.5, t: "A", c: "#facc15" },
+                { x: -9.2, y: 7.5, t: "B", c: "#ffffff" },
+                { x: -1.5, y: 15.6, t: "C", c: "#fb923c" },
+                { x: 9.2, y: 7.5, t: "D", c: "#ffffff" },
+                { x: 0, y: 49.2, t: "E(40m)", c: "#f87171" }
+            ].forEach(function (lb) {
+                var p = toScreen(lb.x, lb.y, 0);
+                if (p.y < 24 || p.y > h - 6 || p.x < 6 || p.x > w - 6) return;
+                ctx.fillStyle = lb.c;
+                ctx.fillText(lb.t, p.x, p.y);
+            });
+
+            ctx.textAlign = "left";
+            ctx.font = 'bold 11px "Malgun Gothic", sans-serif';
+            ctx.fillStyle = "#38bdf8";
+            var nearBadge = (minDist <= 2.5) ? ` [${nearestPtName} 정밀]` : "";
+            ctx.fillText("📐 " + portTitle + nearBadge + " | 전방:" + fwd.toFixed(1) + "m 좌우:" + right.toFixed(1) + "m | 고도:+" + relAlt.toFixed(1) + "m", 10, 14);
+            ctx.restore();
+        }
+    };
+
     function fetchDynamicBuildingLabels(lon, lat) {
         if (!window._hudOlLabelSource || !lon || !lat) return;
         var key = lon.toFixed(3) + "_" + lat.toFixed(3);
@@ -5108,12 +5436,11 @@ window.updateSitlToggleButtonsUI = function () {
         window._lastOlLabelFetchKey = key;
 
         var vworldKey = (typeof VWORLD_KEY !== "undefined" ? VWORLD_KEY : null) ||
-            window.GcsApp?.CONFIG?.VWORLD_API_KEY ||
-            "146276DC-08A0-4AEB-8B6B-191171FECE2A";
+            window.GcsApp?.CONFIG?.VWORLD_API_KEY || "146276DC-08A0-4AEB-8B6B-191171FECE2A";
         var cleanDomain = window.location.hostname || "localhost";
         if (cleanDomain === "127.0.0.1") cleanDomain = "localhost";
 
-        var delta = 0.0028; // 반경 약 300m 건물명/동호수 조회
+        var delta = 0.0028;
         var bbox = (lon - delta).toFixed(5) + "," + (lat - delta).toFixed(5) + "," +
             (lon + delta).toFixed(5) + "," + (lat + delta).toFixed(5);
 
@@ -5128,15 +5455,11 @@ window.updateSitlToggleButtonsUI = function () {
                 window._hudOlLabelSource.clear();
                 features.forEach(function (f) {
                     var props = f.properties || {};
-                    // 아파트명/건물명 + 동번호 조합 (예: "휴먼시아 302동")
                     var bldNm = (props.buld_nm || "").trim();
                     var dongNm = (props.buld_nm_dc || "").trim();
-                    var labelText = (bldNm && dongNm && bldNm !== dongNm)
-                        ? (bldNm + " " + dongNm)
-                        : (dongNm || bldNm);
+                    var labelText = (bldNm && dongNm && bldNm !== dongNm) ? (bldNm + " " + dongNm) : (dongNm || bldNm);
                     if (!labelText) return;
 
-                    // 폴리곤 중심 좌표 계산
                     var coords = [];
                     (function flat(arr) {
                         if (Array.isArray(arr)) {
@@ -5148,11 +5471,8 @@ window.updateSitlToggleButtonsUI = function () {
 
                     var sumX = 0, sumY = 0;
                     coords.forEach(function (c) { sumX += c[0]; sumY += c[1]; });
-                    var cLon = sumX / coords.length;
-                    var cLat = sumY / coords.length;
-
                     var feat = new ol.Feature({
-                        geometry: new ol.geom.Point(ol.proj.fromLonLat([cLon, cLat]))
+                        geometry: new ol.geom.Point(ol.proj.fromLonLat([sumX / coords.length, sumY / coords.length]))
                     });
                     feat.setStyle(new ol.style.Style({
                         text: new ol.style.Text({
@@ -5160,7 +5480,7 @@ window.updateSitlToggleButtonsUI = function () {
                             font: 'bold 11px "Malgun Gothic", sans-serif',
                             fill: new ol.style.Fill({ color: "#1e293b" }),
                             stroke: new ol.style.Stroke({ color: "#ffffff", width: 3 }),
-                            rotateWithView: false, // [핵심] 지도가 회전해도 글자는 항상 수평 정방향!
+                            rotateWithView: false,
                             overflow: true
                         })
                     }));
@@ -5179,7 +5499,6 @@ window.updateSitlToggleButtonsUI = function () {
         document.body.appendChild(script);
     }
 
-    // 2) OpenLayers 순수 2D 맵 초기화
     window.createHudOpenLayersMap = function () {
         if (window._hudOlMap) return window._hudOlMap;
         if (typeof ol === "undefined") return null;
@@ -5196,11 +5515,9 @@ window.updateSitlToggleButtonsUI = function () {
         }
 
         var vworldKey = (typeof VWORLD_KEY !== "undefined" ? VWORLD_KEY : null) ||
-            window.GcsApp?.CONFIG?.VWORLD_API_KEY ||
-            "146276DC-08A0-4AEB-8B6B-191171FECE2A";
+            window.GcsApp?.CONFIG?.VWORLD_API_KEY || "146276DC-08A0-4AEB-8B6B-191171FECE2A";
         var allowedDomain = window.location.origin;
 
-        // 글자 없는 백지도(white) 타일을 배경으로 써서 회전 시 글자 뒤집힘 원천 제거
         var baseLayer = new ol.layer.Tile({
             source: new ol.source.XYZ({
                 url: "https://api.vworld.kr/req/wmts/1.0.0/" + vworldKey + "/Base/{z}/{y}/{x}.png",
@@ -5210,7 +5527,7 @@ window.updateSitlToggleButtonsUI = function () {
 
         var airspaceLayer = new ol.layer.Tile({
             source: new ol.source.TileWMS({
-                url: "https://api.vworld.kr/req/wms/1.0.0/" + vworldKey,
+                url: "https://api.vworld.kr/req/wmts/1.0.0/" + vworldKey,
                 params: {
                     "SERVICE": "WMS", "VERSION": "1.3.0", "REQUEST": "GetMap",
                     "KEY": vworldKey, "DOMAIN": allowedDomain,
@@ -5221,31 +5538,22 @@ window.updateSitlToggleButtonsUI = function () {
             opacity: 0.45
         });
 
-        // 동적 건물명/동호수 정방향 라벨 레이어
         window._hudOlLabelSource = new ol.source.Vector();
-        var labelLayer = new ol.layer.Vector({
-            source: window._hudOlLabelSource,
-            zIndex: 80,
-            declutter: true
-        });
+        var labelLayer = new ol.layer.Vector({ source: window._hudOlLabelSource, zIndex: 80, declutter: true });
 
         var vectorSource = new ol.source.Vector();
-
-        // 계획 비행경로선 (노란 점선)
         window._hudOlRouteFeature = new ol.Feature({ geometry: new ol.geom.LineString([]) });
         window._hudOlRouteFeature.setStyle(new ol.style.Style({
             stroke: new ol.style.Stroke({ color: "#f59e0b", width: 3.5, lineDash: [8, 6] })
         }));
         vectorSource.addFeature(window._hudOlRouteFeature);
 
-        // 실제 비행 궤적선 (하늘색 실선)
         window._hudOlTrailFeature = new ol.Feature({ geometry: new ol.geom.LineString([]) });
         window._hudOlTrailFeature.setStyle(new ol.style.Style({
             stroke: new ol.style.Stroke({ color: "#0284c7", width: 2.5 })
         }));
         vectorSource.addFeature(window._hudOlTrailFeature);
 
-        // [수정] Canvas로 직접 고해상도 노란색 Heading 화살표 생성 (브라우저 호환성 100%)
         var arrowCanvas = document.createElement("canvas");
         arrowCanvas.width = 64;
         arrowCanvas.height = 128;
@@ -5253,14 +5561,10 @@ window.updateSitlToggleButtonsUI = function () {
         aCtx.strokeStyle = "#0f172a";
         aCtx.lineWidth = 3;
         aCtx.fillStyle = "#facc15";
-
-        // 화살표 몸통(중심 32,64에서 위쪽 22까지)
         aCtx.beginPath();
         aCtx.rect(28, 22, 8, 42);
         aCtx.fill();
         aCtx.stroke();
-
-        // 화살표 촉(위쪽 끝)
         aCtx.beginPath();
         aCtx.moveTo(32, 4);
         aCtx.lineTo(18, 26);
@@ -5272,20 +5576,17 @@ window.updateSitlToggleButtonsUI = function () {
         window._hudOlDroneFeature = new ol.Feature({
             geometry: new ol.geom.Point(ol.proj.fromLonLat([126.91941, 37.46083]))
         });
-
         window._hudOlDroneFeature.setStyle([
-            // 1) 진행 방향 Heading 화살표 (지도가 회전해도 기체 방위각에 맞춰 독립 회전)
             new ol.style.Style({
                 image: new ol.style.Icon({
                     img: arrowCanvas,
-                    imgSize:[64, 128],
+                    imgSize: [64, 128],
                     anchor: [0.5, 0.5],
                     scale: 0.68,
                     rotateWithView: false
                 }),
                 zIndex: 101
             }),
-            // 2) 기체 중심 붉은 점
             new ol.style.Style({
                 image: new ol.style.Circle({
                     radius: 5.5,
@@ -5296,7 +5597,6 @@ window.updateSitlToggleButtonsUI = function () {
             })
         ]);
         vectorSource.addFeature(window._hudOlDroneFeature);
-
 
         var vectorLayer = new ol.layer.Vector({ source: vectorSource, zIndex: 100 });
         window._hudOlMap = new ol.Map({
@@ -5312,24 +5612,21 @@ window.updateSitlToggleButtonsUI = function () {
         });
         return window._hudOlMap;
     };
+
     function calcOlZoomFromCameraHeight(camHeightMeters) {
         var h = Math.max(40, Math.min(25000, Number(camHeightMeters) || 250));
         var zoom = 18.0 - Math.log2(h / 150.0);
         return Math.max(12.0, Math.min(19.0, Math.round(zoom * 10) / 10));
     }
-    // 3) 본화면(3D) 시선·회전·고도 줌·기체 실제 Heading 화살표 실시간 동기화
+
     window.syncOl2dMapWithDrone = function () {
-        if (!window.isHudOl2dMode) return;
+        if (window.hudViewMode !== "2D") return;
         if (!window._hudOlMap) window.createHudOpenLayersMap();
         if (!window._hudOlMap || !window._hudOlDroneFeature) return;
 
         var view = window._hudOlMap.getView();
         var isDroneMoving = false;
-        var targetLon = null;
-        var targetLat = null;
-        var droneHeading = 0;   // 기체 실제 기수 방위각 (화살표 회전용)
-        var cameraHeading = 0;  // 본화면 3D 카메라 방위각 (지도 회전용)
-        var camHeight = 250;
+        var targetLon = null, targetLat = null, droneHeading = 0, cameraHeading = 0, camHeight = 250;
 
         if (typeof ws3d !== "undefined" && ws3d && ws3d.viewer) {
             var camera = ws3d.viewer.camera;
@@ -5337,15 +5634,12 @@ window.updateSitlToggleButtonsUI = function () {
             cameraHeading = (typeof camera.heading === "number" && !isNaN(camera.heading)) ? camera.heading : 0;
         }
 
-        // 1순위: 수동 조종 활성 상태
         if (window._gcsManualPoseRef && window._gcsManualPoseRef.active) {
             isDroneMoving = true;
             targetLon = window._gcsManualPoseRef.lon;
             targetLat = window._gcsManualPoseRef.lat;
             droneHeading = window._gcsManualPoseRef.heading || 0;
-        }
-        // 2순위: 3D 자율비행 시뮬레이션 진행 상태
-        else if (typeof ws3d !== "undefined" && ws3d && ws3d.viewer && window.gcsSimulatedDroneEntity && ws3d.viewer.clock?.shouldAnimate) {
+        } else if (typeof ws3d !== "undefined" && ws3d && ws3d.viewer && window.gcsSimulatedDroneEntity && ws3d.viewer.clock?.shouldAnimate) {
             var curTime = ws3d.viewer.clock.currentTime;
             var pos = window.gcsSimulatedDroneEntity.position?.getValue(curTime);
             if (Cesium.defined(pos)) {
@@ -5353,8 +5647,6 @@ window.updateSitlToggleButtonsUI = function () {
                 var c = Cesium.Cartographic.fromCartesian(pos);
                 targetLon = Cesium.Math.toDegrees(c.longitude);
                 targetLat = Cesium.Math.toDegrees(c.latitude);
-
-                // 기체 엔티티의 실시간 Quaternion 자세에서 정확한 기수 방위각 추출
                 var ori = window.gcsSimulatedDroneEntity.orientation?.getValue(curTime);
                 if (Cesium.defined(ori)) {
                     var rotMat = Cesium.Matrix3.fromQuaternion(ori, new Cesium.Matrix3());
@@ -5369,18 +5661,14 @@ window.updateSitlToggleButtonsUI = function () {
             }
         }
 
-        // 3순위: 대기 상태일 때는 본화면 카메라 중심 좌표 추적 (지형 피킹 우선 + 카메라 좌표 폴백)
         if (!isDroneMoving && typeof ws3d !== "undefined" && ws3d && ws3d.viewer) {
             var scene = ws3d.viewer.scene;
             var camera = ws3d.viewer.camera;
             var canvas = scene.canvas;
             var centerScreen = new Cesium.Cartesian2(canvas.clientWidth / 2, canvas.clientHeight / 2);
-
             var ray = camera.getPickRay(centerScreen);
             var centerPick = ray ? scene.globe.pick(ray, scene) : undefined;
-            if (!Cesium.defined(centerPick)) {
-                centerPick = camera.pickEllipsoid(centerScreen, scene.globe.ellipsoid);
-            }
+            if (!Cesium.defined(centerPick)) centerPick = camera.pickEllipsoid(centerScreen, scene.globe.ellipsoid);
 
             if (Cesium.defined(centerPick)) {
                 var camTarget = Cesium.Cartographic.fromCartesian(centerPick);
@@ -5396,11 +5684,8 @@ window.updateSitlToggleButtonsUI = function () {
 
         if (targetLon && targetLat && !isNaN(targetLon) && !isNaN(targetLat)) {
             fetchDynamicBuildingLabels(targetLon, targetLat);
-
             var coord3857 = ol.proj.fromLonLat([targetLon, targetLat]);
             window._hudOlDroneFeature.getGeometry().setCoordinates(coord3857);
-
-            // [핵심] 지도는 본화면 카메라(cameraHeading)를 따르고, 화살표는 기체 기수(droneHeading)를 따름!
             view.setCenter(coord3857);
             var mapRot = -cameraHeading;
             view.setRotation(mapRot);
@@ -5411,9 +5696,7 @@ window.updateSitlToggleButtonsUI = function () {
             }
 
             var targetZoom = calcOlZoomFromCameraHeight(camHeight);
-            if (Math.abs((view.getZoom() || 17) - targetZoom) >= 0.15) {
-                view.setZoom(targetZoom);
-            }
+            if (Math.abs((view.getZoom() || 17) - targetZoom) >= 0.15) view.setZoom(targetZoom);
 
             if (isDroneMoving && window._hudOlTrailFeature) {
                 var trailCoords = window._hudOlTrailFeature.getGeometry().getCoordinates();
@@ -5434,54 +5717,81 @@ window.updateSitlToggleButtonsUI = function () {
             window._hudOlRouteFeature.getGeometry().setCoordinates(routeCoords);
         }
     };
-    // 4) 토글 실행 함수 (2D맵 <-> 위성뷰 전환)
+
+    // 3단 순환 토글: 2D -> SATELLITE -> FACILITY -> 2D
     window.toggleHudOl2dView = function () {
         var hudContainer = document.getElementById("gcs_internal_hud_container");
-        var cesiumHudBox = document.getElementById("gcs_hud_2d_map_box");
+        var olBox = document.getElementById("gcs_hud_ol_2d_box");
+        var satBox = document.getElementById("gcs_hud_2d_map_box");
+        var facBox = document.getElementById("gcs_hud_three_facility_box");
         var toggleBtn = document.getElementById("btn-hud-ol2d-toggle");
         if (!hudContainer) return;
+
         if (window.isGcsHudCollapsed) window.isGcsHudCollapsed = false;
-        window.isHudOl2dMode = !window.isHudOl2dMode;
-        if (window.isHudOl2dMode) {
-            var olMap = window.createHudOpenLayersMap();
-            var olBox = document.getElementById("gcs_hud_ol_2d_box");
-            if (!olMap || !olBox) {
-                window.isHudOl2dMode = false;
-                return;
+
+        // 순환 순서: FACILITY(시설뷰) -> 2D(2D맵) -> SATELLITE(위성뷰) -> FACILITY(시설뷰)
+        if (window.hudViewMode === "FACILITY") {
+            window.hudViewMode = "2D";
+        } else if (window.hudViewMode === "2D") {
+            window.hudViewMode = "SATELLITE";
+        } else {
+            window.hudViewMode = "FACILITY";
+        }
+        window.isHudOl2dMode = (window.hudViewMode === "2D");
+
+        if (olBox) olBox.style.setProperty("display", "none", "important");
+        if (satBox) satBox.style.setProperty("display", "none", "important");
+        if (facBox) facBox.style.setProperty("display", "none", "important");
+
+        if (window.hudViewMode === "FACILITY") {
+            if (facBox) facBox.style.setProperty("display", "block", "important");
+            if (toggleBtn) {
+                toggleBtn.textContent = "📐 시설뷰";
+                toggleBtn.style.background = "#7c3aed";
+                toggleBtn.style.borderColor = "#a78bfa";
+                toggleBtn.style.color = "#ffffff";
             }
-            if (cesiumHudBox) cesiumHudBox.style.setProperty("display", "none", "important");
-            olBox.style.setProperty("display", "block", "important");
+        } else if (window.hudViewMode === "2D") {
+            window.createHudOpenLayersMap();
+            if (olBox) olBox.style.setProperty("display", "block", "important");
+            if (toggleBtn) {
+                toggleBtn.textContent = "🗺️ 2D맵";
+                toggleBtn.style.background = "#0284c7";
+                toggleBtn.style.borderColor = "#38bdf8";
+                toggleBtn.style.color = "#ffffff";
+            }
+        } else {
+            if (satBox) satBox.style.setProperty("display", "block", "important");
             if (toggleBtn) {
                 toggleBtn.textContent = "🛰️ 위성뷰";
                 toggleBtn.style.background = "#059669";
                 toggleBtn.style.borderColor = "#34d399";
                 toggleBtn.style.color = "#ffffff";
             }
-        } else {
-            var olBoxHide = document.getElementById("gcs_hud_ol_2d_box");
-            if (olBoxHide) olBoxHide.style.setProperty("display", "none", "important");
-            if (cesiumHudBox) cesiumHudBox.style.setProperty("display", "block", "important");
-            if (toggleBtn) {
-                toggleBtn.textContent = "🗺️ 2D맵";
-                toggleBtn.style.background = "#334155";
-                toggleBtn.style.borderColor = "#475569";
-                toggleBtn.style.color = "#e2e8f0";
-            }
         }
+
         if (typeof window.switchGcsMainWindowAndHud === "function") {
             window.switchGcsMainWindowAndHud(Boolean(window.isGcsLayoutSwapped));
         }
+
         setTimeout(function () {
-            if (window._hudOlMap) {
+            if (window.hudViewMode === "2D" && window._hudOlMap) {
                 window._hudOlMap.updateSize();
                 window.syncOl2dMapWithDrone();
+            } else if (window.hudViewMode === "FACILITY") {
+                window.syncThreeFacilityView();
             }
         }, 60);
     };
+
+    window.getActiveHudViewElement = getActiveHudViewElement;
+
     setInterval(function () {
         injectHudOlToggleBtn();
-        if (window.isHudOl2dMode) {
+        if (window.hudViewMode === "2D") {
             window.syncOl2dMapWithDrone();
+        } else if (window.hudViewMode === "FACILITY") {
+            window.syncThreeFacilityView();
         }
     }, 100);
 })();

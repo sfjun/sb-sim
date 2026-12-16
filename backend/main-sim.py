@@ -166,7 +166,7 @@ def detect_fc_hardware_board(drone_mgr) -> str:
 # [모드 선택] 한 번만 실행되도록 안전하게 배치
 # ==========================================
 print("\n=======================================")
-print("🚁 소방 관제 센터 서버를 시작합니다.")
+print("🚁 선비 시뮬레이터 서버를 시작합니다.")
 print("1. [테스트 모드] 가상 시뮬레이터(SITL) 구동")
 print("2. [실전 모드] 실제 드론 연결 (시뮬레이터 끄기)")
 print("=======================================\n")
@@ -239,7 +239,7 @@ async def lifespan(app: FastAPI):
     if sitl_process:
         sitl_process.terminate()
 
-app = FastAPI(title="소방 관제 시스템 통합 서버", lifespan=lifespan)
+app = FastAPI(title="선비 시뮬레이터", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -422,7 +422,7 @@ async def get_setup_meta():
 
 @app.post("/api/web/setup/alias")
 async def set_serial_alias(req: AliasRequest):
-    """기체 시리얼 번호에 사용자 별칭(예: 소방1호기) 등록/수정"""
+    """기체 시리얼 번호에 사용자 별칭(예: 선비1호기) 등록/수정"""
     return param_mgr.set_alias(req.serial_id, req.alias)
 
 @app.post("/api/web/setup/hover-throttle/reset")
