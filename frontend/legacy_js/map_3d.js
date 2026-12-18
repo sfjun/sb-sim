@@ -1952,136 +1952,92 @@ window.GcsThreeRadar = {
 };
 
 // =========================================================================
-// 9. 좌·중·우 상단 라인 일직선 정렬, HUD 접기/펼치기 및 스위칭 제어
+// 9. 좌·중·우 상단 라인 일직선 정렬, HUD 접기/펼치기 및 스위칭 제어 (원본 구조 복원)
 // =========================================================================
-window.gcsHudSavedPos = window.gcsHudSavedPos || null;
-window.isGcsHudCollapsed = false;
-
-// 좌측 기준 패널 찾기 헬퍼
-window.getGcsLeftPanelElement = function () {
-    return document.getElementById("gcs-left-panel") ||
-        document.getElementById("gcs_control_panel") ||
-        Array.from(document.querySelectorAll("div")).find(function (el) {
-            return el.textContent &&
-                el.textContent.indexOf("GCS 스마트 웨이포인트 관제") !== -1 &&
-                el.offsetWidth >= 250 && el.offsetWidth <= 480 &&
-                el.id !== "gcs_internal_hud_container";
-        });
-};
-
-// 좌측 패널의 실제 상단(top) 좌표를 기준으로 삼아 모든 패널의 상단 라인 통일
-window.getAlignedTopPx = function () {
-    var leftPanel = window.getGcsLeftPanelElement();
-    if (leftPanel) {
-        var mapContainer = document.getElementById("vmap");
-        var mapHost = mapContainer ? mapContainer.parentElement : document.body;
-        if (mapHost && mapHost.contains(leftPanel) && leftPanel.offsetTop > 0) {
-            return leftPanel.offsetTop + "px";
-        }
-        var rect = leftPanel.getBoundingClientRect();
-        var hostRect = (mapHost || document.body).getBoundingClientRect();
-        var relTop = Math.round(rect.top - hostRect.top);
-        if (relTop >= 0 && relTop < 200) {
-            return relTop + "px";
-        }
-    }
-    return "65px"; // 좌측 패널을 못 찾을 경우 기본 상단 헤더 아래 높이
-};
-
-// 1) HUD 제목줄 텍스트 보정 및 접기(▼/▲)·스위칭 버튼 바인딩
+// 1) HUD 제목줄 접기(🔽/🔼)·스위칭·닫기 버튼 바인딩
 window.setupGcsHudHeaderControls = function () {
     var hudContainer = document.getElementById("gcs_internal_hud_container");
-    var hudHeaderBar = document.getElementById("gcs_hud_header");
-    if (!hudContainer || !hudHeaderBar) return;
+    if (!hudContainer) return;
 
-    // 혹시 HTML에 구버전 이름이 남아있을 경우 대비
-    var walker = document.createTreeWalker(hudHeaderBar, NodeFilter.SHOW_TEXT, null, false);
-    var node;
-    while ((node = walker.nextNode())) {
-        if (node.nodeValue && node.nodeValue.indexOf("TACTICAL") !== -1) {
-            node.nodeValue = node.nodeValue.replace(/3D\s*TACTICAL\s*RADAR/gi, "2D/3D View");
+    // 1) 접기/펼치기 버튼 (#gcs_hud_collapse_btn)
+    var collapseBtn = document.getElementById("gcs_hud_collapse_btn");
+    if (collapseBtn) {
+        collapseBtn.textContent = window.isGcsHudCollapsed ? "🔼" : "🔽";
+        if (collapseBtn.dataset.bound !== "true") {
+            collapseBtn.dataset.bound = "true";
+            collapseBtn.addEventListener("mousedown", function (e) { e.stopPropagation(); }, true);
+            collapseBtn.addEventListener("click", function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+                e.stopImmediatePropagation();
+
+                window.isGcsHudCollapsed = !window.isGcsHudCollapsed;
+                collapseBtn.textContent = window.isGcsHudCollapsed ? "🔼" : "🔽";
+                window.switchGcsMainWindowAndHud(Boolean(window.isGcsLayoutSwapped));
+            }, true);
         }
     }
 
-    // button, span, a, div 등 클릭 가능한 모든 헤더 내부 요소 탐색
-    var clickables = Array.from(hudHeaderBar.querySelectorAll("button, span, div, a"));
-    clickables.forEach(function (el) {
-        if (el === hudHeaderBar) return;
-        var txt = (el.textContent || "").trim();
+    // 2) 화면스위칭 버튼 (#gcs_hud_swap_btn)
+    var swapBtn = document.getElementById("gcs_hud_swap_btn");
+    if (swapBtn && swapBtn.dataset.bound !== "true") {
+        swapBtn.dataset.bound = "true";
+        swapBtn.addEventListener("mousedown", function (e) { e.stopPropagation(); }, true);
+        swapBtn.addEventListener("click", function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            e.stopImmediatePropagation();
+            if (window.isGcsHudCollapsed) window.isGcsHudCollapsed = false;
+            window.switchGcsMainWindowAndHud("toggle");
+        }, true);
+    }
 
-        // 화면스위칭 버튼
-        if (txt === "화면스위칭" || (txt.indexOf("스위칭") !== -1 && el.children.length <= 1)) {
-            if (el.dataset.swapBound !== "true") {
-                el.dataset.swapBound = "true";
-                el.style.cursor = "pointer";
-                el.onclick = function (e) {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    if (window.isGcsHudCollapsed) window.isGcsHudCollapsed = false;
-                    window.switchGcsMainWindowAndHud("toggle");
-                };
+    // 3) 닫기 버튼 (#gcs_hud_close_btn)
+    var closeBtn = document.getElementById("gcs_hud_close_btn");
+    if (closeBtn && closeBtn.dataset.bound !== "true") {
+        closeBtn.dataset.bound = "true";
+        closeBtn.addEventListener("mousedown", function (e) { e.stopPropagation(); }, true);
+        closeBtn.addEventListener("click", function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            e.stopImmediatePropagation();
+            if (typeof window.closeGcsHudPanelWithLayoutRestore === "function") {
+                window.closeGcsHudPanelWithLayoutRestore();
+            } else {
+                hudContainer.style.setProperty("display", "none", "important");
             }
-        }
-        // [추가] HUD 우측 끝 × 닫기 버튼 -> HUD 숨김 + 우측 패널 [HUD] 버튼 상태 동기화
-        else if (
-            txt === "×" || txt === "✕" || txt.toUpperCase() === "X" ||
-            el.id === "gcs_hud_close_btn" ||
-            (el.className && typeof el.className === "string" && el.className.indexOf("close") !== -1)
-        ) {
-            if (el.dataset.closeBound !== "true") {
-                var cleanCloseBtn = el.cloneNode(true);
-                el.parentNode.replaceChild(cleanCloseBtn, el);
-                cleanCloseBtn.dataset.closeBound = "true";
-                cleanCloseBtn.style.cursor = "pointer";
-
-                cleanCloseBtn.addEventListener("mousedown", function (e) { e.stopPropagation(); }, true);
-                cleanCloseBtn.addEventListener("click", function (e) {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    e.stopImmediatePropagation();
-
-                    if (typeof window.closeGcsHudPanelWithLayoutRestore === "function") {
-                        window.closeGcsHudPanelWithLayoutRestore();
-                    } else {
-                        hudContainer.style.setProperty("display", "none", "important");
-                    }
-                    if (typeof window.updateSitlToggleButtonsUI === "function") {
-                        window.updateSitlToggleButtonsUI();
-                    }
-                }, true);
+            if (typeof window.updateSitlToggleButtonsUI === "function") {
+                window.updateSitlToggleButtonsUI();
             }
-        }
-        // 위아래 화살표 접기/펼치기 버튼 (텍스트 기호, 이모지, id/class 모두 인식)
-        else if (
-            txt === "▼" || txt === "▲" || txt === "🔽" || txt === "🔼" ||
-            el.id === "gcs_hud_toggle_btn" || el.id === "gcs_hud_minimize_btn" ||
-            (el.className && typeof el.className === "string" && (el.className.indexOf("toggle") !== -1 || el.className.indexOf("min") !== -1 || el.className.indexOf("collapse") !== -1))
-        ) {
-            if (el.dataset.collapseBound !== "true") {
-                // 기존 창 숨김(display:none) 리스너를 제거하기 위해 요소 복제 교체
-                var cleanBtn = el.cloneNode(true);
-                el.parentNode.replaceChild(cleanBtn, el);
-                cleanBtn.dataset.collapseBound = "true";
-                cleanBtn.style.cursor = "pointer";
-                cleanBtn.textContent = window.isGcsHudCollapsed ? "▲" : "▼";
-
-                cleanBtn.addEventListener("click", function (e) {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    e.stopImmediatePropagation();
-
-                    window.isGcsHudCollapsed = !window.isGcsHudCollapsed;
-                    cleanBtn.textContent = window.isGcsHudCollapsed ? "▲" : "▼";
-
-                    hudContainer.style.setProperty("display", "flex", "important");
-                    window.switchGcsMainWindowAndHud(Boolean(window.isGcsLayoutSwapped));
-                }, true);
-            }
-        }
-    });
+        }, true);
+    }
 };
 
-// 2) 제목줄 드래그 이동 핸들러
+// 좌측(#chk-left-hud-view) 및 우측(#gcs_hud_use_toggle) 체크박스 모두 연동하여 항상 펼쳐진 상태로 오픈
+document.addEventListener("change", function (e) {
+    if (!e.target || (e.target.id !== "gcs_hud_use_toggle" && e.target.id !== "chk-left-hud-view")) return;
+    var hudContainer = document.getElementById("gcs_internal_hud_container");
+    if (!hudContainer) return;
+
+    if (e.target.checked) {
+        window.isGcsHudCollapsed = false;
+        window.gcsHudUserDragged = false;
+        hudContainer.style.setProperty("display", "flex", "important");
+        window.switchGcsMainWindowAndHud(Boolean(window.isGcsLayoutSwapped));
+    } else {
+        if (typeof window.closeGcsHudPanelWithLayoutRestore === "function") {
+            window.closeGcsHudPanelWithLayoutRestore();
+        } else {
+            hudContainer.style.setProperty("display", "none", "important");
+        }
+    }
+
+    if (typeof window.updateSitlToggleButtonsUI === "function") {
+        window.updateSitlToggleButtonsUI();
+    }
+}, true);
+
+// 2) 제목줄 드래그 이동 핸들러 (지도 창 내부 경계 제한 + 48px/38px 손잡이)
 window.bindGcsHudDragHandler = function () {
     var hudContainer = document.getElementById("gcs_internal_hud_container");
     var hudHeaderBar = document.getElementById("gcs_hud_header");
@@ -2095,9 +2051,16 @@ window.bindGcsHudDragHandler = function () {
     var offsetX = 0, offsetY = 0;
 
     hudHeaderBar.addEventListener("mousedown", function (e) {
-        if (e.target.closest("button") || e.target.tagName === "BUTTON" || e.target.tagName === "INPUT") return;
+        var txt = (e.target.textContent || "").trim().toUpperCase();
+        if (
+            e.target.closest("button") ||
+            e.target.tagName === "BUTTON" ||
+            e.target.tagName === "INPUT" ||
+            ["▲", "▼", "🔼", "🔽", "×", "✕", "X"].indexOf(txt) !== -1
+        ) return;
 
         isDragging = true;
+        window.gcsHudUserDragged = true;
         var rect = hudContainer.getBoundingClientRect();
         var hostRect = (hudContainer.parentElement || document.body).getBoundingClientRect();
 
@@ -2116,17 +2079,22 @@ window.bindGcsHudDragHandler = function () {
         var host = hudContainer.parentElement || document.body;
         var hostRect = host.getBoundingClientRect();
 
-        var nextLeft = Math.max(0, Math.min(host.clientWidth - hudContainer.offsetWidth, e.clientX - hostRect.left - offsetX));
-        var nextTop = Math.max(0, Math.min(host.clientHeight - hudContainer.offsetHeight, e.clientY - hostRect.top - offsetY));
+        var minGripX = 48;
+        var minGripY = 38;
+        var minLeft = -(hudContainer.offsetWidth - minGripX);
+        var maxLeft = host.clientWidth - minGripX;
+        var minTop = 0;
+        var maxTop = host.clientHeight - minGripY;
+
+        var nextLeft = Math.max(minLeft, Math.min(maxLeft, e.clientX - hostRect.left - offsetX));
+        var nextTop = Math.max(minTop, Math.min(maxTop, e.clientY - hostRect.top - offsetY));
 
         hudContainer.style.setProperty("left", nextLeft + "px", "important");
         hudContainer.style.setProperty("top", nextTop + "px", "important");
 
         window.gcsHudSavedPos = {
             left: nextLeft + "px",
-            top: nextTop + "px",
-            right: "auto",
-            bottom: "auto"
+            top: nextTop + "px"
         };
     });
 
@@ -2135,15 +2103,13 @@ window.bindGcsHudDragHandler = function () {
     });
 };
 
-
-// 2) 메인 화면 ↔ HUD 창 레이아웃 및 상단 라인 정렬 적용
+// 3) 메인 화면 ↔ HUD 창 레이아웃 및 상단 라인 정렬 적용 (래퍼 무관하게 3종 뷰 직접 제어)
 window.switchGcsMainWindowAndHud = function (forceSwap) {
     var mapContainer = document.getElementById("vmap");
     var hudContainer = document.getElementById("gcs_internal_hud_container");
     var hudHeaderBar = document.getElementById("gcs_hud_header");
     if (!mapContainer || !hudContainer) return;
 
-    // 1. #vmap의 원래 부모 컨테이너(3번째 패널 내부)를 최초 1회 영구 기억 (스위칭 후에도 절대 안 변함)
     if (!window._gcsOriginalMapHost) {
         var parent = mapContainer.parentElement;
         if (parent && parent !== hudContainer && parent !== document.body) {
@@ -2151,12 +2117,7 @@ window.switchGcsMainWindowAndHud = function (forceSwap) {
         }
     }
     var mapHost = window._gcsOriginalMapHost || document.body;
-    if (mapHost !== document.body && getComputedStyle(mapHost).position === "static") {
-        mapHost.style.position = "relative";
-        mapHost.style.overflow = "hidden";
-    }
 
-    // 2. 스위칭 상태 결정
     if (forceSwap === "toggle") {
         window.isGcsLayoutSwapped = !window.isGcsLayoutSwapped;
     } else if (typeof forceSwap === "boolean") {
@@ -2165,55 +2126,60 @@ window.switchGcsMainWindowAndHud = function (forceSwap) {
         window.isGcsLayoutSwapped = Boolean(window.isGcsLayoutSwapped);
     }
 
-    // 3. 2D HUD 뷰어 및 기본 OpenLayers 2D맵 초기화 보장
     if (!window.GcsThreeRadar.isInitialized) {
         window.GcsThreeRadar.init();
     }
-    var hud2dBox = document.getElementById("gcs_hud_2d_map_box");
-    if (!hud2dBox) return;
 
-    if (window.isHudOl2dMode && typeof window.createHudOpenLayersMap === "function") {
-        window.createHudOpenLayersMap();
+    var hud2dBox = document.getElementById("gcs_hud_2d_map_box");
+    var olBox = document.getElementById("gcs_hud_ol_2d_box");
+    var facBox = document.getElementById("gcs_hud_three_facility_box");
+
+    // 만약 index.html에 #gcs_hud_body_wrapper가 있으면 내부 3종 뷰 박스를 hudContainer 직계로 승격시켜 0x0 숨김 원천 차단
+    var bodyWrapper = document.getElementById("gcs_hud_body_wrapper");
+    if (bodyWrapper) {
+        [facBox, olBox, hud2dBox].forEach(function (el) {
+            if (el && el.parentElement === bodyWrapper) {
+                hudContainer.appendChild(el);
+            }
+        });
+        bodyWrapper.style.setProperty("display", "none", "important");
     }
 
     if (typeof window.setupGcsHudHeaderControls === "function") {
         window.setupGcsHudHeaderControls();
     }
 
-    // 4. [수정] 현재 HUD 창의 위치와 크기를 그대로 유지한 채 내부 내용물만 스위칭 (우측 끝선 16px 정렬)
-    if (hudContainer.parentElement !== document.body) {
-        document.body.appendChild(hudContainer);
+    if (hudContainer.parentElement !== mapHost) {
+        mapHost.appendChild(hudContainer);
     }
 
-    var curRect = hudContainer.getBoundingClientRect();
+    // 사이즈 절대 고정 (340 x 255 / 접힘 시 340 x 38)
     var targetW = 340;
     var openH = 255;
-    var targetHeight = window.isGcsHudCollapsed ? "38px" : (openH + "px");
-    var numericHeight = window.isGcsHudCollapsed ? 38 : openH;
-    // 기본 위치: 우측 끝선(right: 16px) 정렬, 드래그로 옮긴 위치가 있으면 그 좌표 그대로 유지
-    var rightAlignedLeft = Math.max(12, window.innerWidth - targetW - 16);
-    var defaultTopPx = 58;
+    var bodyH = openH - 38; // 217px 명시적 픽셀 높이 부여 (0px 방지)
+    var isCollapsed = Boolean(window.isGcsHudCollapsed);
+    var targetHeight = isCollapsed ? "38px" : (openH + "px");
+    var defaultTopPx = window.isThirdPanelExpanded ? 14 : 42;
 
-    var rawPos = window.gcsHudSavedPos || { left: rightAlignedLeft + "px", top: defaultTopPx + "px" };
-    var parsedLeft = parseInt(rawPos.left, 10);
-    var parsedTop = parseInt(rawPos.top, 10);
-    var safeLeft = isNaN(parsedLeft) ? rightAlignedLeft : Math.max(8, Math.min(window.innerWidth - targetW - 8, parsedLeft));
-    var safeTop = isNaN(parsedTop) ? defaultTopPx : Math.max(48, Math.min(window.innerHeight - numericHeight - 8, parsedTop));
+    // 드래그하기 전까지는 항상 right: 14px, left: auto 유지 -> 큰화면 전환 시 우측 상단 자동 이동
+    var posStyle = (window.gcsHudUserDragged && window.gcsHudSavedPos)
+        ? ("left: " + window.gcsHudSavedPos.left + " !important; top: " + window.gcsHudSavedPos.top + " !important; right: auto !important;")
+        : ("right: 14px !important; left: auto !important; top: " + defaultTopPx + "px !important;");
 
     hudContainer.style.cssText = [
-        "position: fixed !important",
+        "position: absolute !important",
         "width: " + targetW + "px !important",
-        "height: " + targetHeight + " !important",
-        "min-height: " + targetHeight + " !important",
-        "max-height: " + targetHeight + " !important",
-        "left: " + safeLeft + "px !important",
-        "top: " + safeTop + "px !important",
-        "right: auto !important",
+        "min-width: " + targetW + "px !important",
+        "max-width: " + targetW + "px !important",
+        "height: " + targetHeight + "px !important",
+        "min-height: " + targetHeight + "px !important",
+        "max-height: " + targetHeight + "px !important",
+        posStyle,
         "bottom: auto !important",
         "transform: none !important",
         "padding: 0 !important",
         "margin: 0 !important",
-        "z-index: 1050 !important",
+        "z-index: 80 !important",
         "display: flex !important",
         "visibility: visible !important",
         "opacity: 1 !important",
@@ -2223,10 +2189,9 @@ window.switchGcsMainWindowAndHud = function (forceSwap) {
         "border-radius: 6px !important",
         "box-shadow: 0 6px 20px rgba(0,0,0,0.65) !important",
         "overflow: hidden !important",
-        "pointer-events: auto !important"
+        "pointer-events: auto !important",
+        "box-sizing: border-box !important"
     ].join(";");
-
-    // 제목줄 항상 작은 창 최상단 고정
     if (hudHeaderBar) {
         if (hudHeaderBar.parentElement !== hudContainer) {
             hudContainer.insertBefore(hudHeaderBar, hudContainer.firstChild);
@@ -2238,12 +2203,16 @@ window.switchGcsMainWindowAndHud = function (forceSwap) {
             "transform: none !important",
             "width: 100% !important",
             "height: 38px !important",
+            "min-height: 38px !important",
             "flex-shrink: 0 !important",
+            "flex-wrap: nowrap !important",
+            "white-space: nowrap !important",
             "background: #1e293b !important",
             "border: none !important",
-            "border-bottom: " + (window.isGcsHudCollapsed ? "none" : "1px solid #334155") + " !important",
+            "border-bottom: " + (isCollapsed ? "none" : "1px solid #334155") + " !important",
             "border-radius: 0 !important",
-            "padding: 0 12px !important",
+            "padding: 0 8px !important",
+            "gap: 4px !important",
             "display: flex !important",
             "visibility: visible !important",
             "opacity: 1 !important",
@@ -2253,218 +2222,165 @@ window.switchGcsMainWindowAndHud = function (forceSwap) {
             "cursor: move !important",
             "z-index: 5 !important"
         ].join(";");
+
+        // 제목 텍스트 및 내부 버튼 모두 한 줄 고정 (줄바꿈 방지)
+        Array.from(hudHeaderBar.querySelectorAll("span, div, strong, button")).forEach(function (el) {
+            el.style.setProperty("white-space", "nowrap", "important");
+            el.style.setProperty("flex-shrink", "0", "important");
+            if (el.tagName === "BUTTON") {
+                el.style.setProperty("padding", "2px 6px", "important");
+                el.style.setProperty("font-size", "11px", "important");
+                el.style.setProperty("height", "24px", "important");
+                el.style.setProperty("line-height", "1", "important");
+                el.style.setProperty("display", "inline-flex", "important");
+                el.style.setProperty("align-items", "center", "important");
+                el.style.setProperty("justify-content", "center", "important");
+            } else if (el.children.length === 0) {
+                el.style.setProperty("font-size", "12px", "important");
+                el.style.setProperty("overflow", "hidden", "important");
+                el.style.setProperty("text-overflow", "ellipsis", "important");
+            }
+        });
     }
-
-    // 불필요한 기존 자식 숨김 (2D맵, 위성뷰, 시설뷰 컨테이너 모두 보호)
-    Array.from(hudContainer.children).forEach(function (child) {
-        if (
-            child !== hudHeaderBar &&
-            child !== hud2dBox &&
-            child !== mapContainer &&
-            child.id !== "gcs_hud_ol_2d_box" &&
-            child.id !== "gcs_hud_three_facility_box"
-        ) {
-            child.style.setProperty("display", "none", "important");
-        }
-    });
-
-    var olBox = document.getElementById("gcs_hud_ol_2d_box");
-    var facBox = document.getElementById("gcs_hud_three_facility_box");
+    // 활성 뷰 결정 (기본값: FACILITY)
+    if (!window.hudViewMode) window.hudViewMode = "FACILITY";
     var activeHudView = (window.hudViewMode === "FACILITY" && facBox)
         ? facBox
-        : ((window.hudViewMode === "2D" && olBox) ? olBox : hud2dBox);
-
-    if (window.isGcsLayoutSwapped) {
-        if (activeHudView.parentElement !== mapHost) mapHost.insertBefore(activeHudView, mapHost.firstChild);
-        activeHudView.style.cssText = "position: absolute !important; left: 0 !important; top: 0 !important; width: 100% !important; height: 100% !important; margin: 0 !important; padding: 0 !important; z-index: 1 !important; display: block !important; visibility: visible !important;";
-
-        if (mapContainer.parentElement !== hudContainer) hudContainer.appendChild(mapContainer);
-        mapContainer.style.cssText = window.isGcsHudCollapsed
-            ? "display: none !important;"
-            : "position: relative !important; left: auto !important; top: auto !important; width: 100% !important; height: calc(100% - 38px) !important; flex: 1 !important; margin: 0 !important; padding: 0 !important; z-index: 1 !important; border: none !important; border-radius: 0 !important; overflow: hidden !important; display: block !important; visibility: visible !important;";
-    } else {
-        if (mapContainer.parentElement !== mapHost) mapHost.insertBefore(mapContainer, mapHost.firstChild);
-        mapContainer.style.cssText = "position: absolute !important; left: 0 !important; top: 0 !important; width: 100% !important; height: 100% !important; margin: 0 !important; padding: 0 !important; z-index: 1 !important; border: none !important; border-radius: 0 !important; display: block !important; visibility: visible !important;";
-
-        if (activeHudView.parentElement !== hudContainer) hudContainer.appendChild(activeHudView);
-        activeHudView.style.cssText = window.isGcsHudCollapsed
-            ? "display: none !important;"
-            : "position: relative !important; left: auto !important; top: auto !important; width: 100% !important; height: calc(100% - 38px) !important; flex: 1 !important; margin: 0 !important; padding: 0 !important; z-index: 1 !important; overflow: hidden !important; display: block !important; visibility: visible !important;";
+        : ((window.hudViewMode === "2D" && olBox) ? olBox : (hud2dBox || facBox || olBox));
+    var miniBodyCss = isCollapsed
+        ? "display: none !important;"
+        : "position: relative !important; left: auto !important; top: auto !important; width: " + targetW + "px !important; height: " + bodyH + "px !important; min-height: " + bodyH + "px !important; flex: 1 1 auto !important; margin: 0 !important; padding: 0 !important; z-index: 1 !important; border: none !important; border-radius: 0 !important; overflow: hidden !important; display: block !important; visibility: visible !important;";
+    if (activeHudView) {
+        if (window.isGcsLayoutSwapped) {
+            if (activeHudView.parentElement !== mapHost) mapHost.insertBefore(activeHudView, mapHost.firstChild);
+            activeHudView.style.cssText = "position: absolute !important; left: 0 !important; top: 0 !important; width: 100% !important; height: 100% !important; margin: 0 !important; padding: 0 !important; z-index: 1 !important; display: block !important; visibility: visible !important;";
+            if (mapContainer.parentElement !== hudContainer) hudContainer.appendChild(mapContainer);
+            mapContainer.style.cssText = miniBodyCss;
+        } else {
+            if (mapContainer.parentElement !== mapHost) mapHost.insertBefore(mapContainer, mapHost.firstChild);
+            mapContainer.style.cssText = "position: absolute !important; left: 0 !important; top: 0 !important; width: 100% !important; height: 100% !important; margin: 0 !important; padding: 0 !important; z-index: 1 !important; border: none !important; border-radius: 0 !important; display: block !important; visibility: visible !important;";
+            if (activeHudView.parentElement !== hudContainer) hudContainer.appendChild(activeHudView);
+            activeHudView.style.cssText = miniBodyCss;
+        }
     }
-
     [olBox, hud2dBox, facBox].forEach(function (viewEl) {
         if (viewEl && viewEl !== activeHudView) {
             viewEl.style.setProperty("display", "none", "important");
         }
     });
-
     if (typeof window.bindGcsHudDragHandler === "function") {
         window.bindGcsHudDragHandler();
     }
-
-    // 6. 뷰어 리사이즈 및 강제 재렌더링 (검은 화면 방지)
+    // 크기가 확보된 후 각 뷰 렌더링 및 리사이즈
     setTimeout(function () {
         if (typeof ws3d !== "undefined" && ws3d && ws3d.viewer) {
             ws3d.viewer.resize();
             ws3d.viewer.scene.requestRender();
         }
-        if (window.GcsThreeRadar && window.GcsThreeRadar.hudViewer) {
+        if (isCollapsed) return;
+        if (window.hudViewMode === "FACILITY" && typeof window.syncThreeFacilityView === "function") {
+            window.syncThreeFacilityView();
+        } else if (window.hudViewMode === "2D" && olBox && olBox.clientWidth > 0 && olBox.clientHeight > 0) {
+            if (typeof window.createHudOpenLayersMap === "function") window.createHudOpenLayersMap();
+            if (window._hudOlMap) {
+                window._hudOlMap.setTarget(olBox);
+                window._hudOlMap.updateSize();
+                if (typeof window.syncOl2dMapWithDrone === "function") window.syncOl2dMapWithDrone();
+            }
+        } else if (window.GcsThreeRadar && window.GcsThreeRadar.hudViewer) {
             window.GcsThreeRadar.resize();
             window.GcsThreeRadar.update();
         }
-        if (window.isHudOl2dMode && window._hudOlMap) {
-            window._hudOlMap.updateSize();
-            if (typeof window.syncOl2dMapWithDrone === "function") {
-                window.syncOl2dMapWithDrone();
-            }
-        }
-    }, 50);
+    }, 60);
 };
 
+///9번끝라인/////////////////////////////////////////////////////////
 
-window.buildVirtualRcPad = function () {
-    var pad = document.createElement("div");
-    pad.id = "gcs_virtual_rc_pad";
-    pad.style.cssText = [
-        "position:fixed",
-        "left:50%",
-        "bottom:12px",
-        "transform:translateX(-50%)",
-        "width:360px",
-        "height:210px",
-        "background:rgba(15, 23, 42, 0.95)",
-        "border:1.5px solid #38bdf8",
-        "border-radius:8px 8px 4px 4px",
-        "box-shadow:0 8px 25px rgba(0,0,0,0.8)",
-        "z-index:70",
-        "display:flex",
-        "flex-direction:column",
-        "overflow:hidden",
-        "transition:bottom 0.22s ease",
-        "user-select:none"
-    ].join(";");
+// window.buildVirtualRcPad = function () {
+//     var pad = document.createElement("div");
+//     pad.id = "gcs_virtual_rc_pad";
+//     pad.style.cssText = [
+//         "position:fixed",
+//         "left:50%",
+//         "bottom:12px",
+//         "transform:translateX(-50%)",
+//         "width:360px",
+//         "height:210px",
+//         "background:rgba(15, 23, 42, 0.95)",
+//         "border:1.5px solid #38bdf8",
+//         "border-radius:8px 8px 4px 4px",
+//         "box-shadow:0 8px 25px rgba(0,0,0,0.8)",
+//         "z-index:70",
+//         "display:flex",
+//         "flex-direction:column",
+//         "overflow:hidden",
+//         "transition:bottom 0.22s ease",
+//         "user-select:none"
+//     ].join(";");
 
-    var header = document.createElement("div");
-    header.style.cssText = "height:36px; flex-shrink:0; background:#1e293b; border-bottom:1px solid #334155; padding:0 12px; display:flex; align-items:center; justify-content:space-between; cursor:move;";
-    header.innerHTML = '<span style="color:#38bdf8; font-size:12px; font-weight:bold;">🎮 가상 조종기 (Virtual RC)</span>';
+//     var header = document.createElement("div");
+//     header.style.cssText = "height:36px; flex-shrink:0; background:#1e293b; border-bottom:1px solid #334155; padding:0 12px; display:flex; align-items:center; justify-content:space-between; cursor:move;";
+//     header.innerHTML = '<span style="color:#38bdf8; font-size:12px; font-weight:bold;">🎮 가상 조종기 (Virtual RC)</span>';
 
-    var controls = document.createElement("div");
-    controls.style.cssText = "display:flex; align-items:center; gap:6px;";
+//     var controls = document.createElement("div");
+//     controls.style.cssText = "display:flex; align-items:center; gap:6px;";
 
-    var dockBtn = document.createElement("button");
-    dockBtn.id = "gcs_rc_dock_btn";
-    dockBtn.type = "button";
-    dockBtn.textContent = "🔽 숨기기";
-    dockBtn.style.cssText = "padding:3px 8px; font-size:11px; font-weight:bold; color:#e2e8f0; background:#334155; border:1px solid #475569; border-radius:4px; cursor:pointer;";
-    dockBtn.onclick = function (e) {
-        e.stopPropagation();
-        window.toggleVirtualControlPad();
-    };
+//     var dockBtn = document.createElement("button");
+//     dockBtn.id = "gcs_rc_dock_btn";
+//     dockBtn.type = "button";
+//     dockBtn.textContent = "🔽 숨기기";
+//     dockBtn.style.cssText = "padding:3px 8px; font-size:11px; font-weight:bold; color:#e2e8f0; background:#334155; border:1px solid #475569; border-radius:4px; cursor:pointer;";
+//     dockBtn.onclick = function (e) {
+//         e.stopPropagation();
+//         window.toggleVirtualControlPad();
+//     };
 
-    var closeBtn = document.createElement("button");
-    closeBtn.type = "button";
-    closeBtn.textContent = "×";
-    closeBtn.style.cssText = "padding:0 6px; font-size:15px; font-weight:bold; color:#f87171; background:transparent; border:none; cursor:pointer;";
-    closeBtn.onclick = function (e) {
-        e.stopPropagation();
-        pad.style.setProperty("display", "none", "important");
-    };
+//     var closeBtn = document.createElement("button");
+//     closeBtn.type = "button";
+//     closeBtn.textContent = "×";
+//     closeBtn.style.cssText = "padding:0 6px; font-size:15px; font-weight:bold; color:#f87171; background:transparent; border:none; cursor:pointer;";
+//     closeBtn.onclick = function (e) {
+//         e.stopPropagation();
+//         pad.style.setProperty("display", "none", "important");
+//     };
 
-    controls.appendChild(dockBtn);
-    controls.appendChild(closeBtn);
-    header.appendChild(controls);
+//     controls.appendChild(dockBtn);
+//     controls.appendChild(closeBtn);
+//     header.appendChild(controls);
 
-    var body = document.createElement("div");
-    body.style.cssText = "flex:1; height:174px; display:flex; align-items:center; justify-content:space-around; padding:10px; box-sizing:border-box;";
-    body.innerHTML = [
-        '<div style="display:flex; flex-direction:column; align-items:center; gap:4px;">',
-        '  <div style="position:relative; width:108px; height:108px; border-radius:50%; background:#0f172a; border:1.5px solid #475569;">',
-        '    <button data-rc="up" style="position:absolute; top:4px; left:50%; transform:translateX(-50%); width:32px; height:26px; background:#334155; color:#fff; border:1px solid #64748b; border-radius:4px; cursor:pointer; font-size:11px;">▲</button>',
-        '    <button data-rc="down" style="position:absolute; bottom:4px; left:50%; transform:translateX(-50%); width:32px; height:26px; background:#334155; color:#fff; border:1px solid #64748b; border-radius:4px; cursor:pointer; font-size:11px;">▼</button>',
-        '    <button data-rc="yawL" style="position:absolute; left:4px; top:50%; transform:translateY(-50%); width:26px; height:32px; background:#334155; color:#fff; border:1px solid #64748b; border-radius:4px; cursor:pointer; font-size:11px;">↺</button>',
-        '    <button data-rc="yawR" style="position:absolute; right:4px; top:50%; transform:translateY(-50%); width:26px; height:32px; background:#334155; color:#fff; border:1px solid #64748b; border-radius:4px; cursor:pointer; font-size:11px;">↻</button>',
-        '  </div>',
-        '  <span style="font-size:11px; color:#94a3b8;">고도 / 회전</span>',
-        '</div>',
-        '<div style="display:flex; flex-direction:column; align-items:center; gap:4px;">',
-        '  <div style="position:relative; width:108px; height:108px; border-radius:50%; background:#0f172a; border:1.5px solid #475569;">',
-        '    <button data-rc="fwd" style="position:absolute; top:4px; left:50%; transform:translateX(-50%); width:32px; height:26px; background:#0284c7; color:#fff; border:1px solid #38bdf8; border-radius:4px; cursor:pointer; font-size:11px;">전</button>',
-        '    <button data-rc="back" style="position:absolute; bottom:4px; left:50%; transform:translateX(-50%); width:32px; height:26px; background:#0284c7; color:#fff; border:1px solid #38bdf8; border-radius:4px; cursor:pointer; font-size:11px;">후</button>',
-        '    <button data-rc="left" style="position:absolute; left:4px; top:50%; transform:translateY(-50%); width:26px; height:32px; background:#0284c7; color:#fff; border:1px solid #38bdf8; border-radius:4px; cursor:pointer; font-size:11px;">좌</button>',
-        '    <button data-rc="right" style="position:absolute; right:4px; top:50%; transform:translateY(-50%); width:26px; height:32px; background:#0284c7; color:#fff; border:1px solid #38bdf8; border-radius:4px; cursor:pointer; font-size:11px;">우</button>',
-        '  </div>',
-        '  <span style="font-size:11px; color:#94a3b8;">전후 / 좌우</span>',
-        '</div>'
-    ].join("");
+//     var body = document.createElement("div");
+//     body.style.cssText = "flex:1; height:174px; display:flex; align-items:center; justify-content:space-around; padding:10px; box-sizing:border-box;";
+//     body.innerHTML = [
+//         '<div style="display:flex; flex-direction:column; align-items:center; gap:4px;">',
+//         '  <div style="position:relative; width:108px; height:108px; border-radius:50%; background:#0f172a; border:1.5px solid #475569;">',
+//         '    <button data-rc="up" style="position:absolute; top:4px; left:50%; transform:translateX(-50%); width:32px; height:26px; background:#334155; color:#fff; border:1px solid #64748b; border-radius:4px; cursor:pointer; font-size:11px;">▲</button>',
+//         '    <button data-rc="down" style="position:absolute; bottom:4px; left:50%; transform:translateX(-50%); width:32px; height:26px; background:#334155; color:#fff; border:1px solid #64748b; border-radius:4px; cursor:pointer; font-size:11px;">▼</button>',
+//         '    <button data-rc="yawL" style="position:absolute; left:4px; top:50%; transform:translateY(-50%); width:26px; height:32px; background:#334155; color:#fff; border:1px solid #64748b; border-radius:4px; cursor:pointer; font-size:11px;">↺</button>',
+//         '    <button data-rc="yawR" style="position:absolute; right:4px; top:50%; transform:translateY(-50%); width:26px; height:32px; background:#334155; color:#fff; border:1px solid #64748b; border-radius:4px; cursor:pointer; font-size:11px;">↻</button>',
+//         '  </div>',
+//         '  <span style="font-size:11px; color:#94a3b8;">고도 / 회전</span>',
+//         '</div>',
+//         '<div style="display:flex; flex-direction:column; align-items:center; gap:4px;">',
+//         '  <div style="position:relative; width:108px; height:108px; border-radius:50%; background:#0f172a; border:1.5px solid #475569;">',
+//         '    <button data-rc="fwd" style="position:absolute; top:4px; left:50%; transform:translateX(-50%); width:32px; height:26px; background:#0284c7; color:#fff; border:1px solid #38bdf8; border-radius:4px; cursor:pointer; font-size:11px;">전</button>',
+//         '    <button data-rc="back" style="position:absolute; bottom:4px; left:50%; transform:translateX(-50%); width:32px; height:26px; background:#0284c7; color:#fff; border:1px solid #38bdf8; border-radius:4px; cursor:pointer; font-size:11px;">후</button>',
+//         '    <button data-rc="left" style="position:absolute; left:4px; top:50%; transform:translateY(-50%); width:26px; height:32px; background:#0284c7; color:#fff; border:1px solid #38bdf8; border-radius:4px; cursor:pointer; font-size:11px;">좌</button>',
+//         '    <button data-rc="right" style="position:absolute; right:4px; top:50%; transform:translateY(-50%); width:26px; height:32px; background:#0284c7; color:#fff; border:1px solid #38bdf8; border-radius:4px; cursor:pointer; font-size:11px;">우</button>',
+//         '  </div>',
+//         '  <span style="font-size:11px; color:#94a3b8;">전후 / 좌우</span>',
+//         '</div>'
+//     ].join("");
 
-    pad.appendChild(header);
-    pad.appendChild(body);
-    document.body.appendChild(pad);
+//     pad.appendChild(header);
+//     pad.appendChild(body);
+//     document.body.appendChild(pad);
 
-    window.bindVirtualPadEvents(pad, header, body, dockBtn);
-    return pad;
-};
+//     window.bindVirtualPadEvents(pad, header, body, dockBtn);
+//     return pad;
+// };
 
 
 
-// HUD 체크박스가 켜지면 즉시 HUD 2D 지도를 렌더링하고 10Hz로 실시간 연동
-(function bindHud2dSyncLoop() {
-    var wasVisible = false;
-    setInterval(function () {
-        var hud = document.getElementById("gcs_internal_hud_container");
-        if (!hud) return;
-        var isVisible = (hud.style.display !== "none" && getComputedStyle(hud).display !== "none");
-        if (isVisible && !wasVisible) {
-            wasVisible = true;
-            window.switchGcsMainWindowAndHud();
-        } else if (!isVisible) {
-            wasVisible = false;
-        }
-        if (isVisible && window.GcsThreeRadar && window.GcsThreeRadar.isInitialized) {
-            window.GcsThreeRadar.update([], 0, 0, 0);
-        }
-    }, 100);
-})();
-
-// map_3d.js 하단의 HUD 열림 감지 루프 수정
-(function watchGcsHudOpen() {
-    var wasVisible = false;
-    setInterval(function () {
-        var hud = document.getElementById("gcs_internal_hud_container");
-        if (!hud) return;
-
-        var isVisible = (hud.style.display !== "none" && getComputedStyle(hud).display !== "none");
-        if (isVisible && !wasVisible) {
-            wasVisible = true;
-            // [핵심 수정] 인자 없이 호출하면 스위칭이 실행되므로, 현재 상태(기본값 false)를 유지하도록 전달!
-            window.switchGcsMainWindowAndHud(window.isGcsLayoutSwapped === true);
-        } else if (!isVisible) {
-            wasVisible = false;
-        }
-    }, 150);
-})();
-
-// 수동 조종 및 자율비행 중 HUD 2D 미니맵 카메라 실시간 추적
-(function startHud2dFollowLoop() {
-    setInterval(function () {
-        var hud = document.getElementById("gcs_internal_hud_container");
-        if (!hud || hud.style.display === "none") return;
-        if (window.GcsThreeRadar && window.GcsThreeRadar.isInitialized) {
-            window.GcsThreeRadar.update([], 0, 0, 0);
-        }
-    }, 100);
-})();
-
-// 수동 조종 중에도 2D 미니맵이 10Hz로 실시간 추적되도록 자동 갱신 루프 연결
-(function startManual2dMinimapLoop() {
-    setInterval(function () {
-        var hud = document.getElementById("gcs_internal_hud_container");
-        if (!hud || hud.style.display === "none") return;
-        if (window._gcsManualPoseRef && window._gcsManualPoseRef.active) {
-            window.GcsThreeRadar.update([], window._gcsManualPoseRef.lon, window._gcsManualPoseRef.lat, window._gcsManualPoseRef.alt);
-        }
-    }, 100);
-})();
 
 
 
@@ -3164,7 +3080,7 @@ window.rebuildGcsPipelineAndLabels = function () {
 
     var fireZoneEntities = window.GcsApp.state.gcsFireZoneEntities || [];
     fireZoneEntities.forEach(function (e) { if (e && mainViewer.entities.contains(e)) mainViewer.entities.remove(e); });
-    
+
     // 잔여 WP_n 라벨 및 공역 프레임 엔티티 정리
     var toRemoveWp = [];
     mainViewer.entities.values.forEach(function (ent) {
@@ -4525,24 +4441,6 @@ window.createOrUpdateDrone3AxisGizmo = function (viewer) {
 })();
 
 
-// HUD 창이 열릴 때 검은 화면 방지 및 하단 중앙 정렬 자동 보정
-(function watchGcsHudOpen() {
-    var wasVisible = false;
-    setInterval(function () {
-        var hud = document.getElementById("gcs_internal_hud_container");
-        if (!hud) return;
-        var isVisible = (hud.style.display !== "none" && getComputedStyle(hud).display !== "none");
-        if (isVisible && !wasVisible) {
-            wasVisible = true;
-            if (typeof window.switchGcsMainWindowAndHud === "function") {
-                window.switchGcsMainWindowAndHud(false);
-            }
-        } else if (!isVisible) {
-            wasVisible = false;
-        }
-    }, 150);
-})();
-
 
 
 // =========================================================================
@@ -4730,7 +4628,12 @@ window.toggleVirtualGamepadPanel = function (forceState) {
         window._isVPadUserOpened = false;
     } else {
         window._isVPadUserOpened = true;
-        if (vPad.parentElement !== document.body) document.body.appendChild(vPad);
+        var mapHost = window._gcsOriginalMapHost || document.getElementById("gcs-map-panel-host") || document.getElementById("vmap")?.parentElement || document.body;
+        if (mapHost && mapHost !== document.body) {
+            if (getComputedStyle(mapHost).position === "static") mapHost.style.position = "relative";
+            mapHost.style.setProperty("overflow", "hidden", "important");
+            if (vPad.parentElement !== mapHost) mapHost.appendChild(vPad);
+        }
 
         Array.from(vPad.children).forEach(function (child, idx) {
             if (idx > 0) {
@@ -4743,26 +4646,16 @@ window.toggleVirtualGamepadPanel = function (forceState) {
             if ((el.textContent || "").trim() === "+") el.textContent = "-";
         });
 
-        var staticPanel = document.getElementById("right-sitl-static-panel");
-        
-        var topY = 322, rightX = 16, widthPx = 376;
-        var hudEl = document.getElementById("gcs_internal_hud_container");
-        if (hudEl && hudEl.style.display !== "none" && getComputedStyle(hudEl).display !== "none") {
-            var hr = hudEl.getBoundingClientRect();
-            if (hr.bottom > 60 && hr.bottom < window.innerHeight - 180) {
-                topY = Math.round(hr.bottom + 8);
-            }
-        }
-
-        vPad.style.setProperty("position", "fixed", "important");
-        vPad.style.setProperty("top", topY + "px", "important");
-        vPad.style.setProperty("right", rightX + "px", "important");
+        vPad.style.setProperty("position", "absolute", "important");
+        vPad.style.setProperty("top", "auto", "important");
+        vPad.style.setProperty("bottom", "12px", "important");
+        vPad.style.setProperty("right", "12px", "important");
         vPad.style.setProperty("left", "auto", "important");
-        vPad.style.setProperty("bottom", "auto", "important");
-        vPad.style.setProperty("width", widthPx + "px", "important");
-        vPad.style.setProperty("max-width", "calc(100vw - 32px)", "important");
+        vPad.style.setProperty("width", "376px", "important");
+        vPad.style.setProperty("height", "auto", "important");
+        vPad.style.setProperty("max-width", "calc(100% - 24px)", "important");
         vPad.style.setProperty("box-sizing", "border-box", "important");
-        vPad.style.setProperty("z-index", "9999", "important");
+        vPad.style.setProperty("z-index", "90", "important");
         vPad.style.setProperty("display", "flex", "important");
         vPad.style.setProperty("flex-direction", "column", "important");
         vPad.style.setProperty("visibility", "visible", "important");
@@ -4840,8 +4733,16 @@ window.bindVirtualPadHeaderAndDrag = function (vPad) {
     handle.addEventListener("mousedown", function (e) {
         if (e.target.closest("button") || ["+", "-", "−", "×", "✕", "X", "↺"].indexOf((e.target.textContent || "").trim().toUpperCase()) !== -1) return;
         dragging = true;
+        var host = vPad.parentElement || document.body;
+        var hostRect = host.getBoundingClientRect();
         var r = vPad.getBoundingClientRect();
-        sx = e.clientX; sy = e.clientY; sLeft = r.left; sTop = r.top;
+
+        sx = e.clientX;
+        sy = e.clientY;
+        sLeft = r.left - hostRect.left;
+        sTop = r.top - hostRect.top;
+
+        vPad.style.setProperty("position", "absolute", "important");
         vPad.style.setProperty("left", sLeft + "px", "important");
         vPad.style.setProperty("top", sTop + "px", "important");
         vPad.style.setProperty("right", "auto", "important");
@@ -4852,8 +4753,19 @@ window.bindVirtualPadHeaderAndDrag = function (vPad) {
 
     document.addEventListener("mousemove", function (e) {
         if (!dragging) return;
-        vPad.style.setProperty("left", (sLeft + (e.clientX - sx)) + "px", "important");
-        vPad.style.setProperty("top", (sTop + (e.clientY - sy)) + "px", "important");
+        var host = vPad.parentElement || document.body;
+        var minGripX = 48;
+        var minGripY = 38;
+        var minX = -(vPad.offsetWidth - minGripX);
+        var maxX = host.clientWidth - minGripX;
+        var minY = 0;
+        var maxY = host.clientHeight - minGripY;
+
+        var nextX = Math.max(minX, Math.min(maxX, sLeft + (e.clientX - sx)));
+        var nextY = Math.max(minY, Math.min(maxY, sTop + (e.clientY - sy)));
+
+        vPad.style.setProperty("left", nextX + "px", "important");
+        vPad.style.setProperty("top", nextY + "px", "important");
     }, true);
 
     document.addEventListener("mouseup", function () { dragging = false; }, true);
@@ -5039,10 +4951,12 @@ window.ensureThirdPanelExpandBar = function () {
             if (window.GcsThreeRadar && typeof window.GcsThreeRadar.resize === "function") {
                 window.GcsThreeRadar.resize();
             }
-
-            // if (window.isGcsLayoutSwapped && typeof window.switchGcsMainWindowAndHud === "function") {
-            //     window.switchGcsMainWindowAndHud(true);
-            // }            
+            // 큰화면 <-> 패드화면 전환 시 HUD 창 위치(우측 상단) 및 뷰 크기 자동 갱신
+            var hud = document.getElementById("gcs_internal_hud_container");
+            if (hud && hud.style.display !== "none" && typeof window.switchGcsMainWindowAndHud === "function") {
+                window.gcsHudUserDragged = false;
+                window.switchGcsMainWindowAndHud(Boolean(window.isGcsLayoutSwapped));
+            }
         }, 60);
     };
 
@@ -5621,6 +5535,9 @@ window.updateSitlToggleButtonsUI = function () {
             hudContainer.appendChild(olBox);
         }
 
+        // ▼ 바로 이 1줄만 추가하세요 (창이 열려 크기가 확보될 때까지 0x0 초기화 대기)
+        if (olBox.clientWidth === 0 || olBox.clientHeight === 0) return null;
+
         var vworldKey = (typeof VWORLD_KEY !== "undefined" ? VWORLD_KEY : null) ||
             window.GcsApp?.CONFIG?.VWORLD_API_KEY || "146276DC-08A0-4AEB-8B6B-191171FECE2A";
         var allowedDomain = window.location.origin;
@@ -5727,7 +5644,10 @@ window.updateSitlToggleButtonsUI = function () {
     }
 
     window.syncOl2dMapWithDrone = function () {
-        if (window.hudViewMode !== "2D") return;
+        if (window.hudViewMode !== "2D" || window.isGcsHudCollapsed) return;
+        var olBox = document.getElementById("gcs_hud_ol_2d_box");
+        if (!olBox || olBox.clientWidth === 0 || olBox.clientHeight === 0) return;
+
         if (!window._hudOlMap) window.createHudOpenLayersMap();
         if (!window._hudOlMap || !window._hudOlDroneFeature) return;
 

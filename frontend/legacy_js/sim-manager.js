@@ -217,25 +217,19 @@ window.syncPortsFromServerOnBoot = async function () {
 };
 
 function showPortToast(message, isError = false) {
-    let toast = document.getElementById('gcs_port_toast_msg');
-    if (!toast) {
-        toast = document.createElement('div');
-        toast.id = 'gcs_port_toast_msg';
-        toast.style.cssText = [
-            'position:fixed', 'top:68px', 'left:50%', 'transform:translateX(-50%)',
-            'z-index:99999', 'padding:10px 18px', 'border-radius:6px',
-            'font-size:12.5px', 'font-weight:700', 'color:#fff',
-            'box-shadow:0 6px 20px rgba(0,0,0,0.65)', 'transition:opacity 0.25s ease'
-        ].join(';');
-        document.body.appendChild(toast);
-    }
+    const toast = document.getElementById('gcs_port_toast_msg');
+    if (!toast) return;
+    toast.style.display = 'block';
     toast.style.background = isError ? 'rgba(220, 38, 38, 0.96)' : 'rgba(5, 150, 105, 0.96)';
     toast.style.border = isError ? '1px solid #f87171' : '1px solid #34d399';
     toast.textContent = message;
     toast.style.opacity = '1';
 
     clearTimeout(toast._hideTimer);
-    toast._hideTimer = setTimeout(() => { toast.style.opacity = '0'; }, 2600);
+    toast._hideTimer = setTimeout(() => {
+        toast.style.opacity = '0';
+        setTimeout(() => { toast.style.display = 'none'; }, 250);
+    }, 2600);
 }
 
 window.getCurrentVWorldCamHeight = function () {
@@ -1420,26 +1414,19 @@ document.addEventListener("DOMContentLoaded", () => {
         const MODEL_SKID_GROUND_OFFSET = -0.65;
         const HUB_CENTER_FROM_GROUND = 0.35;
 
-        // 1) H 패드 바닥의 실제 3D 지형 표면 높이 정밀 측정 (globe.getHeight 오차 제거)
-        const padCarto = Cesium.Cartographic.fromDegrees(lon, lat);
-        let padSurfaceAlt = exactGroundAlt;
-        if (viewer.scene && typeof viewer.scene.sampleHeight === "function") {
-            const sampledSurface = viewer.scene.sampleHeight(padCarto, [
-                viewer.entities.getById('GCS_HOME_GROUND_DRONE_MODEL'),
-                viewer.entities.getById('GCS_MANUAL_DROP_LINE'),
-                viewer.entities.getById('GCS_MANUAL_HEADING_LINE')
-            ].filter(Boolean));
-            if (typeof sampledSurface === "number" && !isNaN(sampledSurface)) {
-                padSurfaceAlt = sampledSurface;
-            }
-        }
-
+        // 1) H 패드 바닥의 기준 지면고도는 homeNode.roofBase(또는 globe.getHeight)로 일관 고정 (sampleHeight 공중 오측정 제거)
         const modelCfg = window.GCS_DRONE_MODEL_CFG || { SKID_GROUND_OFFSET_M: 0.0, HUB_CENTER_OFFSET_M: 0.35 };
+        let padSurfaceAlt = parseFloat(homeNode.roofBase);
+        if (isNaN(padSurfaceAlt) || padSurfaceAlt <= 0) {
+            padSurfaceAlt = (typeof exactGroundAlt === "number" && !isNaN(exactGroundAlt)) ? exactGroundAlt : 0;
+        }
+        homeNode.roofBase = padSurfaceAlt;
+        homeNode._lockedPadGroundAlt = padSurfaceAlt;
         modelCfg.LOCKED_PAD_GROUND_ALT = padSurfaceAlt;
         window.GCS_DRONE_MODEL_CFG = modelCfg;
 
-        const skidGroundedAlt = padSurfaceAlt + modelCfg.SKID_GROUND_OFFSET_M;
-        const visualHubAlt = skidGroundedAlt + modelCfg.HUB_CENTER_OFFSET_M;
+        const skidGroundedAlt = padSurfaceAlt + (modelCfg.SKID_GROUND_OFFSET_M || 0.0);
+        const visualHubAlt = skidGroundedAlt + (modelCfg.HUB_CENTER_OFFSET_M || 0.35);
 
         // 비행 중(자율 또는 수동)이 아닐 때만 대기 드론 좌표를 현재 H 패드 바닥으로 갱신
         const isFlyingNow = Boolean(
@@ -1737,6 +1724,249 @@ document.addEventListener("DOMContentLoaded", () => {
     }, 30);
 })();
 
+// // =========================================================================
+// // [Part 5] 열십자 조준선 + 시설배치도 전체 실시간 프리뷰 및 동일 각도 확정 모듈
+// // =========================================================================
+// (function initPortCrosshairPlacement() {
+//     let isAiming = false;
+//     let pendingMode = "NEWPORT";
+//     let lastMouseX = 0;
+//     let lastMouseY = 0;
+//     let aimedHeadingDeg = 0;
+
+//     let crosshairOverlay = null;
+//     let hLine = null;
+//     let vLine = null;
+//     let centerRing = null;
+//     let guideTip = null;
+//     let groundPreviewEntities = [];
+
+//     function createCrosshairElements() {
+//         if (crosshairOverlay) return;
+
+//         crosshairOverlay = document.createElement("div");
+//         crosshairOverlay.id = "gcs_port_crosshair_overlay";
+//         crosshairOverlay.style.cssText = "position:fixed; inset:0; pointer-events:none; z-index:99998; display:none;";
+
+//         // 가는 가로 조준선
+//         hLine = document.createElement("div");
+//         hLine.style.cssText = "position:fixed; left:0; width:100vw; height:1px; background:rgba(250, 204, 21, 0.8); box-shadow:0 0 3px rgba(0,0,0,0.9); transform:translateY(-50%);";
+
+//         // 가는 세로 조준선
+//         vLine = document.createElement("div");
+//         vLine.style.cssText = "position:fixed; top:0; height:100vh; width:1px; background:rgba(250, 204, 21, 0.8); box-shadow:0 0 3px rgba(0,0,0,0.9); transform:translateX(-50%);";
+
+//         // 마우스 끝 중앙 조준 원
+//         centerRing = document.createElement("div");
+//         centerRing.style.cssText = "position:fixed; width:14px; height:14px; border:2px solid #ef4444; border-radius:50%; transform:translate(-50%, -50%); box-shadow:0 0 6px rgba(0,0,0,0.9);";
+
+//         guideTip = document.createElement("div");
+//         guideTip.style.cssText = "position:fixed; padding:4px 9px; background:rgba(15, 23, 42, 0.92); color:#facc15; border:1px solid #facc15; border-radius:4px; font-size:11.5px; font-weight:700; white-space:nowrap; transform:translate(14px, 14px); box-shadow:0 4px 12px rgba(0,0,0,0.6);";
+
+//         crosshairOverlay.appendChild(hLine);
+//         crosshairOverlay.appendChild(vLine);
+//         crosshairOverlay.appendChild(centerRing);
+//         crosshairOverlay.appendChild(guideTip);
+//         document.body.appendChild(crosshairOverlay);
+//     }
+
+//     function clearGroundPreview() {
+//         if (typeof ws3d === "undefined" || !ws3d || !ws3d.viewer) return;
+//         groundPreviewEntities.forEach(ent => {
+//             if (ent && ws3d.viewer.entities.contains(ent)) {
+//                 ws3d.viewer.entities.remove(ent);
+//             }
+//         });
+//         groundPreviewEntities = [];
+//     }
+
+//     function pickPureGroundCartographic(px, py) {
+//         if (typeof ws3d === "undefined" || !ws3d || !ws3d.viewer) return null;
+//         const viewer = ws3d.viewer;
+//         const scene = viewer.scene;
+//         const winPos = new Cesium.Cartesian2(px, py);
+
+//         const ray = viewer.camera.getPickRay(winPos);
+//         let cartesian = ray ? scene.globe.pick(ray, scene) : null;
+//         if (!cartesian) {
+//             cartesian = viewer.camera.pickEllipsoid(winPos, scene.globe.ellipsoid);
+//         }
+//         return cartesian ? Cesium.Cartographic.fromCartesian(cartesian) : null;
+//     }
+
+//     function computeScreenVerticalLineHeadingDeg(px, py, centerCarto) {
+//         const upCarto = pickPureGroundCartographic(px, Math.max(5, py - 150));
+//         if (!centerCarto || !upCarto) {
+//             return window.getCurrentVWorldCamHeading();
+//         }
+
+//         const lon1 = Cesium.Math.toDegrees(centerCarto.longitude);
+//         const lat1 = Cesium.Math.toDegrees(centerCarto.latitude);
+//         const lon2 = Cesium.Math.toDegrees(upCarto.longitude);
+//         const lat2 = Cesium.Math.toDegrees(upCarto.latitude);
+
+//         const midLatRad = Cesium.Math.toRadians((lat1 + lat2) * 0.5);
+//         const dNorth = (lat2 - lat1) * 111320.0;
+//         const dEast = (lon2 - lon1) * 111320.0 * Math.cos(midLatRad);
+
+//         if (Math.hypot(dNorth, dEast) < 0.1) {
+//             return window.getCurrentVWorldCamHeading();
+//         }
+
+//         const deg = Math.round(Cesium.Math.toDegrees(Math.atan2(dEast, dNorth)) * 10) / 10;
+//         return ((deg % 360) + 360) % 360;
+//     }
+
+//     // 조준 중 마우스 끝을 따라 시설배치도 전체를 실시간으로 함께 띄움
+//     function updateGroundPreviewCourse(lon, lat, headingDeg) {
+//         if (typeof ws3d === "undefined" || !ws3d || !ws3d.viewer) return;
+//         const viewer = ws3d.viewer;
+//         clearGroundPreview();
+
+//         const headRad = Cesium.Math.toRadians(headingDeg);
+//         const mPerDegLat = 111320.0;
+//         const mPerDegLon = 111320.0 * Math.cos(Cesium.Math.toRadians(lat));
+
+//         const toGround = (fwdM, rightM) => {
+//             const dN = fwdM * Math.cos(headRad) - rightM * Math.sin(headRad);
+//             const dE = fwdM * Math.sin(headRad) + rightM * Math.cos(headRad);
+//             return Cesium.Cartesian3.fromDegrees(lon + (dE / mPerDegLon), lat + (dN / mPerDegLat), 0);
+//         };
+
+//         const makeBox = (cFwd, cRight) => [
+//             toGround(cFwd + 1.0, cRight + 1.0),
+//             toGround(cFwd + 1.0, cRight - 1.0),
+//             toGround(cFwd - 1.0, cRight - 1.0),
+//             toGround(cFwd - 1.0, cRight + 1.0),
+//             toGround(cFwd + 1.0, cRight + 1.0)
+//         ];
+
+//         // 홈카드 모드일 때는 H 중심 십자축만 표시
+//         if (pendingMode === "HOMECARD") {
+//             groundPreviewEntities.push(
+//                 viewer.entities.add({ polyline: { positions: [toGround(-15.0, 0.0), toGround(47.5, 0.0)], width: 2.5, clampToGround: true, material: Cesium.Color.YELLOW } }),
+//                 viewer.entities.add({ polyline: { positions: [toGround(0.0, -15.0), toGround(0.0, 15.0)], width: 2.5, clampToGround: true, material: Cesium.Color.CYAN } })
+//             );
+//             viewer.scene.requestRender();
+//             return;
+//         }
+
+//         // 1) 시설배치도 외곽 프레임
+//         groundPreviewEntities.push(
+//             viewer.entities.add({
+//                 polyline: {
+//                     positions: [
+//                         toGround(52.0, 15.0), toGround(52.0, -15.0),
+//                         toGround(-17.0, -15.0), toGround(-17.0, 15.0),
+//                         toGround(52.0, 15.0)
+//                     ],
+//                     width: 2.5, clampToGround: true, material: Cesium.Color.YELLOW.withAlpha(0.9)
+//                 }
+//             })
+//         );
+
+//         // 2) 세로 중심축 (P[-15m] ~ E[+47.5m]) 및 가로축 (B ~ D)
+//         groundPreviewEntities.push(
+//             viewer.entities.add({ polyline: { positions: [toGround(-15.0, 0.0), toGround(47.5, 0.0)], width: 2.5, clampToGround: true, material: Cesium.Color.WHITE } }),
+//             viewer.entities.add({ polyline: { positions: [toGround(7.5, -7.5), toGround(7.5, 7.5)], width: 2.5, clampToGround: true, material: Cesium.Color.WHITE } })
+//         );
+
+//         // 3) 반경 7.5m 원주비행 원
+//         const circlePts = [];
+//         for (let deg = 0; deg <= 360; deg += 10) {
+//             const r = Cesium.Math.toRadians(deg);
+//             circlePts.push(toGround(7.5 + 7.5 * Math.cos(r), 7.5 * Math.sin(r)));
+//         }
+//         groundPreviewEntities.push(
+//             viewer.entities.add({ polyline: { positions: circlePts, width: 2.5, clampToGround: true, material: Cesium.Color.LIGHTGRAY } })
+//         );
+
+//         // 4) 삼각비행 파선 (B - C - D)
+//         groundPreviewEntities.push(
+//             viewer.entities.add({
+//                 polyline: {
+//                     positions: [toGround(7.5, -7.5), toGround(15.0, 0.0), toGround(7.5, 7.5), toGround(7.5, -7.5)],
+//                     width: 2.5, clampToGround: true,
+//                     material: new Cesium.PolylineDashMaterialProperty({ color: Cesium.Color.CYAN, dashLength: 12.0 })
+//                 }
+//             })
+//         );
+
+//         // 5) H 패드, 조종자 위치 P, 좌우 비상착륙장 F
+//         groundPreviewEntities.push(
+//             viewer.entities.add({ polyline: { positions: makeBox(0.0, 0.0), width: 3.5, clampToGround: true, material: Cesium.Color.YELLOW } }),
+//             viewer.entities.add({ polyline: { positions: makeBox(-15.0, 0.0), width: 2.5, clampToGround: true, material: Cesium.Color.LIMEGREEN } }),
+//             viewer.entities.add({ polyline: { positions: makeBox(0.0, -7.5), width: 2.5, clampToGround: true, material: Cesium.Color.ORANGERED } }),
+//             viewer.entities.add({ polyline: { positions: makeBox(0.0, 7.5), width: 2.5, clampToGround: true, material: Cesium.Color.ORANGERED } })
+//         );
+
+//         viewer.scene.requestRender();
+//     }
+
+//     function refreshAimingAt(x, y) {
+//         if (!isAiming || !crosshairOverlay) return;
+//         lastMouseX = x;
+//         lastMouseY = y;
+
+//         hLine.style.top = y + "px";
+//         vLine.style.left = x + "px";
+//         centerRing.style.left = x + "px";
+//         centerRing.style.top = y + "px";
+//         guideTip.style.left = x + "px";
+//         guideTip.style.top = y + "px";
+
+//         const vmap = document.getElementById("vmap");
+//         if (vmap) {
+//             const rect = vmap.getBoundingClientRect();
+//             const px = x - rect.left;
+//             const py = y - rect.top;
+//             const centerCarto = pickPureGroundCartographic(px, py);
+//             if (centerCarto) {
+//                 const lon = Cesium.Math.toDegrees(centerCarto.longitude);
+//                 const lat = Cesium.Math.toDegrees(centerCarto.latitude);
+//                 aimedHeadingDeg = computeScreenVerticalLineHeadingDeg(px, py, centerCarto);
+//                 guideTip.textContent = `🎯 배치 방위 ${Math.round(aimedHeadingDeg)}° (${window.getCompassDirText(aimedHeadingDeg)}) | 좌클릭 확정 (ESC 취소)`;
+//                 updateGroundPreviewCourse(lon, lat, aimedHeadingDeg);
+//             }
+//         }
+//     }
+
+//     function bindCameraRotateSync() {
+//         if (typeof ws3d === "undefined" || !ws3d || !ws3d.viewer || !ws3d.viewer.camera) {
+//             setTimeout(bindCameraRotateSync, 300);
+//             return;
+//         }
+//         if (ws3d.viewer.camera._isCrosshairRotateBound) return;
+
+//         ws3d.viewer.camera.changed.addEventListener(function () {
+//             if (isAiming) {
+//                 refreshAimingAt(lastMouseX, lastMouseY);
+//             }
+//         });
+//         ws3d.viewer.camera._isCrosshairRotateBound = true;
+//     }
+
+//     bindCameraRotateSync();
+//     function startCrosshairAiming(mode, startX, startY) {
+//         createCrosshairElements();
+//         isAiming = true;
+//         pendingMode = mode;
+//         crosshairOverlay.style.display = "block";
+//         document.body.style.cursor = "crosshair";
+//         const vmap = document.getElementById("vmap");
+//         if (vmap) vmap.style.cursor = "crosshair";
+//         refreshAimingAt(startX, startY);
+//     }
+//     function stopCrosshairAiming() {
+//         isAiming = false;
+//         if (crosshairOverlay) crosshairOverlay.style.display = "none";
+//         document.body.style.cursor = "";
+//         clearGroundPreview();
+//         const vmap = document.getElementById("vmap");
+//         if (vmap) vmap.style.cursor = "";
+//     }
+
+
 // =========================================================================
 // [Part 5] 열십자 조준선 + 시설배치도 전체 실시간 프리뷰 및 동일 각도 확정 모듈
 // =========================================================================
@@ -1746,187 +1976,36 @@ document.addEventListener("DOMContentLoaded", () => {
     let lastMouseX = 0;
     let lastMouseY = 0;
     let aimedHeadingDeg = 0;
-
-    let crosshairOverlay = null;
-    let hLine = null;
-    let vLine = null;
-    let centerRing = null;
-    let guideTip = null;
     let groundPreviewEntities = [];
 
-    function createCrosshairElements() {
-        if (crosshairOverlay) return;
-
-        crosshairOverlay = document.createElement("div");
-        crosshairOverlay.id = "gcs_port_crosshair_overlay";
-        crosshairOverlay.style.cssText = "position:fixed; inset:0; pointer-events:none; z-index:99998; display:none;";
-
-        // 가는 가로 조준선
-        hLine = document.createElement("div");
-        hLine.style.cssText = "position:fixed; left:0; width:100vw; height:1px; background:rgba(250, 204, 21, 0.8); box-shadow:0 0 3px rgba(0,0,0,0.9); transform:translateY(-50%);";
-
-        // 가는 세로 조준선
-        vLine = document.createElement("div");
-        vLine.style.cssText = "position:fixed; top:0; height:100vh; width:1px; background:rgba(250, 204, 21, 0.8); box-shadow:0 0 3px rgba(0,0,0,0.9); transform:translateX(-50%);";
-
-        // 마우스 끝 중앙 조준 원
-        centerRing = document.createElement("div");
-        centerRing.style.cssText = "position:fixed; width:14px; height:14px; border:2px solid #ef4444; border-radius:50%; transform:translate(-50%, -50%); box-shadow:0 0 6px rgba(0,0,0,0.9);";
-
-        guideTip = document.createElement("div");
-        guideTip.style.cssText = "position:fixed; padding:4px 9px; background:rgba(15, 23, 42, 0.92); color:#facc15; border:1px solid #facc15; border-radius:4px; font-size:11.5px; font-weight:700; white-space:nowrap; transform:translate(14px, 14px); box-shadow:0 4px 12px rgba(0,0,0,0.6);";
-
-        crosshairOverlay.appendChild(hLine);
-        crosshairOverlay.appendChild(vLine);
-        crosshairOverlay.appendChild(centerRing);
-        crosshairOverlay.appendChild(guideTip);
-        document.body.appendChild(crosshairOverlay);
-    }
-
-    function clearGroundPreview() {
-        if (typeof ws3d === "undefined" || !ws3d || !ws3d.viewer) return;
-        groundPreviewEntities.forEach(ent => {
-            if (ent && ws3d.viewer.entities.contains(ent)) {
-                ws3d.viewer.entities.remove(ent);
-            }
-        });
-        groundPreviewEntities = [];
-    }
-
-    function pickPureGroundCartographic(px, py) {
-        if (typeof ws3d === "undefined" || !ws3d || !ws3d.viewer) return null;
-        const viewer = ws3d.viewer;
-        const scene = viewer.scene;
-        const winPos = new Cesium.Cartesian2(px, py);
-
-        const ray = viewer.camera.getPickRay(winPos);
-        let cartesian = ray ? scene.globe.pick(ray, scene) : null;
-        if (!cartesian) {
-            cartesian = viewer.camera.pickEllipsoid(winPos, scene.globe.ellipsoid);
-        }
-        return cartesian ? Cesium.Cartographic.fromCartesian(cartesian) : null;
-    }
-
-    function computeScreenVerticalLineHeadingDeg(px, py, centerCarto) {
-        const upCarto = pickPureGroundCartographic(px, Math.max(5, py - 150));
-        if (!centerCarto || !upCarto) {
-            return window.getCurrentVWorldCamHeading();
-        }
-
-        const lon1 = Cesium.Math.toDegrees(centerCarto.longitude);
-        const lat1 = Cesium.Math.toDegrees(centerCarto.latitude);
-        const lon2 = Cesium.Math.toDegrees(upCarto.longitude);
-        const lat2 = Cesium.Math.toDegrees(upCarto.latitude);
-
-        const midLatRad = Cesium.Math.toRadians((lat1 + lat2) * 0.5);
-        const dNorth = (lat2 - lat1) * 111320.0;
-        const dEast = (lon2 - lon1) * 111320.0 * Math.cos(midLatRad);
-
-        if (Math.hypot(dNorth, dEast) < 0.1) {
-            return window.getCurrentVWorldCamHeading();
-        }
-
-        const deg = Math.round(Cesium.Math.toDegrees(Math.atan2(dEast, dNorth)) * 10) / 10;
-        return ((deg % 360) + 360) % 360;
-    }
-
-    // 조준 중 마우스 끝을 따라 시설배치도 전체를 실시간으로 함께 띄움
-    function updateGroundPreviewCourse(lon, lat, headingDeg) {
-        if (typeof ws3d === "undefined" || !ws3d || !ws3d.viewer) return;
-        const viewer = ws3d.viewer;
-        clearGroundPreview();
-
-        const headRad = Cesium.Math.toRadians(headingDeg);
-        const mPerDegLat = 111320.0;
-        const mPerDegLon = 111320.0 * Math.cos(Cesium.Math.toRadians(lat));
-
-        const toGround = (fwdM, rightM) => {
-            const dN = fwdM * Math.cos(headRad) - rightM * Math.sin(headRad);
-            const dE = fwdM * Math.sin(headRad) + rightM * Math.cos(headRad);
-            return Cesium.Cartesian3.fromDegrees(lon + (dE / mPerDegLon), lat + (dN / mPerDegLat), 0);
+    function getCrosshairElements() {
+        return {
+            overlay: document.getElementById("gcs_port_crosshair_overlay"),
+            hLine: document.getElementById("gcs_crosshair_hline"),
+            vLine: document.getElementById("gcs_crosshair_vline"),
+            centerRing: document.getElementById("gcs_crosshair_ring"),
+            guideTip: document.getElementById("gcs_crosshair_tip")
         };
-
-        const makeBox = (cFwd, cRight) => [
-            toGround(cFwd + 1.0, cRight + 1.0),
-            toGround(cFwd + 1.0, cRight - 1.0),
-            toGround(cFwd - 1.0, cRight - 1.0),
-            toGround(cFwd - 1.0, cRight + 1.0),
-            toGround(cFwd + 1.0, cRight + 1.0)
-        ];
-
-        // 홈카드 모드일 때는 H 중심 십자축만 표시
-        if (pendingMode === "HOMECARD") {
-            groundPreviewEntities.push(
-                viewer.entities.add({ polyline: { positions: [toGround(-15.0, 0.0), toGround(47.5, 0.0)], width: 2.5, clampToGround: true, material: Cesium.Color.YELLOW } }),
-                viewer.entities.add({ polyline: { positions: [toGround(0.0, -15.0), toGround(0.0, 15.0)], width: 2.5, clampToGround: true, material: Cesium.Color.CYAN } })
-            );
-            viewer.scene.requestRender();
-            return;
-        }
-
-        // 1) 시설배치도 외곽 프레임
-        groundPreviewEntities.push(
-            viewer.entities.add({
-                polyline: {
-                    positions: [
-                        toGround(52.0, 15.0), toGround(52.0, -15.0),
-                        toGround(-17.0, -15.0), toGround(-17.0, 15.0),
-                        toGround(52.0, 15.0)
-                    ],
-                    width: 2.5, clampToGround: true, material: Cesium.Color.YELLOW.withAlpha(0.9)
-                }
-            })
-        );
-
-        // 2) 세로 중심축 (P[-15m] ~ E[+47.5m]) 및 가로축 (B ~ D)
-        groundPreviewEntities.push(
-            viewer.entities.add({ polyline: { positions: [toGround(-15.0, 0.0), toGround(47.5, 0.0)], width: 2.5, clampToGround: true, material: Cesium.Color.WHITE } }),
-            viewer.entities.add({ polyline: { positions: [toGround(7.5, -7.5), toGround(7.5, 7.5)], width: 2.5, clampToGround: true, material: Cesium.Color.WHITE } })
-        );
-
-        // 3) 반경 7.5m 원주비행 원
-        const circlePts = [];
-        for (let deg = 0; deg <= 360; deg += 10) {
-            const r = Cesium.Math.toRadians(deg);
-            circlePts.push(toGround(7.5 + 7.5 * Math.cos(r), 7.5 * Math.sin(r)));
-        }
-        groundPreviewEntities.push(
-            viewer.entities.add({ polyline: { positions: circlePts, width: 2.5, clampToGround: true, material: Cesium.Color.LIGHTGRAY } })
-        );
-
-        // 4) 삼각비행 파선 (B - C - D)
-        groundPreviewEntities.push(
-            viewer.entities.add({
-                polyline: {
-                    positions: [toGround(7.5, -7.5), toGround(15.0, 0.0), toGround(7.5, 7.5), toGround(7.5, -7.5)],
-                    width: 2.5, clampToGround: true,
-                    material: new Cesium.PolylineDashMaterialProperty({ color: Cesium.Color.CYAN, dashLength: 12.0 })
-                }
-            })
-        );
-
-        // 5) H 패드, 조종자 위치 P, 좌우 비상착륙장 F
-        groundPreviewEntities.push(
-            viewer.entities.add({ polyline: { positions: makeBox(0.0, 0.0), width: 3.5, clampToGround: true, material: Cesium.Color.YELLOW } }),
-            viewer.entities.add({ polyline: { positions: makeBox(-15.0, 0.0), width: 2.5, clampToGround: true, material: Cesium.Color.LIMEGREEN } }),
-            viewer.entities.add({ polyline: { positions: makeBox(0.0, -7.5), width: 2.5, clampToGround: true, material: Cesium.Color.ORANGERED } }),
-            viewer.entities.add({ polyline: { positions: makeBox(0.0, 7.5), width: 2.5, clampToGround: true, material: Cesium.Color.ORANGERED } })
-        );
-
-        viewer.scene.requestRender();
     }
+
+    // ... (중간의 clearGroundPreview, pickPureGroundCartographic, computeScreenVerticalLineHeadingDeg, updateGroundPreviewCourse 함수는 기존과 동일) ...
 
     function refreshAimingAt(x, y) {
-        if (!isAiming || !crosshairOverlay) return;
+        const els = getCrosshairElements();
+        if (!isAiming || !els.overlay) return;
         lastMouseX = x;
         lastMouseY = y;
 
-        hLine.style.top = y + "px";
-        vLine.style.left = x + "px";
-        centerRing.style.left = x + "px";
-        centerRing.style.top = y + "px";
-        guideTip.style.left = x + "px";
-        guideTip.style.top = y + "px";
+        if (els.hLine) els.hLine.style.top = y + "px";
+        if (els.vLine) els.vLine.style.left = x + "px";
+        if (els.centerRing) {
+            els.centerRing.style.left = x + "px";
+            els.centerRing.style.top = y + "px";
+        }
+        if (els.guideTip) {
+            els.guideTip.style.left = x + "px";
+            els.guideTip.style.top = y + "px";
+        }
 
         const vmap = document.getElementById("vmap");
         if (vmap) {
@@ -1938,7 +2017,9 @@ document.addEventListener("DOMContentLoaded", () => {
                 const lon = Cesium.Math.toDegrees(centerCarto.longitude);
                 const lat = Cesium.Math.toDegrees(centerCarto.latitude);
                 aimedHeadingDeg = computeScreenVerticalLineHeadingDeg(px, py, centerCarto);
-                guideTip.textContent = `🎯 배치 방위 ${Math.round(aimedHeadingDeg)}° (${window.getCompassDirText(aimedHeadingDeg)}) | 좌클릭 확정 (ESC 취소)`;
+                if (els.guideTip) {
+                    els.guideTip.textContent = `🎯 배치 방위 ${Math.round(aimedHeadingDeg)}° (${window.getCompassDirText(aimedHeadingDeg)}) | 좌클릭 확정 (ESC 취소)`;
+                }
                 updateGroundPreviewCourse(lon, lat, aimedHeadingDeg);
             }
         }
@@ -1960,24 +2041,28 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     bindCameraRotateSync();
+
     function startCrosshairAiming(mode, startX, startY) {
-        createCrosshairElements();
+        const els = getCrosshairElements();
         isAiming = true;
         pendingMode = mode;
-        crosshairOverlay.style.display = "block";
+        if (els.overlay) els.overlay.style.display = "block";
         document.body.style.cursor = "crosshair";
         const vmap = document.getElementById("vmap");
         if (vmap) vmap.style.cursor = "crosshair";
         refreshAimingAt(startX, startY);
     }
+
     function stopCrosshairAiming() {
+        const els = getCrosshairElements();
         isAiming = false;
-        if (crosshairOverlay) crosshairOverlay.style.display = "none";
+        if (els.overlay) els.overlay.style.display = "none";
         document.body.style.cursor = "";
         clearGroundPreview();
         const vmap = document.getElementById("vmap");
         if (vmap) vmap.style.cursor = "";
     }
+
     document.addEventListener("click", function (e) {
         const ctxMenu = document.getElementById("gcs_context_menu");
         if (!ctxMenu || !ctxMenu.contains(e.target)) return;
@@ -2078,22 +2163,381 @@ document.addEventListener("DOMContentLoaded", () => {
 
 const list = (window.GcsApp && window.GcsApp.state && window.GcsApp.state.waypointList) || [];
 
+// // =========================================================================
+// // [Part 6] 1종 실기평가 표준 코스(1~9단계) 자동비행 경로 생성기
+// // =========================================================================
+// window.generateClass1TestCourseWaypoints = function () {
+//     const state = window.GcsApp && window.GcsApp.state;
+//     const list = (state && Array.isArray(state.waypointList)) ? state.waypointList : (window.waypointList || []);
+//     const homeNode = list.find(n => n && String(n.id).toLowerCase() === "home");
+
+//     if (!homeNode) {
+//         showPortToast("⚠️ 먼저 포트(Home)를 선택하거나 지도에 포트를 설정해 주세요.", true);
+//         return;
+//     }
+
+//     if (homeNode.isHomeCard === true || homeNode.portId === "home_unique_slot") {
+//         showPortToast("⚠️ 전경 홈카드가 아닌 실제 비행 포트(#1라인 등)를 선택한 뒤 실행해 주세요.", true);
+//         return;
+//     }
+
+//     let lockedCamDest = null;
+//     let lockedCamOri = null;
+//     if (typeof ws3d !== "undefined" && ws3d && ws3d.viewer && ws3d.viewer.camera) {
+//         const cam = ws3d.viewer.camera;
+//         lockedCamDest = Cesium.Cartesian3.clone(cam.position);
+//         lockedCamOri = { heading: cam.heading, pitch: cam.pitch, roll: cam.roll };
+//     }
+
+//     if (typeof window.clearGcsSimulationResiduals === "function") {
+//         window.clearGcsSimulationResiduals();
+//     }
+
+//     const baseLon = parseFloat(homeNode.lon);
+//     const baseLat = parseFloat(homeNode.lat);
+//     const cfg = window.GCS_DRONE_MODEL_CFG || {};
+//     const groundH = (typeof cfg.LOCKED_PAD_GROUND_ALT === "number" && !isNaN(cfg.LOCKED_PAD_GROUND_ALT))
+//         ? cfg.LOCKED_PAD_GROUND_ALT
+//         : (parseFloat(homeNode.roofBase) || 0);
+
+//     let courseHeadingDeg = parseFloat(homeNode.fixedCourseHeading);
+//     if (isNaN(courseHeadingDeg)) {
+//         const lineSelect = document.getElementById('drone-line-select');
+//         const activePortId = homeNode.portId || (lineSelect ? lineSelect.value : "");
+//         const savedPort = activePortId ? loadSavedPorts().find(p => p.id === activePortId) : null;
+//         courseHeadingDeg = savedPort ? parseFloat(savedPort.heading_deg) : (parseFloat(homeNode.heading_deg) || 0);
+//     }
+
+//     const headingDeg = ((parseFloat(courseHeadingDeg) % 360) + 360) % 360;
+//     const headRad = Cesium.Math.toRadians(headingDeg);
+
+//     const mPerDegLat = 111320.0;
+//     const mPerDegLon = 111320.0 * Math.cos(Cesium.Math.toRadians(baseLat));
+
+//     function toCourseLonLat(fwdMeters, rightMeters) {
+//         const dNorth = fwdMeters * Math.cos(headRad) - rightMeters * Math.sin(headRad);
+//         const dEast = fwdMeters * Math.sin(headRad) + rightMeters * Math.cos(headRad);
+//         return {
+//             lon: baseLon + (dEast / mPerDegLon),
+//             lat: baseLat + (dNorth / mPerDegLat)
+//         };
+//     }
+
+//     const stdAlt = groundH + 4.0;       // 기준 고도: +4.0m
+//     const emergUpAlt = groundH + 6.0;   // 7단계 비상 상승 고도: +6.0m (+2.0m 상승)
+//     const triPeakAlt = groundH + 11.5;  // 5단계 삼각 상공 목표 고도: +11.5m (+7.5m 상승)
+//     const landAlt = groundH;            // 지면 접지: 0.0m
+
+//     const ptH = { lon: baseLon, lat: baseLat };     // H (0, 0)
+//     const ptA = toCourseLonLat(7.5, 0.0);           // A (7.5, 0)
+//     const ptB = toCourseLonLat(7.5, -7.5);          // B (7.5, -7.5)
+//     const ptC = toCourseLonLat(15.0, 0.0);          // C (15.0, 0)
+//     const ptD = toCourseLonLat(7.5, 7.5);           // D (7.5, +7.5)
+//     const ptE = toCourseLonLat(47.5, 0.0);          // E (47.5, 0)
+//     const ptFL = toCourseLonLat(0.0, -7.5);         // F (0, -7.5)
+
+//     // [6단계 원주 비행 (러더 턴)] H(-90°) -> B(0°) -> C(90°) -> D(180°) -> H(270°) 시계방향 선회
+//     const circleWaypoints = [];
+//     const circleSegments = [
+//         { angDeg: 210, yawOff: -60, label: "6. 원주비행 (H→B 구간)" },
+//         { angDeg: 240, yawOff: -30, label: "6. 원주비행 (H→B 구간)" },
+//         { angDeg: 270, yawOff: 0, label: "6. 원주 좌측 B 통과 (기수 0°)" },
+//         { angDeg: 300, yawOff: 30, label: "6. 원주비행 (B→C 구간)" },
+//         { angDeg: 330, yawOff: 60, label: "6. 원주비행 (B→C 구간)" },
+//         { angDeg: 0, yawOff: 90, label: "6. 원주 상단 C 통과 (기수 90°)" },
+//         { angDeg: 30, yawOff: 120, label: "6. 원주비행 (C→D 구간)" },
+//         { angDeg: 60, yawOff: 150, label: "6. 원주비행 (C→D 구간)" },
+//         { angDeg: 90, yawOff: 180, label: "6. 원주 우측 D 통과 (기수 180°)" },
+//         { angDeg: 120, yawOff: 210, label: "6. 원주비행 (D→H 구간)" },
+//         { angDeg: 150, yawOff: 240, label: "6. 원주비행 (D→H 구간)" },
+//         { angDeg: 180, yawOff: 270, label: "6. 원주 완료 H 도착 (5초 정지)", hoverSec: 5 }
+//     ];
+
+//     circleSegments.forEach(seg => {
+//         const rad = Cesium.Math.toRadians(seg.angDeg);
+//         const pos = toCourseLonLat(7.5 + 7.5 * Math.cos(rad), 7.5 * Math.sin(rad));
+//         circleWaypoints.push({
+//             pos: pos,
+//             alt: stdAlt,
+//             addr: seg.label,
+//             stageKey: "STAGE_6",
+//             stageToast: "6단계: 원주 비행 (러더 턴) 실시",
+//             mode: "GPS",
+//             speed: 2.2,
+//             hoverSec: seg.hoverSec || 0,
+//             yawOff: seg.yawOff,
+//             turnDir: 1
+//         });
+//     });
+//     const rawCourseSequence = [
+//         // [1. 비행 전 점검 및 시동] 시동 후 3초 대기
+//         {
+//             pos: ptH, alt: landAlt,
+//             addr: "1. 비행 전 점검 및 시동 (3초 대기)",
+//             stageKey: "STAGE_1", stageToast: "1단계: 비행 전 점검 및 시동 (3초 대기)",
+//             mode: "GPS", speed: 1.5, hoverSec: 3, yawOff: 0, armOnStart: true
+//         },
+
+//         // [2. 이륙 및 조작 점검] 4m 이륙 후 5초 정지 -> 피치(전·후)·롤(좌·우)·요(좌·우턴) 점검 -> 기수 정면 5초 정지
+//         {
+//             pos: ptH, alt: stdAlt,
+//             addr: "2. H 수직 이륙(4m) · 5초 정지",
+//             stageKey: "STAGE_2", stageToast: "2단계: 이륙 및 조작 점검 (4m 이륙 후 5초 정지)",
+//             mode: "GPS", speed: 1.8, hoverSec: 5, yawOff: 0
+//         },
+//         {
+//             pos: ptH, alt: stdAlt,
+//             addr: "2. 피치(전·후)·롤(좌·우)·요(좌·우턴) 반응 점검",
+//             stageKey: "STAGE_2", mode: "GPS", speed: 1.8, hoverSec: 0, yawOff: 0, twitchCheck: true
+//         },
+//         {
+//             pos: ptH, alt: stdAlt,
+//             addr: "2. 기수 정면 정렬 · 5초 호버링",
+//             stageKey: "STAGE_2", mode: "GPS", speed: 1.8, hoverSec: 5, yawOff: 0
+//         },
+
+//         // [3. 공중 정지비행 (좌·우 호버링)]
+//         {
+//             pos: ptA, alt: stdAlt,
+//             addr: "3. H→A 이동 · 정면 5초 정지",
+//             stageKey: "STAGE_3", stageToast: "3단계: 공중 정지비행 (좌·우 호버링)",
+//             mode: "GPS", speed: 2.5, hoverSec: 5, yawOff: 0
+//         },
+//         {
+//             pos: ptA, alt: stdAlt,
+//             addr: "3. A 기수 좌 90°(반시계) 회전 · 5초 정지",
+//             stageKey: "STAGE_3", mode: "GPS", speed: 2.5, hoverSec: 5, yawOff: -90, turnDir: -1
+//         },
+//         {
+//             pos: ptA, alt: stdAlt,
+//             addr: "3. A 반대편 180°(시계) 회전 · 5초 정지",
+//             stageKey: "STAGE_3", mode: "GPS", speed: 2.5, hoverSec: 5, yawOff: 90, turnDir: 1
+//         },
+//         {
+//             pos: ptA, alt: stdAlt,
+//             addr: "3. A 기수 정면 복귀 · 5초 정지",
+//             stageKey: "STAGE_3", mode: "GPS", speed: 2.5, hoverSec: 5, yawOff: 0, turnDir: -1
+//         },
+
+//         // [4. 직진 및 후진 수평비행]
+//         {
+//             pos: ptE, alt: stdAlt,
+//             addr: "4. A→E(40m) 직진 비행 (5초 정지)",
+//             stageKey: "STAGE_4", stageToast: "4단계: 직진 및 후진 수평비행",
+//             mode: "GPS", speed: 3.5, hoverSec: 5, yawOff: 0
+//         },
+//         {
+//             pos: ptA, alt: stdAlt,
+//             addr: "4. E→A 후진 복귀 · 기수정면 (5초 정지)",
+//             stageKey: "STAGE_4", mode: "GPS", speed: 3.5, hoverSec: 5, yawOff: 0
+//         },
+
+//         // [5. 삼각 비행]
+//         {
+//             pos: ptD, alt: stdAlt,
+//             addr: "5. 삼각 A→D 수평 이동 (5초 정지)",
+//             stageKey: "STAGE_5", stageToast: "5단계: 삼각 비행 (45° 대각선 상승·하강)",
+//             mode: "GPS", speed: 2.5, hoverSec: 5, yawOff: 0
+//         },
+//         {
+//             pos: ptA, alt: triPeakAlt,
+//             addr: "5. 삼각 D→A상공(+7.5m) 45° 상승 (5초 정지)",
+//             stageKey: "STAGE_5", mode: "GPS", speed: 2.5, hoverSec: 5, yawOff: 0
+//         },
+//         {
+//             pos: ptB, alt: stdAlt,
+//             addr: "5. 삼각 A상공→B 45° 하강 (5초 정지)",
+//             stageKey: "STAGE_5", mode: "GPS", speed: 2.5, hoverSec: 5, yawOff: 0
+//         },
+//         {
+//             pos: ptA, alt: stdAlt,
+//             addr: "5. 삼각 B→A 복귀 (5초 정지)",
+//             stageKey: "STAGE_5", mode: "GPS", speed: 2.5, hoverSec: 5, yawOff: 0
+//         },
+
+//         // [6. 원주 비행 (러더 턴)] A -> H 이동 -> 반시계 90° 회전(5초 정지) -> 원주 360° -> 정면 복귀(5초)
+//         {
+//             pos: ptH, alt: stdAlt,
+//             addr: "6. A→H 이동",
+//             stageKey: "STAGE_6", stageToast: "6단계: 원주 비행 (러더 턴)",
+//             mode: "GPS", speed: 2.5, hoverSec: 0, yawOff: 0
+//         },
+//         {
+//             pos: ptH, alt: stdAlt,
+//             addr: "6. H 기수 좌 90°(반시계) 회전 (5초 정지)",
+//             stageKey: "STAGE_6", mode: "GPS", speed: 2.5, hoverSec: 5, yawOff: -90, turnDir: -1
+//         },
+//         ...circleWaypoints,
+//         {
+//             pos: ptH, alt: stdAlt,
+//             addr: "6. H 기수 정면 정렬 (5초 정지)",
+//             stageKey: "STAGE_6", mode: "GPS", speed: 2.5, hoverSec: 5, yawOff: 0, turnDir: 1
+//         },
+
+//         // [7. 비상조작 (비상착륙)]
+//         {
+//             pos: ptH, alt: emergUpAlt,
+//             addr: "7. H +2m 상승(6m) · '비상!' 구령 (5초 정지)",
+//             stageKey: "STAGE_7", stageToast: "7단계: 비상조작 — '비상!' 구령 · 좌측 F 비상착륙",
+//             isEmergencyToast: true,
+//             mode: "GPS", speed: 2.0, hoverSec: 5, yawOff: 0
+//         },
+//         {
+//             pos: ptFL, alt: groundH + 1.5,
+//             addr: "7. 좌측 F(+1.5m) 최단 강하 (2초 정지)",
+//             stageKey: "STAGE_7", mode: "GPS", speed: 3.5, hoverSec: 2, yawOff: 0
+//         },
+//         {
+//             pos: ptFL, alt: landAlt,
+//             addr: "7. 좌측 F 최종 접지 착륙 · 시동정지",
+//             stageKey: "STAGE_7", mode: "GPS", speed: 1.5, hoverSec: 3, yawOff: 0, disarm: true
+//         },
+
+//         // [8. 정상접근 및 착륙]
+//         {
+//             pos: ptFL, alt: stdAlt,
+//             addr: "8. [ATTI전환·시동] F 기준고도 이륙 (5초 정지)",
+//             stageKey: "STAGE_8", stageToast: "8단계: 정상접근 및 착륙 (ATTI 모드 전환)",
+//             mode: "ATTI", speed: 1.8, hoverSec: 5, yawOff: 0, armOnStart: true
+//         },
+//         {
+//             pos: ptH, alt: stdAlt,
+//             addr: "8. [ATTI] F→H 상공 수평 접근 (5초 정지)",
+//             stageKey: "STAGE_8", mode: "ATTI", speed: 2.2, hoverSec: 5, yawOff: 0
+//         },
+//         {
+//             pos: ptH, alt: landAlt,
+//             addr: "8. [ATTI] H 수직 착륙 · 시동정지",
+//             stageKey: "STAGE_8", mode: "ATTI", speed: 1.5, hoverSec: 3, yawOff: 0, disarm: true
+//         },
+
+//         // [9. 측풍접근 및 착륙]
+//         {
+//             pos: ptH, alt: stdAlt,
+//             addr: "9. [GPS전환·시동] H 기준고도 이륙 (5초 정지)",
+//             stageKey: "STAGE_9", stageToast: "9단계: 측풍접근 및 착륙 (GPS 모드 복귀)",
+//             mode: "GPS", speed: 1.8, hoverSec: 5, yawOff: 0, armOnStart: true
+//         },
+//         {
+//             pos: ptD, alt: stdAlt,
+//             addr: "9. H→D 이동 (5초 정지)",
+//             stageKey: "STAGE_9", mode: "GPS", speed: 2.5, hoverSec: 5, yawOff: 0
+//         },
+//         {
+//             pos: ptD, alt: stdAlt,
+//             addr: "9. D 기수 우 90° 회전 (5초 정지)",
+//             stageKey: "STAGE_9", mode: "GPS", speed: 2.5, hoverSec: 5, yawOff: 90, turnDir: 1
+//         },
+//         {
+//             pos: ptH, alt: stdAlt,
+//             addr: "9. 기수 90° 유지 · D→H 최단 측풍 이동 (5초 정지)",
+//             stageKey: "STAGE_9", mode: "GPS", speed: 2.5, hoverSec: 5, yawOff: 90
+//         }
+//     ];
+
+//     const updatedHome = Object.assign({}, homeNode, {
+//         id: "Home",
+//         alt: groundH,
+//         altitude_Z: groundH,
+//         roofBase: groundH,
+//         heading_deg: headingDeg,
+//         heading_rad: headRad,
+//         heading_H: headRad,
+//         fixedCourseHeading: headingDeg
+//     });
+
+//     const newWaypointList = [updatedHome];
+
+//     rawCourseSequence.forEach((step, idx) => {
+//         const wpHdgDeg = ((headingDeg + (step.yawOff || 0)) % 360 + 360) % 360;
+//         const wpHdgRad = Cesium.Math.toRadians(wpHdgDeg);
+//         newWaypointList.push({
+//             id: `WP_${idx + 1}`,
+//             lon: step.pos.lon,
+//             lat: step.pos.lat,
+//             alt: step.alt,
+//             altitude_Z: step.alt,
+//             roofBase: groundH,
+//             address: step.addr,
+//             stageKey: step.stageKey || "",
+//             stageToast: step.stageToast || "",
+//             isEmergencyToast: Boolean(step.isEmergencyToast),
+//             flightMode: step.mode,
+//             stepSpeed: step.speed || 2.5,
+//             hoverSec: step.hoverSec || 0,
+//             turnDir: step.turnDir || 0,
+//             twitchCheck: Boolean(step.twitchCheck),
+//             armOnStart: Boolean(step.armOnStart),
+//             disarmOnArrive: Boolean(step.disarm),
+//             isBuilding: false,
+//             heading_deg: wpHdgDeg,
+//             heading_H: wpHdgRad
+//         });
+//     });
+
+//     const finalCrosswindHdgDeg = ((headingDeg + 90) % 360 + 360) % 360;
+//     newWaypointList.push({
+//         id: "Destination",
+//         lon: baseLon,
+//         lat: baseLat,
+//         alt: groundH,
+//         altitude_Z: groundH,
+//         roofBase: groundH,
+//         address: "9. H 기수 90° 유지 수직 착륙 · 시동정지",
+//         stageKey: "STAGE_9",
+//         flightMode: "GPS",
+//         stepSpeed: 1.5,
+//         hoverSec: 2,
+//         disarmOnArrive: true,
+//         isBuilding: false,
+//         heading_deg: finalCrosswindHdgDeg,
+//         heading_H: Cesium.Math.toRadians(finalCrosswindHdgDeg)
+//     });
+
+//     if (window.GcsApp && window.GcsApp.state) {
+//         window.GcsApp.state.waypointList = newWaypointList;
+//     }
+//     window.waypointList = newWaypointList;
+
+//     window.gcsAutoNodesPreparedGuard = true;
+//     window.gcsUserManualAltOverrideLock = true;
+//     window.gcsLockFixedCameraDuringCourse = true;
+
+//     // 좌측 패널 WP 카드 정상 렌더링
+//     if (typeof window.renderWaypointListUI === "function") window.renderWaypointListUI();
+//     if (typeof window.rebuildGcsPipelineAndLabels === "function") window.rebuildGcsPipelineAndLabels();
+
+//     if (lockedCamDest && lockedCamOri && typeof ws3d !== "undefined" && ws3d && ws3d.viewer) {
+//         const viewer = ws3d.viewer;
+//         if (viewer.camera._currentFlight) viewer.camera.cancelFlight();
+//         viewer.camera.lookAtTransform(Cesium.Matrix4.IDENTITY);
+//         viewer.camera.setView({ destination: lockedCamDest, orientation: lockedCamOri });
+//         viewer.scene.requestRender();
+//     }
+// };
+
 // =========================================================================
-// [Part 6] 1종 실기평가 표준 코스(1~9단계) 자동비행 경로 생성기
+// [Part 6] 1종 실기평가 표준 코스(1~9단계) 자동비행 경로 생성기 (기준고도 & 3시콘/9시콘 반영)
 // =========================================================================
-window.generateClass1TestCourseWaypoints = function () {
+window.generateClass1TestCourseWaypoints = function (options) {
+    const opts = options || window._gcsClass1FlightConfig || { stdAltOffset: 4.0, triangleDir: "3OCLOCK" };
+    const rawStdAlt = parseFloat(opts.stdAltOffset);
+    const stdAltOffset = (!isNaN(rawStdAlt)) ? Math.max(3.0, Math.min(5.0, Math.round(rawStdAlt * 2) / 2)) : 4.0;
+    const triangleDir = (opts.triangleDir === "9OCLOCK") ? "9OCLOCK" : "3OCLOCK";
+    window._gcsClass1FlightConfig = { stdAltOffset, triangleDir };
+
     const state = window.GcsApp && window.GcsApp.state;
     const list = (state && Array.isArray(state.waypointList)) ? state.waypointList : (window.waypointList || []);
     const homeNode = list.find(n => n && String(n.id).toLowerCase() === "home");
 
     if (!homeNode) {
         showPortToast("⚠️ 먼저 포트(Home)를 선택하거나 지도에 포트를 설정해 주세요.", true);
-        return;
+        return false;
     }
 
     if (homeNode.isHomeCard === true || homeNode.portId === "home_unique_slot") {
         showPortToast("⚠️ 전경 홈카드가 아닌 실제 비행 포트(#1라인 등)를 선택한 뒤 실행해 주세요.", true);
-        return;
+        return false;
     }
 
     let lockedCamDest = null;
@@ -2111,9 +2555,14 @@ window.generateClass1TestCourseWaypoints = function () {
     const baseLon = parseFloat(homeNode.lon);
     const baseLat = parseFloat(homeNode.lat);
     const cfg = window.GCS_DRONE_MODEL_CFG || {};
-    const groundH = (typeof cfg.LOCKED_PAD_GROUND_ALT === "number" && !isNaN(cfg.LOCKED_PAD_GROUND_ALT))
-        ? cfg.LOCKED_PAD_GROUND_ALT
-        : (parseFloat(homeNode.roofBase) || 0);
+    let groundH = parseFloat(homeNode.roofBase);
+    if (isNaN(groundH) || groundH <= 0) {
+        groundH = (typeof cfg.LOCKED_PAD_GROUND_ALT === "number" && !isNaN(cfg.LOCKED_PAD_GROUND_ALT))
+            ? cfg.LOCKED_PAD_GROUND_ALT
+            : 0;
+    }
+    cfg.LOCKED_PAD_GROUND_ALT = groundH;
+    window.GCS_DRONE_MODEL_CFG = cfg;
 
     let courseHeadingDeg = parseFloat(homeNode.fixedCourseHeading);
     if (isNaN(courseHeadingDeg)) {
@@ -2138,10 +2587,11 @@ window.generateClass1TestCourseWaypoints = function () {
         };
     }
 
-    const stdAlt = groundH + 4.0;       // 기준 고도: +4.0m
-    const emergUpAlt = groundH + 6.0;   // 7단계 비상 상승 고도: +6.0m (+2.0m 상승)
-    const triPeakAlt = groundH + 11.5;  // 5단계 삼각 상공 목표 고도: +11.5m (+7.5m 상승)
-    const landAlt = groundH;            // 지면 접지: 0.0m
+    // 선택된 기준고도(3.0 ~ 5.0m) 반영
+    const stdAlt = groundH + stdAltOffset;          // 기준 고도: +3.0 ~ +5.0m
+    const emergUpAlt = stdAlt + 2.0;                // 7단계 비상 상승 고도: 기준고도 +2.0m
+    const triPeakAlt = stdAlt + 7.5;                // 5단계 삼각 상공 목표 고도: 기준고도 +7.5m
+    const landAlt = groundH;                        // 지면 접지: 0.0m
 
     const ptH = { lon: baseLon, lat: baseLat };     // H (0, 0)
     const ptA = toCourseLonLat(7.5, 0.0);           // A (7.5, 0)
@@ -2151,7 +2601,56 @@ window.generateClass1TestCourseWaypoints = function () {
     const ptE = toCourseLonLat(47.5, 0.0);          // E (47.5, 0)
     const ptFL = toCourseLonLat(0.0, -7.5);         // F (0, -7.5)
 
-    // [6단계 원주 비행 (러더 턴)] H(-90°) -> B(0°) -> C(90°) -> D(180°) -> H(270°) 시계방향 선회
+    // [5단계 삼각 비행] 3시콘(A→D→A상공→B→A) vs 9시콘(A→B→A상공→D→A) 분기
+    const triangleSteps = (triangleDir === "9OCLOCK")
+        ? [
+            {
+                pos: ptB, alt: stdAlt,
+                addr: "5. [9시콘] 삼각 A→B 수평 이동 (5초 정지)",
+                stageKey: "STAGE_5", stageToast: `5단계: 삼각 비행 [9시콘: A→B→A상공→D→A] (기준고도 ${stdAltOffset.toFixed(1)}m)`,
+                mode: "GPS", speed: 2.5, hoverSec: 5, yawOff: 0
+            },
+            {
+                pos: ptA, alt: triPeakAlt,
+                addr: "5. [9시콘] 삼각 B→A상공(+7.5m) 45° 상승 (5초 정지)",
+                stageKey: "STAGE_5", mode: "GPS", speed: 2.5, hoverSec: 5, yawOff: 0
+            },
+            {
+                pos: ptD, alt: stdAlt,
+                addr: "5. [9시콘] 삼각 A상공→D 45° 하강 (5초 정지)",
+                stageKey: "STAGE_5", mode: "GPS", speed: 2.5, hoverSec: 5, yawOff: 0
+            },
+            {
+                pos: ptA, alt: stdAlt,
+                addr: "5. [9시콘] 삼각 D→A 복귀 (5초 정지)",
+                stageKey: "STAGE_5", mode: "GPS", speed: 2.5, hoverSec: 5, yawOff: 0
+            }
+        ]
+        : [
+            {
+                pos: ptD, alt: stdAlt,
+                addr: "5. [3시콘] 삼각 A→D 수평 이동 (5초 정지)",
+                stageKey: "STAGE_5", stageToast: `5단계: 삼각 비행 [3시콘: A→D→A상공→B→A] (기준고도 ${stdAltOffset.toFixed(1)}m)`,
+                mode: "GPS", speed: 2.5, hoverSec: 5, yawOff: 0
+            },
+            {
+                pos: ptA, alt: triPeakAlt,
+                addr: "5. [3시콘] 삼각 D→A상공(+7.5m) 45° 상승 (5초 정지)",
+                stageKey: "STAGE_5", mode: "GPS", speed: 2.5, hoverSec: 5, yawOff: 0
+            },
+            {
+                pos: ptB, alt: stdAlt,
+                addr: "5. [3시콘] 삼각 A상공→B 45° 하강 (5초 정지)",
+                stageKey: "STAGE_5", mode: "GPS", speed: 2.5, hoverSec: 5, yawOff: 0
+            },
+            {
+                pos: ptA, alt: stdAlt,
+                addr: "5. [3시콘] 삼각 B→A 복귀 (5초 정지)",
+                stageKey: "STAGE_5", mode: "GPS", speed: 2.5, hoverSec: 5, yawOff: 0
+            }
+        ];
+
+    // [6단계 원주 비행 (러더 턴)]
     const circleWaypoints = [];
     const circleSegments = [
         { angDeg: 210, yawOff: -60, label: "6. 원주비행 (H→B 구간)" },
@@ -2184,20 +2683,21 @@ window.generateClass1TestCourseWaypoints = function () {
             turnDir: 1
         });
     });
+
     const rawCourseSequence = [
-        // [1. 비행 전 점검 및 시동] 시동 후 3초 대기
+        // [1. 비행 전 점검 및 시동]
         {
             pos: ptH, alt: landAlt,
             addr: "1. 비행 전 점검 및 시동 (3초 대기)",
-            stageKey: "STAGE_1", stageToast: "1단계: 비행 전 점검 및 시동 (3초 대기)",
+            stageKey: "STAGE_1", stageToast: `1단계: 비행 전 점검 및 시동 (기준고도 ${stdAltOffset.toFixed(1)}m 설정)`,
             mode: "GPS", speed: 1.5, hoverSec: 3, yawOff: 0, armOnStart: true
         },
 
-        // [2. 이륙 및 조작 점검] 4m 이륙 후 5초 정지 -> 피치(전·후)·롤(좌·우)·요(좌·우턴) 점검 -> 기수 정면 5초 정지
+        // [2. 이륙 및 조작 점검]
         {
             pos: ptH, alt: stdAlt,
-            addr: "2. H 수직 이륙(4m) · 5초 정지",
-            stageKey: "STAGE_2", stageToast: "2단계: 이륙 및 조작 점검 (4m 이륙 후 5초 정지)",
+            addr: `2. H 수직 이륙(${stdAltOffset.toFixed(1)}m) · 5초 정지`,
+            stageKey: "STAGE_2", stageToast: `2단계: 이륙 및 조작 점검 (${stdAltOffset.toFixed(1)}m 이륙 후 5초 정지)`,
             mode: "GPS", speed: 1.8, hoverSec: 5, yawOff: 0
         },
         {
@@ -2247,30 +2747,10 @@ window.generateClass1TestCourseWaypoints = function () {
             stageKey: "STAGE_4", mode: "GPS", speed: 3.5, hoverSec: 5, yawOff: 0
         },
 
-        // [5. 삼각 비행]
-        {
-            pos: ptD, alt: stdAlt,
-            addr: "5. 삼각 A→D 수평 이동 (5초 정지)",
-            stageKey: "STAGE_5", stageToast: "5단계: 삼각 비행 (45° 대각선 상승·하강)",
-            mode: "GPS", speed: 2.5, hoverSec: 5, yawOff: 0
-        },
-        {
-            pos: ptA, alt: triPeakAlt,
-            addr: "5. 삼각 D→A상공(+7.5m) 45° 상승 (5초 정지)",
-            stageKey: "STAGE_5", mode: "GPS", speed: 2.5, hoverSec: 5, yawOff: 0
-        },
-        {
-            pos: ptB, alt: stdAlt,
-            addr: "5. 삼각 A상공→B 45° 하강 (5초 정지)",
-            stageKey: "STAGE_5", mode: "GPS", speed: 2.5, hoverSec: 5, yawOff: 0
-        },
-        {
-            pos: ptA, alt: stdAlt,
-            addr: "5. 삼각 B→A 복귀 (5초 정지)",
-            stageKey: "STAGE_5", mode: "GPS", speed: 2.5, hoverSec: 5, yawOff: 0
-        },
+        // [5. 삼각 비행 (선택한 3시콘 / 9시콘 반영)]
+        ...triangleSteps,
 
-        // [6. 원주 비행 (러더 턴)] A -> H 이동 -> 반시계 90° 회전(5초 정지) -> 원주 360° -> 정면 복귀(5초)
+        // [6. 원주 비행 (러더 턴)]
         {
             pos: ptH, alt: stdAlt,
             addr: "6. A→H 이동",
@@ -2288,68 +2768,64 @@ window.generateClass1TestCourseWaypoints = function () {
             addr: "6. H 기수 정면 정렬 (5초 정지)",
             stageKey: "STAGE_6", mode: "GPS", speed: 2.5, hoverSec: 5, yawOff: 0, turnDir: 1
         },
-
         // [7. 비상조작 (비상착륙)]
         {
             pos: ptH, alt: emergUpAlt,
-            addr: "7. H +2m 상승(6m) · '비상!' 구령 (5초 정지)",
-            stageKey: "STAGE_7", stageToast: "7단계: 비상조작 — '비상!' 구령 · 좌측 F 비상착륙",
-            isEmergencyToast: true,
-            mode: "GPS", speed: 2.0, hoverSec: 5, yawOff: 0
+            addr: `7. H + 2m 상승(${(stdAltOffset + 2.0).toFixed(1)}m) · '비상!' 구령(5초 정지)`,
+                stageKey: "STAGE_7", stageToast: "7단계: 비상조작 — '비상!' 구령 · 좌측 F 비상착륙",
+                    isEmergencyToast: true,
+                        mode: "GPS", speed: 2.0, hoverSec: 5, yawOff: 0
         },
         {
             pos: ptFL, alt: groundH + 1.5,
-            addr: "7. 좌측 F(+1.5m) 최단 강하 (2초 정지)",
-            stageKey: "STAGE_7", mode: "GPS", speed: 3.5, hoverSec: 2, yawOff: 0
+                addr: "7. 좌측 F(+1.5m) 최단 강하 (2초 정지)",
+                    stageKey: "STAGE_7", mode: "GPS", speed: 3.5, hoverSec: 2, yawOff: 0
         },
         {
             pos: ptFL, alt: landAlt,
-            addr: "7. 좌측 F 최종 접지 착륙 · 시동정지",
-            stageKey: "STAGE_7", mode: "GPS", speed: 1.5, hoverSec: 3, yawOff: 0, disarm: true
+                addr: "7. 좌측 F 최종 접지 착륙 · 시동정지",
+                    stageKey: "STAGE_7", mode: "GPS", speed: 1.5, hoverSec: 3, yawOff: 0, disarm: true
         },
-
         // [8. 정상접근 및 착륙]
         {
             pos: ptFL, alt: stdAlt,
-            addr: "8. [ATTI전환·시동] F 기준고도 이륙 (5초 정지)",
-            stageKey: "STAGE_8", stageToast: "8단계: 정상접근 및 착륙 (ATTI 모드 전환)",
-            mode: "ATTI", speed: 1.8, hoverSec: 5, yawOff: 0, armOnStart: true
+                addr: "8. [ATTI전환·시동] F 기준고도 이륙 (5초 정지)",
+                    stageKey: "STAGE_8", stageToast: "8단계: 정상접근 및 착륙 (ATTI 모드 전환)",
+                        mode: "ATTI", speed: 1.8, hoverSec: 5, yawOff: 0, armOnStart: true
         },
         {
             pos: ptH, alt: stdAlt,
-            addr: "8. [ATTI] F→H 상공 수평 접근 (5초 정지)",
-            stageKey: "STAGE_8", mode: "ATTI", speed: 2.2, hoverSec: 5, yawOff: 0
+                addr: "8. [ATTI] F→H 상공 수평 접근 (5초 정지)",
+                    stageKey: "STAGE_8", mode: "ATTI", speed: 2.2, hoverSec: 5, yawOff: 0
         },
         {
             pos: ptH, alt: landAlt,
-            addr: "8. [ATTI] H 수직 착륙 · 시동정지",
-            stageKey: "STAGE_8", mode: "ATTI", speed: 1.5, hoverSec: 3, yawOff: 0, disarm: true
+                addr: "8. [ATTI] H 수직 착륙 · 시동정지",
+                    stageKey: "STAGE_8", mode: "ATTI", speed: 1.5, hoverSec: 3, yawOff: 0, disarm: true
         },
-
         // [9. 측풍접근 및 착륙]
         {
             pos: ptH, alt: stdAlt,
-            addr: "9. [GPS전환·시동] H 기준고도 이륙 (5초 정지)",
-            stageKey: "STAGE_9", stageToast: "9단계: 측풍접근 및 착륙 (GPS 모드 복귀)",
-            mode: "GPS", speed: 1.8, hoverSec: 5, yawOff: 0, armOnStart: true
+                addr: "9. [GPS전환·시동] H 기준고도 이륙 (5초 정지)",
+                    stageKey: "STAGE_9", stageToast: "9단계: 측풍접근 및 착륙 (GPS 모드 복귀)",
+                        mode: "GPS", speed: 1.8, hoverSec: 5, yawOff: 0, armOnStart: true
         },
         {
             pos: ptD, alt: stdAlt,
-            addr: "9. H→D 이동 (5초 정지)",
-            stageKey: "STAGE_9", mode: "GPS", speed: 2.5, hoverSec: 5, yawOff: 0
+                addr: "9. H→D 이동 (5초 정지)",
+                    stageKey: "STAGE_9", mode: "GPS", speed: 2.5, hoverSec: 5, yawOff: 0
         },
         {
             pos: ptD, alt: stdAlt,
-            addr: "9. D 기수 우 90° 회전 (5초 정지)",
-            stageKey: "STAGE_9", mode: "GPS", speed: 2.5, hoverSec: 5, yawOff: 90, turnDir: 1
+                addr: "9. D 기수 우 90° 회전 (5초 정지)",
+                    stageKey: "STAGE_9", mode: "GPS", speed: 2.5, hoverSec: 5, yawOff: 90, turnDir: 1
         },
         {
             pos: ptH, alt: stdAlt,
-            addr: "9. 기수 90° 유지 · D→H 최단 측풍 이동 (5초 정지)",
-            stageKey: "STAGE_9", mode: "GPS", speed: 2.5, hoverSec: 5, yawOff: 90
+                addr: "9. 기수 90° 유지 · D→H 최단 측풍 이동 (5초 정지)",
+                    stageKey: "STAGE_9", mode: "GPS", speed: 2.5, hoverSec: 5, yawOff: 90
         }
-    ];
-
+        ];
     const updatedHome = Object.assign({}, homeNode, {
         id: "Home",
         alt: groundH,
@@ -2360,36 +2836,33 @@ window.generateClass1TestCourseWaypoints = function () {
         heading_H: headRad,
         fixedCourseHeading: headingDeg
     });
-
     const newWaypointList = [updatedHome];
-
     rawCourseSequence.forEach((step, idx) => {
         const wpHdgDeg = ((headingDeg + (step.yawOff || 0)) % 360 + 360) % 360;
         const wpHdgRad = Cesium.Math.toRadians(wpHdgDeg);
         newWaypointList.push({
-            id: `WP_${idx + 1}`,
-            lon: step.pos.lon,
-            lat: step.pos.lat,
-            alt: step.alt,
-            altitude_Z: step.alt,
-            roofBase: groundH,
-            address: step.addr,
-            stageKey: step.stageKey || "",
-            stageToast: step.stageToast || "",
-            isEmergencyToast: Boolean(step.isEmergencyToast),
-            flightMode: step.mode,
-            stepSpeed: step.speed || 2.5,
-            hoverSec: step.hoverSec || 0,
-            turnDir: step.turnDir || 0,
-            twitchCheck: Boolean(step.twitchCheck),
-            armOnStart: Boolean(step.armOnStart),
-            disarmOnArrive: Boolean(step.disarm),
-            isBuilding: false,
-            heading_deg: wpHdgDeg,
-            heading_H: wpHdgRad
-        });
+            id: `WP_${ idx + 1}`,
+        lon: step.pos.lon,
+        lat: step.pos.lat,
+        alt: step.alt,
+        altitude_Z: step.alt,
+        roofBase: groundH,
+        address: step.addr,
+        stageKey: step.stageKey || "",
+        stageToast: step.stageToast || "",
+        isEmergencyToast: Boolean(step.isEmergencyToast),
+        flightMode: step.mode,
+        stepSpeed: step.speed || 2.5,
+        hoverSec: step.hoverSec || 0,
+        turnDir: step.turnDir || 0,
+        twitchCheck: Boolean(step.twitchCheck),
+        armOnStart: Boolean(step.armOnStart),
+        disarmOnArrive: Boolean(step.disarm),
+        isBuilding: false,
+        heading_deg: wpHdgDeg,
+        heading_H: wpHdgRad
     });
-
+    });
     const finalCrosswindHdgDeg = ((headingDeg + 90) % 360 + 360) % 360;
     newWaypointList.push({
         id: "Destination",
@@ -2408,20 +2881,15 @@ window.generateClass1TestCourseWaypoints = function () {
         heading_deg: finalCrosswindHdgDeg,
         heading_H: Cesium.Math.toRadians(finalCrosswindHdgDeg)
     });
-
     if (window.GcsApp && window.GcsApp.state) {
         window.GcsApp.state.waypointList = newWaypointList;
     }
     window.waypointList = newWaypointList;
-
     window.gcsAutoNodesPreparedGuard = true;
     window.gcsUserManualAltOverrideLock = true;
     window.gcsLockFixedCameraDuringCourse = true;
-
-    // 좌측 패널 WP 카드 정상 렌더링
     if (typeof window.renderWaypointListUI === "function") window.renderWaypointListUI();
     if (typeof window.rebuildGcsPipelineAndLabels === "function") window.rebuildGcsPipelineAndLabels();
-
     if (lockedCamDest && lockedCamOri && typeof ws3d !== "undefined" && ws3d && ws3d.viewer) {
         const viewer = ws3d.viewer;
         if (viewer.camera._currentFlight) viewer.camera.cancelFlight();
@@ -2429,6 +2897,7 @@ window.generateClass1TestCourseWaypoints = function () {
         viewer.camera.setView({ destination: lockedCamDest, orientation: lockedCamOri });
         viewer.scene.requestRender();
     }
+    return true;
 };
 
 
@@ -2611,49 +3080,49 @@ window.generateClass1TestCourseWaypoints = function () {
     }, 300);
 })();
 
-// 좌측 웨이포인트 패널 상단에 [🎓 1종 실기코스 자동생성] 버튼 자동 삽입 및 바인딩
-(function mountClass1CourseButton() {
-    const injectTimer = setInterval(() => {
-        if (document.getElementById("btn_generate_class1_course")) {
-            clearInterval(injectTimer);
-            return;
-        }
+// // 좌측 웨이포인트 패널 상단에 [🎓 1종 실기코스 자동생성] 버튼 자동 삽입 및 바인딩
+// (function mountClass1CourseButton() {
+//     const injectTimer = setInterval(() => {
+//         if (document.getElementById("btn_generate_class1_course")) {
+//             clearInterval(injectTimer);
+//             return;
+//         }
 
-        const optimizeBtn = Array.from(document.querySelectorAll("button")).find(b => {
-            const t = (b.textContent || "").trim();
-            return t.includes("최적화") || t.includes("시뮬레이션") || t.includes("자율비행");
-        });
+//         const optimizeBtn = Array.from(document.querySelectorAll("button")).find(b => {
+//             const t = (b.textContent || "").trim();
+//             return t.includes("최적화") || t.includes("시뮬레이션") || t.includes("자율비행");
+//         });
 
-        const hostContainer = optimizeBtn ? optimizeBtn.parentElement : (document.getElementById("waypoint-list-container")?.parentElement);
-        if (!hostContainer) return;
+//         const hostContainer = optimizeBtn ? optimizeBtn.parentElement : (document.getElementById("waypoint-list-container")?.parentElement);
+//         if (!hostContainer) return;
 
-        clearInterval(injectTimer);
+//         clearInterval(injectTimer);
 
-        const btn = document.createElement("button");
-        btn.id = "btn_generate_class1_course";
-        btn.type = "button";
-        btn.textContent = "🎓 1종 실기코스 자동생성";
-        btn.title = "선택된 포트 기준으로 이륙(5m)→호버링→삼각→원주→직진→착륙 경로를 자동 생성합니다";
-        btn.style.cssText = [
-            "width:100%", "margin:6px 0", "padding:8px 10px",
-            "background:linear-gradient(135deg, #059669, #10b981)",
-            "color:#ffffff", "border:1px solid #34d399", "border-radius:6px",
-            "font-size:12.5px", "font-weight:800", "cursor:pointer",
-            "box-shadow:0 3px 10px rgba(16, 185, 129, 0.35)"
-        ].join(";");
+//         const btn = document.createElement("button");
+//         btn.id = "btn_generate_class1_course";
+//         btn.type = "button";
+//         btn.textContent = "🎓 1종 실기코스 자동생성";
+//         btn.title = "선택된 포트 기준으로 이륙(5m)→호버링→삼각→원주→직진→착륙 경로를 자동 생성합니다";
+//         btn.style.cssText = [
+//             "width:100%", "margin:6px 0", "padding:8px 10px",
+//             "background:linear-gradient(135deg, #059669, #10b981)",
+//             "color:#ffffff", "border:1px solid #34d399", "border-radius:6px",
+//             "font-size:12.5px", "font-weight:800", "cursor:pointer",
+//             "box-shadow:0 3px 10px rgba(16, 185, 129, 0.35)"
+//         ].join(";");
 
-        btn.addEventListener("click", function (e) {
-            e.stopPropagation();
-            window.generateClass1TestCourseWaypoints();
-        });
+//         btn.addEventListener("click", function (e) {
+//             e.stopPropagation();
+//             window.generateClass1TestCourseWaypoints();
+//         });
 
-        if (optimizeBtn && optimizeBtn.parentElement === hostContainer) {
-            hostContainer.insertBefore(btn, optimizeBtn);
-        } else {
-            hostContainer.prepend(btn);
-        }
-    }, 300);
-})();
+//         if (optimizeBtn && optimizeBtn.parentElement === hostContainer) {
+//             hostContainer.insertBefore(btn, optimizeBtn);
+//         } else {
+//             hostContainer.prepend(btn);
+//         }
+//     }, 300);
+// })();
 
 // =========================================================================
 // [Part 7] 2단계: 단일 드론 전환 · 실기 지오펜스 이탈 감지 · 채점 DB 저장
@@ -2964,6 +3433,7 @@ window.clearStage3DGuideLines = function () {
     window._gcsActiveGuideSegments = []; // 향후 수동비행 오차 측정용 3D 선분 데이터
 };
 
+// [Part 9-2] renderStage3DGuideLine: 실시간 지형 표고 동기화 & 드론 궤적 100% 일치
 window.renderStage3DGuideLine = function (stageKey) {
     window.clearStage3DGuideLines();
     if (!stageKey || typeof ws3d === "undefined" || !ws3d || !ws3d.viewer) return;
@@ -2975,10 +3445,21 @@ window.renderStage3DGuideLine = function (stageKey) {
 
     const baseLon = parseFloat(homeNode.lon);
     const baseLat = parseFloat(homeNode.lat);
-    const cfg = window.GCS_DRONE_MODEL_CFG || {};
-    const groundH = (typeof cfg.LOCKED_PAD_GROUND_ALT === "number" && !isNaN(cfg.LOCKED_PAD_GROUND_ALT))
-        ? cfg.LOCKED_PAD_GROUND_ALT
-        : (parseFloat(homeNode.roofBase) || 0);
+
+    // 1순위: 현재 웨이포인트(homeNode.roofBase)에 실제 반영된 기준 지면고도 사용 (드론 고도와 100% 동일 기준)
+    // 2순위: globe.getHeight 실시간 조회
+    let groundH = parseFloat(homeNode.roofBase);
+    if (isNaN(groundH) || groundH <= 0) {
+        const cfg = window.GCS_DRONE_MODEL_CFG || {};
+        if (typeof cfg.LOCKED_PAD_GROUND_ALT === "number" && !isNaN(cfg.LOCKED_PAD_GROUND_ALT)) {
+            groundH = cfg.LOCKED_PAD_GROUND_ALT;
+        } else if (viewer.scene && viewer.scene.globe) {
+            const gH = viewer.scene.globe.getHeight(Cesium.Cartographic.fromDegrees(baseLon, baseLat));
+            groundH = (typeof gH === "number" && !isNaN(gH)) ? gH : 0;
+        } else {
+            groundH = 0;
+        }
+    }
 
     let courseHeadingDeg = parseFloat(homeNode.fixedCourseHeading);
     if (isNaN(courseHeadingDeg)) courseHeadingDeg = parseFloat(homeNode.heading_deg) || 0;
@@ -2987,14 +3468,19 @@ window.renderStage3DGuideLine = function (stageKey) {
     const mPerDegLat = 111320.0;
     const mPerDegLon = 111320.0 * Math.cos(Cesium.Math.toRadians(baseLat));
 
-    // 로컬 좌표(전방 fwd, 좌우 right, 상대고도 relAlt) -> Cesium 3D 좌표 변환
+    // 드론 허브 중심 오프셋(+0.35m)과 일치시켜 선이 드론 기체 중심을 정확히 관통하도록 보정
+    const hubOffset = (window.GCS_DRONE_MODEL_CFG && typeof window.GCS_DRONE_MODEL_CFG.HUB_CENTER_OFFSET_M === "number")
+        ? window.GCS_DRONE_MODEL_CFG.HUB_CENTER_OFFSET_M
+        : 0.35;
+
     const to3D = (fwdM, rightM, relAlt) => {
         const dN = fwdM * Math.cos(headRad) - rightM * Math.sin(headRad);
         const dE = fwdM * Math.sin(headRad) + rightM * Math.cos(headRad);
+        const zOffset = (relAlt <= 0.01) ? 0.05 : (relAlt + hubOffset);
         return Cesium.Cartesian3.fromDegrees(
             baseLon + (dE / mPerDegLon),
             baseLat + (dN / mPerDegLat),
-            groundH + relAlt
+            groundH + zOffset
         );
     };
 
@@ -3025,14 +3511,16 @@ window.renderStage3DGuideLine = function (stageKey) {
                 positions: [to3D(fwdM, rightM, 0.0), to3D(fwdM, rightM, topRelAlt)],
                 width: 2.0,
                 material: new Cesium.PolylineDashMaterialProperty({ color: color.withAlpha(0.55), dashLength: 8.0 }),
+                arcType: Cesium.ArcType.NONE,
                 disableDepthTestDistance: Number.POSITIVE_INFINITY
             }
         });
         window._gcsStageGuideEntities.push(ent);
     };
 
-    const STD = 4.0;   // 기준고도 +4.0m
-    const PEAK = 11.5; // 삼각 상공 +11.5m
+    const flightCfg = window._gcsClass1FlightConfig || { stdAltOffset: 4.0, triangleDir: "3OCLOCK" };
+    const STD = parseFloat(flightCfg.stdAltOffset) || 4.0;
+    const PEAK = STD + 7.5;
 
     if (stageKey === "STAGE_1" || stageKey === "STAGE_2") {
         addGuidePolyline([to3D(0, 0, 0), to3D(0, 0, STD)], Cesium.Color.SPRINGGREEN, 5.0);
@@ -3040,24 +3528,18 @@ window.renderStage3DGuideLine = function (stageKey) {
         addGuidePolyline([to3D(0, 0, STD), to3D(7.5, 0, STD)], Cesium.Color.CYAN, 5.0);
         addVerticalPillar(7.5, 0, STD, Cesium.Color.CYAN);
     } else if (stageKey === "STAGE_4") {
-        // 4단계: A(7.5,0,+4m) <-> E(47.5,0,+4m) 40m 공중 직·후진 가이드라인
         addGuidePolyline([to3D(7.5, 0, STD), to3D(47.5, 0, STD)], Cesium.Color.YELLOW, 6.0);
         addVerticalPillar(7.5, 0, STD, Cesium.Color.YELLOW);
         addVerticalPillar(47.5, 0, STD, Cesium.Color.YELLOW);
     } else if (stageKey === "STAGE_5") {
-        // 5단계: A(+4m) -> D(+4m) -> A상공(+11.5m) -> B(+4m) -> A(+4m) 입체 삼각 가이드라인
-        addGuidePolyline([
-            to3D(7.5, 0, STD),
-            to3D(7.5, 7.5, STD),
-            to3D(7.5, 0, PEAK),
-            to3D(7.5, -7.5, STD),
-            to3D(7.5, 0, STD)
-        ], Cesium.Color.AQUA, 6.0);
+        const triPts = (flightCfg.triangleDir === "9OCLOCK")
+            ? [to3D(7.5, 0, STD), to3D(7.5, -7.5, STD), to3D(7.5, 0, PEAK), to3D(7.5, 7.5, STD), to3D(7.5, 0, STD)]
+            : [to3D(7.5, 0, STD), to3D(7.5, 7.5, STD), to3D(7.5, 0, PEAK), to3D(7.5, -7.5, STD), to3D(7.5, 0, STD)];
+        addGuidePolyline(triPts, Cesium.Color.AQUA, 6.0);
         addVerticalPillar(7.5, 0, PEAK, Cesium.Color.AQUA);
         addVerticalPillar(7.5, 7.5, STD, Cesium.Color.AQUA);
         addVerticalPillar(7.5, -7.5, STD, Cesium.Color.AQUA);
     } else if (stageKey === "STAGE_6") {
-        // 6단계: A -> H 진입선 + 반경 7.5m 공중 원주 링(+4m)
         addGuidePolyline([to3D(7.5, 0, STD), to3D(0, 0, STD)], Cesium.Color.SPRINGGREEN, 4.0, true);
         const ringPts = [];
         for (let deg = 0; deg <= 360; deg += 10) {
@@ -3066,15 +3548,13 @@ window.renderStage3DGuideLine = function (stageKey) {
         }
         addGuidePolyline(ringPts, Cesium.Color.SPRINGGREEN, 5.5);
     } else if (stageKey === "STAGE_7") {
-        // 7단계: H(+4m -> +6m 상승) -> F(+1.5m) -> F(0m) 비상강하 가이드라인
         addGuidePolyline([
             to3D(0, 0, STD),
-            to3D(0, 0, 6.0),
+            to3D(0, 0, STD + 2.0),
             to3D(0, -7.5, 1.5),
             to3D(0, -7.5, 0.0)
         ], Cesium.Color.ORANGERED, 6.0);
     } else if (stageKey === "STAGE_8") {
-        // 8단계: F(0m -> +4m) -> H(+4m) -> H(0m) ATTI 정상접근 가이드라인
         addGuidePolyline([
             to3D(0, -7.5, 0.0),
             to3D(0, -7.5, STD),
@@ -3082,17 +3562,1030 @@ window.renderStage3DGuideLine = function (stageKey) {
             to3D(0, 0, 0.0)
         ], Cesium.Color.GOLD, 5.5);
     } else if (stageKey === "STAGE_9") {
-        // 9단계: H(0m->+4m) 수직선 + H(+4m)<->D(+4m) 왕복 직선 분리 (180° 꺾임 스파이크 방지)
-        addGuidePolyline([to3D(0, 0, 0.0), to3D(0, 0, STD)], Cesium.Color.DEEPSKYBLUE, 5.0);
-        addGuidePolyline([to3D(0, 0, STD), to3D(7.5, 7.5, STD)], Cesium.Color.DEEPSKYBLUE, 6.0);
+        // H 이륙(0 -> STD) -> D(7.5, 7.5) 이동 -> D->H 측풍 접근 -> H 수직 착륙
+        addGuidePolyline([
+            to3D(0, 0, 0.0),
+            to3D(0, 0, STD),
+            to3D(7.5, 7.5, STD),
+            to3D(0, 0, STD),
+            to3D(0, 0, 0.0)
+        ], Cesium.Color.DEEPSKYBLUE, 5.5);
         addVerticalPillar(7.5, 7.5, STD, Cesium.Color.DEEPSKYBLUE);
     }
 
     viewer.scene.requestRender();
 };
 
+// // =========================================================================
+// // [Part 10] '🎓 1종실기 자율비행 실시' 버튼 & 단일 드론 실행기 (패널 자동접기 · 타임라인 점프 · X1/X2/X5 배속)
+// // =========================================================================
+// (function initClass1AutoFlightButtonAndRunner() {
+//     let isAutoRunning = false;
+//     let stopRequested = false;
+//     let runnerRafId = null;
+//     let propSpinTimer = null;
+//     let propSpinAngle = 0;
+
+//     let simSpeedMultiplier = 1;
+//     let jumpTargetIndex = null;
+//     let didAutoCollapseLeft = false;
+//     let didAutoCollapseRight = false;
+
+//     // 1. 기존 '비행경로 최적화' 버튼을 '🎓 1종실기 자율비행 실시'로 전환
+//     setInterval(() => {
+//         const btns = Array.from(document.querySelectorAll("button"));
+//         const courseGenBtn = btns.find(b => (b.textContent || "").includes("1종 실기코스 자동생성"));
+//         const optBtn = btns.find(b => {
+//             const t = (b.textContent || "").trim();
+//             return t.includes("비행경로 최적화") || b.id === "btn_run_class1_autofly";
+//         });
+//         if (!optBtn) return;
+
+//         // 첫 번째 버튼(1종 실기코스 자동생성)의 실제 높이를 기준으로 3개 버튼 높이 통일
+//         const refHeight = (courseGenBtn && courseGenBtn.offsetHeight > 24) ? courseGenBtn.offsetHeight : 36;
+//         const uniformBtnCss = `width:100% !important; height:${refHeight}px !important; min-height:${refHeight}px !important; max-height:${refHeight}px !important; padding:0 12px !important; margin:0 !important; display:flex !important; align-items:center !important; justify-content:center !important; font-size:12.5px !important; font-weight:800 !important; border-radius:6px !important; box-sizing:border-box !important; flex:none !important;`;
+
+//         if (courseGenBtn) {
+//             courseGenBtn.style.cssText += ";" + uniformBtnCss;
+//             if (courseGenBtn.parentElement) {
+//                 courseGenBtn.parentElement.style.display = "flex";
+//                 courseGenBtn.parentElement.style.flexDirection = "column";
+//                 courseGenBtn.parentElement.style.gap = "6px";
+//             }
+//         }
+
+//         if (!optBtn._isClass1RunnerBound) {
+//             optBtn._isClass1RunnerBound = true;
+//             optBtn.id = "btn_run_class1_autofly";
+//             optBtn.textContent = "🎓 1종실기 자율비행 실시";
+//             optBtn.title = "1종 실기시험 1~9단계 전 과정을 단일 대기 드론으로 자율비행 실시합니다";
+
+//             optBtn.addEventListener("click", function (e) {
+//                 e.stopImmediatePropagation();
+//                 e.preventDefault();
+
+//                 if (isAutoRunning) {
+//                     window.stopClass1AutonomousFlight(false);
+//                 } else {
+//                     window.runClass1AutonomousFlight();
+//                 }
+//             }, true);
+//         }
+
+//         optBtn.style.cssText = uniformBtnCss + (isAutoRunning
+//             ? "background:linear-gradient(135deg, #dc2626, #b91c1c) !important; border:1px solid #f87171 !important; color:#ffffff !important;"
+//             : "background:linear-gradient(135deg, #2563eb, #1d4ed8) !important; border:1px solid #60a5fa !important; color:#ffffff !important;");
+
+//         // [비행경로 다운로드] 버튼을 [1종실기 자율비행 실시] 바로 아래에 동일한 높이로 배치
+//         const downBtn = document.getElementById("btn-download-mission");
+//         if (downBtn) {
+//             if (optBtn.parentElement && downBtn.parentElement !== optBtn.parentElement) {
+//                 optBtn.insertAdjacentElement("afterend", downBtn);
+//             }
+//             downBtn.style.cssText = uniformBtnCss + "background:#1e293b !important; border:1px solid #475569 !important; color:#e2e8f0 !important;";
+//         }
+//     }, 300);
+
+//     // 좌측·우측 패널 자동 접기/복원 및 HUD·가상조종기 자동 활성화
+//     function setAutoFlightPanelsAndHud(isStarting) {
+//         const findLeftArrowBtn = () => Array.from(document.querySelectorAll("button, div, span, a")).find(el => {
+//             if (el.id === "btn-right-panel-side-tab") return false;
+//             const t = (el.textContent || "").trim();
+//             if (t !== "◀" && t !== "▶" && t !== "◁" && t !== "▷") return false;
+//             const r = el.getBoundingClientRect();
+//             return r.width > 0 && r.width <= 50 && r.left >= 0 && r.left < 480;
+//         });
+
+//         const findLeftRootContainer = () => {
+//             const inner = typeof window.getGcsLeftPanelElement === "function" ? window.getGcsLeftPanelElement() : null;
+//             if (!inner) return null;
+//             let cur = inner;
+//             while (cur && cur.parentElement && cur.parentElement !== document.body) {
+//                 const r = cur.parentElement.getBoundingClientRect();
+//                 if (r.width >= 260 && r.width <= 460 && r.left <= 30 && r.height > 300) {
+//                     cur = cur.parentElement;
+//                 } else {
+//                     break;
+//                 }
+//             }
+//             return cur;
+//         };
+
+//         if (isStarting) {
+//             didAutoCollapseLeft = false;
+//             didAutoCollapseRight = false;
+
+//             // 1) 좌측 패널 접기
+//             const leftArrow = findLeftArrowBtn();
+//             const leftRoot = findLeftRootContainer();
+//             if (leftArrow && ((leftArrow.textContent || "").trim() === "◀" || (leftArrow.textContent || "").trim() === "◁")) {
+//                 leftArrow.click();
+//                 didAutoCollapseLeft = true;
+//             } else if (leftRoot && leftRoot.offsetWidth > 80) {
+//                 leftRoot.dataset.prevDisplay = leftRoot.style.display || "";
+//                 leftRoot.style.setProperty("display", "none", "important");
+//                 didAutoCollapseLeft = true;
+//             }
+
+//             // 2) 우측 패널 접기
+//             const rightSideBtn = document.getElementById("btn-right-panel-side-tab");
+//             if (rightSideBtn && !window._isRightPanelCollapsed) {
+//                 rightSideBtn.click();
+//                 didAutoCollapseRight = true;
+//             }
+
+//             // 3) ✅ 자율비행 시작 시 가상 조종기 자동 오픈 (gamepad.js 연동)
+//             if (typeof window.setVirtualGamepadAutoDisplayMode === "function") {
+//                 window.setVirtualGamepadAutoDisplayMode(true);
+//             }
+
+//             // 4) HUD 창 우측 상단 컴팩트 배치 및 강제 유지
+//             window._isClass1CompactHudActive = true;
+//             const hudContainer = document.getElementById("gcs_internal_hud_container");
+//             const hudChk = document.getElementById("gcs_hud_use_toggle");
+//             if (hudChk) hudChk.checked = true;
+//             if (hudContainer) {
+//                 hudContainer.style.setProperty("display", "flex", "important");
+//                 if (typeof window.switchGcsMainWindowAndHud === "function") {
+//                     window.switchGcsMainWindowAndHud(Boolean(window.isGcsLayoutSwapped));
+//                 }
+//                 setTimeout(() => {
+//                     if (!window._isClass1CompactHudActive) return;
+//                     const compactW = 340;
+//                     const compactH = 255;
+//                     const rightTopLeft = Math.max(12, window.innerWidth - compactW - 16);
+//                     hudContainer.style.setProperty("width", compactW + "px", "important");
+//                     hudContainer.style.setProperty("height", compactH + "px", "important");
+//                     hudContainer.style.setProperty("min-height", compactH + "px", "important");
+//                     hudContainer.style.setProperty("max-height", compactH + "px", "important");
+//                     hudContainer.style.setProperty("left", rightTopLeft + "px", "important");
+//                     hudContainer.style.setProperty("top", "58px", "important");
+//                     if (window.GcsThreeRadar && typeof window.GcsThreeRadar.resize === "function") {
+//                         window.GcsThreeRadar.resize();
+//                     }
+//                 }, 220);
+//             }
+//             if (typeof window.updateSitlToggleButtonsUI === "function") {
+//                 window.updateSitlToggleButtonsUI();
+//             }
+//         } else {
+//             // 자율비행 종료 시 좌·우 패널 원복
+//             if (didAutoCollapseLeft) {
+//                 const leftArrow = findLeftArrowBtn();
+//                 const leftRoot = findLeftRootContainer();
+//                 if (leftRoot && getComputedStyle(leftRoot).display === "none") {
+//                     leftRoot.style.display = leftRoot.dataset.prevDisplay || "";
+//                 } else if (leftArrow && ((leftArrow.textContent || "").trim() === "▶" || (leftArrow.textContent || "").trim() === "▷")) {
+//                     leftArrow.click();
+//                 }
+//                 didAutoCollapseLeft = false;
+//             }
+
+//             if (didAutoCollapseRight) {
+//                 const rightSideBtn = document.getElementById("btn-right-panel-side-tab");
+//                 if (rightSideBtn && window._isRightPanelCollapsed) {
+//                     rightSideBtn.click();
+//                 }
+//                 didAutoCollapseRight = false;
+//             }
+
+//             // ✅ 자율비행 종료 시 가상 조종기 자동 닫기 (gamepad.js 연동)
+//             if (typeof window.setVirtualGamepadAutoDisplayMode === "function") {
+//                 window.setVirtualGamepadAutoDisplayMode(false);
+//             }
+//         }
+//     }
+
+//     // 1~9단계 메타 정의
+//     const CLASS1_STAGE_TABS = [
+//         { key: "STAGE_1", label: "1.시동" },
+//         { key: "STAGE_2", label: "2.이륙" },
+//         { key: "STAGE_3", label: "3.호버링" },
+//         { key: "STAGE_4", label: "4.직·후진" },
+//         { key: "STAGE_5", label: "5.삼각" },
+//         { key: "STAGE_6", label: "6.원주" },
+//         { key: "STAGE_7", label: "7.비상" },
+//         { key: "STAGE_8", label: "8.정상착륙" },
+//         { key: "STAGE_9", label: "9.측풍착륙" }
+//     ];
+
+//     // 자율비행 전용 하단 중앙 9단계 점프 + 타임라인 스크롤 바 & X1/X2/X5 배속 컨트롤
+//     function showClass1PlaybackBar(list) {
+//         let bar = document.getElementById("gcs_class1_playback_bar");
+//         if (!bar) {
+//             bar = document.createElement("div");
+//             bar.id = "gcs_class1_playback_bar";
+//             bar.style.cssText = [
+//                 "position:fixed", "bottom:18px", "left:50%", "transform:translateX(-50%)",
+//                 "width:min(740px, 92vw)", "background:rgba(15, 23, 42, 0.95)",
+//                 "border:1.5px solid #38bdf8", "border-radius:10px", "padding:9px 14px",
+//                 "box-shadow:0 8px 28px rgba(0,0,0,0.75)", "z-index:1150",
+//                 "display:flex", "flex-direction:column", "gap:7px",
+//                 "font-family:'Malgun Gothic', sans-serif", "user-select:none"
+//             ].join(";");
+
+//             const stageButtonsHtml = CLASS1_STAGE_TABS.map(st =>
+//                 `<button type="button" class="c1-stage-jump-btn" data-stage="${st.key}" style="flex:1; padding:3px 2px; font-size:10.5px; font-weight:700; border-radius:4px; border:1px solid #334155; background:#1e293b; color:#94a3b8; cursor:pointer; white-space:nowrap; transition:0.15s;">${st.label}</button>`
+//             ).join("");
+
+//             bar.innerHTML = `
+//                 <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+//                     <span id="c1-pb-label" style="color:#38bdf8; font-size:12px; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+//                         🎓 1. 비행 전 점검 및 시동
+//                     </span>
+//                     <div style="display:flex; align-items:center; gap:4px; flex-shrink:0;">
+//                         <button type="button" class="c1-spd-btn" data-spd="1" style="padding:2px 8px; font-size:11px; font-weight:800; border-radius:4px; border:1px solid #38bdf8; background:#0284c7; color:#fff; cursor:pointer;">X1</button>
+//                         <button type="button" class="c1-spd-btn" data-spd="2" style="padding:2px 8px; font-size:11px; font-weight:800; border-radius:4px; border:1px solid #475569; background:#1e293b; color:#cbd5e1; cursor:pointer;">X2</button>
+//                         <button type="button" class="c1-spd-btn" data-spd="5" style="padding:2px 8px; font-size:11px; font-weight:800; border-radius:4px; border:1px solid #475569; background:#1e293b; color:#cbd5e1; cursor:pointer;">X5</button>
+//                         <button type="button" id="c1-pb-stop-btn" style="margin-left:4px; padding:2px 8px; font-size:11px; font-weight:800; border-radius:4px; border:1px solid #f87171; background:#dc2626; color:#fff; cursor:pointer;">⏹ 중지</button>
+//                     </div>
+//                 </div>
+//                 <div id="c1-stage-tabs-row" style="display:flex; align-items:center; gap:4px; width:100%;">
+//                     ${stageButtonsHtml}
+//                 </div>
+//                 <div style="display:flex; align-items:center; gap:10px;">
+//                     <span id="c1-pb-step-num" style="color:#facc15; font-size:11px; font-weight:700; min-width:46px;">1 / 1</span>
+//                     <input type="range" id="c1-pb-slider" min="1" max="10" value="1" step="1" style="flex:1; accent-color:#38bdf8; cursor:pointer; height:6px;">
+//                 </div>
+//             `;
+//             document.body.appendChild(bar);
+
+//             // 9단계 버튼 클릭 -> 해당 단계 첫 번째 웨이포인트로 즉시 점프
+//             bar.querySelectorAll(".c1-stage-jump-btn").forEach(btn => {
+//                 btn.addEventListener("click", () => {
+//                     const targetStage = btn.getAttribute("data-stage");
+//                     const curList = (window.GcsApp && window.GcsApp.state && window.GcsApp.state.waypointList) || window.waypointList || [];
+//                     const foundIdx = curList.findIndex(w => w && w.stageKey === targetStage);
+//                     if (foundIdx >= 1) {
+//                         jumpTargetIndex = foundIdx;
+//                     }
+//                 });
+//             });
+
+//             bar.querySelectorAll(".c1-spd-btn").forEach(btn => {
+//                 btn.addEventListener("click", () => {
+//                     simSpeedMultiplier = parseInt(btn.getAttribute("data-spd"), 10) || 1;
+//                     bar.querySelectorAll(".c1-spd-btn").forEach(b => {
+//                         const active = parseInt(b.getAttribute("data-spd"), 10) === simSpeedMultiplier;
+//                         b.style.background = active ? "#0284c7" : "#1e293b";
+//                         b.style.borderColor = active ? "#38bdf8" : "#475569";
+//                         b.style.color = active ? "#ffffff" : "#cbd5e1";
+//                     });
+//                 });
+//             });
+
+//             const stopBtn = bar.querySelector("#c1-pb-stop-btn");
+//             if (stopBtn) {
+//                 stopBtn.addEventListener("click", () => window.stopClass1AutonomousFlight(false));
+//             }
+
+//             const slider = bar.querySelector("#c1-pb-slider");
+//             if (slider) {
+//                 slider.addEventListener("input", () => {
+//                     jumpTargetIndex = parseInt(slider.value, 10);
+//                 });
+//             }
+//         }
+
+//         simSpeedMultiplier = 1;
+//         bar.querySelectorAll(".c1-spd-btn").forEach(b => {
+//             const active = parseInt(b.getAttribute("data-spd"), 10) === 1;
+//             b.style.background = active ? "#0284c7" : "#1e293b";
+//             b.style.borderColor = active ? "#38bdf8" : "#475569";
+//             b.style.color = active ? "#ffffff" : "#cbd5e1";
+//         });
+//         const slider = bar.querySelector("#c1-pb-slider");
+//         if (slider && Array.isArray(list)) {
+//             slider.min = "1";
+//             slider.max = String(Math.max(1, list.length - 1));
+//             slider.value = "1";
+//         }
+
+//         // 비행 상황바 마우스 드래그 이동 지원 (슬라이더·버튼 클릭은 제외)
+//         if (!bar.dataset.dragBound) {
+//             bar.dataset.dragBound = "true";
+//             bar.style.cursor = "move";
+//             let isBarDragging = false, startX = 0, startY = 0, origLeft = 0, origTop = 0;
+
+//             bar.addEventListener("mousedown", (e) => {
+//                 if (e.target.tagName === "INPUT" || e.target.tagName === "BUTTON") return;
+//                 isBarDragging = true;
+//                 const r = bar.getBoundingClientRect();
+//                 startX = e.clientX;
+//                 startY = e.clientY;
+//                 origLeft = r.left;
+//                 origTop = r.top;
+//                 bar.style.transform = "none";
+//                 bar.style.left = origLeft + "px";
+//                 bar.style.top = origTop + "px";
+//                 bar.style.bottom = "auto";
+//                 e.preventDefault();
+//             });
+
+//             document.addEventListener("mousemove", (e) => {
+//                 if (!isBarDragging) return;
+//                 const nextL = Math.max(8, Math.min(window.innerWidth - bar.offsetWidth - 8, origLeft + (e.clientX - startX)));
+//                 const nextT = Math.max(48, Math.min(window.innerHeight - bar.offsetHeight - 8, origTop + (e.clientY - startY)));
+//                 bar.style.left = nextL + "px";
+//                 bar.style.top = nextT + "px";
+//             });
+
+//             document.addEventListener("mouseup", () => {
+//                 isBarDragging = false;
+//             });
+//         }
+//         bar.style.display = "flex";
+//     }
+
+// // =========================================================================
+// // [Part 10] '🎓 1종실기 자율비행 실시' 통합 버튼 & 설정 모달 · 단일 드론 실행기
+// // =========================================================================
+// (function initClass1AutoFlightButtonAndRunner() {
+//     let isAutoRunning = false;
+//     let stopRequested = false;
+//     let runnerRafId = null;
+//     let propSpinTimer = null;
+//     let propSpinAngle = 0;
+
+//     let simSpeedMultiplier = 1;
+//     let jumpTargetIndex = null;
+//     let didAutoCollapseLeft = false;
+//     let didAutoCollapseRight = false;
+
+//     window._gcsClass1FlightConfig = window._gcsClass1FlightConfig || {
+//         stdAltOffset: 4.0,
+//         triangleDir: "3OCLOCK"
+//     };
+
+//     // 1. 좌측 패널 통합 버튼 바인딩
+//     document.addEventListener("DOMContentLoaded", () => {
+//         const optBtn = document.getElementById("btn_run_class1_autofly");
+//         if (optBtn) {
+//             optBtn.addEventListener("click", (e) => {
+//                 e.preventDefault();
+//                 e.stopPropagation();
+//                 if (isAutoRunning) {
+//                     window.stopClass1AutonomousFlight(false);
+//                 } else {
+//                     window.openClass1AutoFlightConfigModal();
+//                 }
+//             });
+//         }
+//     });
+
+//     // 2. index.html 정적 모달창(#gcs_class1_config_modal) 열기 및 이벤트 바인딩
+//     window.openClass1AutoFlightConfigModal = function () {
+//         const list = (window.GcsApp && window.GcsApp.state && window.GcsApp.state.waypointList) || window.waypointList || [];
+//         const homeNode = list.find(n => n && String(n.id).toLowerCase() === "home");
+//         if (!homeNode) {
+//             showPortToast("⚠️ 먼저 포트(Home)를 선택하거나 지도에 포트를 설정해 주세요.", true);
+//             return;
+//         }
+//         if (homeNode.isHomeCard === true || homeNode.portId === "home_unique_slot") {
+//             showPortToast("⚠️ 전경 홈카드가 아닌 실제 비행 포트(#1라인 등)를 선택한 뒤 실행해 주세요.", true);
+//             return;
+//         }
+
+//         const modal = document.getElementById("gcs_class1_config_modal");
+//         if (!modal) return;
+
+//         const curCfg = window._gcsClass1FlightConfig || { stdAltOffset: 4.0, triangleDir: "3OCLOCK" };
+//         let selectedAlt = Math.max(3.0, Math.min(5.0, parseFloat(curCfg.stdAltOffset) || 4.0));
+//         let selectedTri = (curCfg.triangleDir === "9OCLOCK") ? "9OCLOCK" : "3OCLOCK";
+
+//         const altInput = modal.querySelector("#c1-alt-input");
+//         const card3 = modal.querySelector("#c1-tri-card-3");
+//         const card9 = modal.querySelector("#c1-tri-card-9");
+
+//         const syncAltValue = (nextVal) => {
+//             const clamped = Math.max(3.0, Math.min(5.0, Math.round(nextVal * 2) / 2));
+//             selectedAlt = clamped;
+//             if (altInput) altInput.value = clamped.toFixed(1);
+//         };
+
+//         const syncTriCardUI = () => {
+//             if (!card3 || !card9) return;
+//             const is3 = (selectedTri === "3OCLOCK");
+//             card3.style.border = is3 ? "2px solid #38bdf8" : "1.5px solid #334155";
+//             card3.style.background = is3 ? "rgba(2, 132, 199, 0.22)" : "#0f172a";
+//             card9.style.border = !is3 ? "2px solid #34d399" : "1.5px solid #334155";
+//             card9.style.background = !is3 ? "rgba(5, 150, 105, 0.22)" : "#0f172a";
+//         };
+
+//         syncAltValue(selectedAlt);
+//         syncTriCardUI();
+
+//         if (!modal.dataset.bound) {
+//             modal.dataset.bound = "true";
+//             modal.querySelector("#c1-alt-down").onclick = () => syncAltValue((parseFloat(altInput.value) || 4.0) - 0.5);
+//             modal.querySelector("#c1-alt-up").onclick = () => syncAltValue((parseFloat(altInput.value) || 4.0) + 0.5);
+//             altInput.onchange = () => syncAltValue(parseFloat(altInput.value) || 4.0);
+
+//             card3.onclick = () => { selectedTri = "3OCLOCK"; syncTriCardUI(); };
+//             card9.onclick = () => { selectedTri = "9OCLOCK"; syncTriCardUI(); };
+
+//             const closeModal = () => { modal.style.display = "none"; };
+//             modal.querySelector("#c1-cfg-close").onclick = closeModal;
+//             modal.querySelector("#c1-cfg-cancel").onclick = closeModal;
+//             modal.onclick = (e) => { if (e.target === modal) closeModal(); };
+
+//             modal.querySelector("#c1-cfg-start").onclick = () => {
+//                 syncAltValue(parseFloat(altInput.value) || 4.0);
+//                 window._gcsClass1FlightConfig = {
+//                     stdAltOffset: selectedAlt,
+//                     triangleDir: selectedTri
+//                 };
+//                 closeModal();
+//                 window.runClass1AutonomousFlight(window._gcsClass1FlightConfig);
+//             };
+//         }
+
+//         modal.style.display = "flex";
+//     };
+
+//     // 3. index.html 정적 비행 상황바(#gcs_class1_playback_bar) 표시 및 이벤트 바인딩
+//     function showClass1PlaybackBar(list) {
+//         const bar = document.getElementById("gcs_class1_playback_bar");
+//         if (!bar) return;
+
+//         if (!bar.dataset.bound) {
+//             bar.dataset.bound = "true";
+
+//             bar.querySelectorAll(".c1-stage-jump-btn").forEach(btn => {
+//                 btn.addEventListener("click", () => {
+//                     const targetStage = btn.getAttribute("data-stage");
+//                     const curList = (window.GcsApp && window.GcsApp.state && window.GcsApp.state.waypointList) || window.waypointList || [];
+//                     const foundIdx = curList.findIndex(w => w && w.stageKey === targetStage);
+//                     if (foundIdx >= 1) jumpTargetIndex = foundIdx;
+//                 });
+//             });
+
+//             bar.querySelectorAll(".c1-spd-btn").forEach(btn => {
+//                 btn.addEventListener("click", () => {
+//                     simSpeedMultiplier = parseInt(btn.getAttribute("data-spd"), 10) || 1;
+//                     bar.querySelectorAll(".c1-spd-btn").forEach(b => {
+//                         const active = parseInt(b.getAttribute("data-spd"), 10) === simSpeedMultiplier;
+//                         b.style.background = active ? "#0284c7" : "#1e293b";
+//                         b.style.borderColor = active ? "#38bdf8" : "#475569";
+//                         b.style.color = active ? "#ffffff" : "#cbd5e1";
+//                     });
+//                 });
+//             });
+
+//             const stopBtn = bar.querySelector("#c1-pb-stop-btn");
+//             if (stopBtn) stopBtn.addEventListener("click", () => window.stopClass1AutonomousFlight(false));
+
+//             const slider = bar.querySelector("#c1-pb-slider");
+//             if (slider) slider.addEventListener("input", () => { jumpTargetIndex = parseInt(slider.value, 10); });
+
+//             // 마우스 드래그 이동
+//             let isBarDragging = false, startX = 0, startY = 0, origLeft = 0, origTop = 0;
+//             bar.addEventListener("mousedown", (e) => {
+//                 if (e.target.tagName === "INPUT" || e.target.tagName === "BUTTON") return;
+//                 isBarDragging = true;
+//                 const r = bar.getBoundingClientRect();
+//                 startX = e.clientX; startY = e.clientY;
+//                 origLeft = r.left; origTop = r.top;
+//                 bar.style.transform = "none";
+//                 bar.style.left = origLeft + "px";
+//                 bar.style.top = origTop + "px";
+//                 bar.style.bottom = "auto";
+//                 e.preventDefault();
+//             });
+//             document.addEventListener("mousemove", (e) => {
+//                 if (!isBarDragging) return;
+//                 bar.style.left = Math.max(8, Math.min(window.innerWidth - bar.offsetWidth - 8, origLeft + (e.clientX - startX))) + "px";
+//                 bar.style.top = Math.max(48, Math.min(window.innerHeight - bar.offsetHeight - 8, origTop + (e.clientY - startY))) + "px";
+//             });
+//             document.addEventListener("mouseup", () => { isBarDragging = false; });
+//         }
+
+//         simSpeedMultiplier = 1;
+//         bar.querySelectorAll(".c1-spd-btn").forEach(b => {
+//             const active = parseInt(b.getAttribute("data-spd"), 10) === 1;
+//             b.style.background = active ? "#0284c7" : "#1e293b";
+//             b.style.borderColor = active ? "#38bdf8" : "#475569";
+//             b.style.color = active ? "#ffffff" : "#cbd5e1";
+//         });
+
+//         const slider = bar.querySelector("#c1-pb-slider");
+//         if (slider && Array.isArray(list)) {
+//             slider.min = "1";
+//             slider.max = String(Math.max(1, list.length - 1));
+//             slider.value = "1";
+//         }
+//         bar.style.display = "flex";
+//     }
+
+//     function hideClass1PlaybackBar() {
+//         const bar = document.getElementById("gcs_class1_playback_bar");
+//         if (bar) bar.style.display = "none";
+//         if (typeof window.updateSitlToggleButtonsUI === "function") {
+//             window.updateSitlToggleButtonsUI();
+//         }
+//     }
+
+//     // 좌측 패널 [비행 상황바] 체크박스 연동 토글 함수
+//     window.toggleClass1PlaybackBar = function (forceShow) {
+//         const bar = document.getElementById("gcs_class1_playback_bar");
+//         const isCurrentlyOpen = Boolean(bar && bar.style.display !== "none" && getComputedStyle(bar).display !== "none");
+//         const nextShow = (typeof forceShow === "boolean") ? forceShow : !isCurrentlyOpen;
+
+//         if (nextShow) {
+//             const curList = (window.GcsApp && window.GcsApp.state && window.GcsApp.state.waypointList) || window.waypointList || [];
+//             showClass1PlaybackBar(curList);
+//         } else {
+//             hideClass1PlaybackBar();
+//         }
+//         if (typeof window.updateSitlToggleButtonsUI === "function") {
+//             window.updateSitlToggleButtonsUI();
+//         }
+//     };
+
+//     function updateClass1PlaybackBar(wpIdx, totalSteps, labelText, activeStageKey) {
+//         const bar = document.getElementById("gcs_class1_playback_bar");
+//         if (!bar || bar.style.display === "none") return;
+//         const lbl = bar.querySelector("#c1-pb-label");
+//         const num = bar.querySelector("#c1-pb-step-num");
+//         const slider = bar.querySelector("#c1-pb-slider");
+//         if (lbl) lbl.textContent = `🎓 ${ labelText }`;
+//         if (num) num.textContent = `${ wpIdx } / ${totalSteps}`;
+//         if (slider && document.activeElement !== slider) {
+//             slider.value = String(wpIdx);
+//         }
+//         // 현재 진행 중인 단계 버튼 하이라이트
+//         bar.querySelectorAll(".c1-stage-jump-btn").forEach(btn => {
+//             const isCurrent = btn.getAttribute("data-stage") === activeStageKey;
+//             btn.style.background = isCurrent ? "#0284c7" : "#1e293b";
+//             btn.style.borderColor = isCurrent ? "#38bdf8" : "#334155";
+//             btn.style.color = isCurrent ? "#ffffff" : "#94a3b8";
+//         });
+//     }
+
+
+
+//     // 단일 드론 프로펠러 실제 회전/정지 제어
+//     function setSingleDroneRotorState(viewer, droneEnt, isSpinning) {
+//         const spin = Boolean(isSpinning);
+//         window._gcsPropSpinActive = spin;
+//         if (viewer && viewer.clock) {
+//             viewer.clock.shouldAnimate = spin;
+//         }
+//         if (droneEnt && droneEnt.model) {
+//             droneEnt.model.runAnimations = spin;
+//             if (!droneEnt.model.nodeTransformations) {
+//                 droneEnt.model.nodeTransformations = new Cesium.PropertyBag();
+//             }
+//             ["prop-61", "prop-62", "prop-63", "prop-64", "prop-65", "prop-66"].forEach((nodeName, idx) => {
+//                 const dir = (idx % 2 === 0) ? 1 : -1;
+//                 if (!droneEnt.model.nodeTransformations.hasProperty(nodeName)) {
+//                     droneEnt.model.nodeTransformations.addProperty(
+//                         nodeName,
+//                         new Cesium.NodeTransformationProperty({
+//                             rotation: new Cesium.CallbackProperty(() => {
+//                                 if (!window._gcsPropSpinActive) return Cesium.Quaternion.IDENTITY;
+//                                 return Cesium.Quaternion.fromAxisAngle(Cesium.Cartesian3.UNIT_Z, propSpinAngle * dir);
+//                             }, false)
+//                         })
+//                     );
+//                 }
+//             });
+//         }
+//         if (propSpinTimer) {
+//             clearInterval(propSpinTimer);
+//             propSpinTimer = null;
+//         }
+//         if (spin) {
+//             propSpinTimer = setInterval(() => {
+//                 if (!window._gcsPropSpinActive) return;
+//                 propSpinAngle = (propSpinAngle + 1.05) % (Math.PI * 2);
+//             }, 25);
+//         } else {
+//             propSpinAngle = 0;
+//         }
+//     }
+
+//     window.runClass1AutonomousFlight = function () {
+//         window.generateClass1TestCourseWaypoints(flightConfig || window._gcsClass1FlightConfig)
+//         // runClass1AutonomousFlight 내부 초기 설정에 추가
+//         window._isClass1AutoFlightActive = true;
+
+
+//         if (typeof ws3d === "undefined" || !ws3d || !ws3d.viewer) return;
+//         const viewer = ws3d.viewer;
+
+//         const list = (window.GcsApp && window.GcsApp.state && window.GcsApp.state.waypointList) || window.waypointList || [];
+//         const homeNode = list.find(n => n && String(n.id).toLowerCase() === "home");
+//         if (!homeNode || list.length < 2) {
+//             showPortToast("⚠️ 먼저 비행 포트(#1라인 등)를 선택해 주세요.", true);
+//             return;
+//         }
+
+//         if (typeof window.generateClass1TestCourseWaypoints === "function") {
+//             window.generateClass1TestCourseWaypoints();
+//         }
+
+//         // 드론 엔티티가 없으면 즉시 1회 강제 생성 보장
+//         if (!viewer.entities.getById("GCS_HOME_GROUND_DRONE_MODEL") && typeof window.rebuildGcsPipelineAndLabels === "function") {
+//             window.rebuildGcsPipelineAndLabels();
+//         }
+
+//         const groundDrone = viewer.entities.getById("GCS_HOME_GROUND_DRONE_MODEL");
+//         if (!groundDrone) {
+//             showPortToast("⚠️ 대기 드론 모델을 찾을 수 없습니다.", true);
+//             return;
+//         }
+//         groundDrone.show = true;
+//         if (groundDrone.model) groundDrone.model.show = true;
+
+//         // 중복 SITL 엔티티 제거
+//         const toDel = [];
+//         viewer.entities.values.forEach(ent => {
+//             if (!ent || ent === groundDrone) return;
+//             const idStr = String(ent.id || "");
+//             if (ent.model || idStr.includes("SITL")) toDel.push(ent);
+//         });
+//         toDel.forEach(ent => viewer.entities.remove(ent));
+
+//         const fixedPos = Cesium.Cartesian3.clone(viewer.camera.position);
+//         const fixedOri = { heading: viewer.camera.heading, pitch: viewer.camera.pitch, roll: viewer.camera.roll };
+
+//         // 삼각비행(STAGE_5) 자동 줌아웃 & 원복용 카메라 좌표 계산 (반드시 fixedPos 선언 아래에 위치)
+//         let camZoomBlend = 0.0; // 0.0 = 기본 세팅 카메라, 1.0 = 삼각비행(STAGE_5) 줌아웃 구도
+//         // 기본 세팅 카메라와 삼각비행 줌아웃 카메라 좌표 미리 산출
+//         const baseCarto = Cesium.Cartographic.fromCartesian(fixedPos);
+//         const baseLonDeg = Cesium.Math.toDegrees(baseCarto.longitude);
+//         const baseLatDeg = Cesium.Math.toDegrees(baseCarto.latitude);
+//         const baseAltM = baseCarto.height;
+
+//         const mPerDegLatInit = 111320.0;
+//         const mPerDegLonInit = 111320.0 * Math.cos(Cesium.Math.toRadians(baseLatDeg));
+//         // 삼각비행 시 뒤로 11m 물러나고 위로 +9.5m 상승 + 피치 12° 하향
+//         const zoomOutLon = baseLonDeg - (11.0 * Math.sin(fixedOri.heading)) / mPerDegLonInit;
+//         const zoomOutLat = baseLatDeg - (11.0 * Math.cos(fixedOri.heading)) / mPerDegLatInit;
+//         const zoomOutAlt = baseAltM + 9.5;
+//         const zoomOutPitch = fixedOri.pitch - Cesium.Math.toRadians(12.0);
+
+//         const cfg = window.GCS_DRONE_MODEL_CFG || { SKID_GROUND_OFFSET_M: 0.0, HUB_CENTER_OFFSET_M: 0.35 };
+//         const baseGroundH = (typeof cfg.LOCKED_PAD_GROUND_ALT === "number" && !isNaN(cfg.LOCKED_PAD_GROUND_ALT))
+//             ? cfg.LOCKED_PAD_GROUND_ALT
+//             : (parseFloat(homeNode.roofBase) || 0);
+
+//         let curLon = parseFloat(homeNode.lon);
+//         let curLat = parseFloat(homeNode.lat);
+//         let curAlt = baseGroundH;
+//         let curHdgDeg = parseFloat(homeNode.heading_deg) || 0;
+
+//         isAutoRunning = true;
+//         stopRequested = false;
+//         jumpTargetIndex = null;
+//         window.gcsManualFlightOverrideActive = true;
+
+//         // 좌측·우측 패널 닫고 HUD 활성화 + 하단 스크롤/배속 바 표시
+//         setAutoFlightPanelsAndHud(true);
+//         showClass1PlaybackBar(list);
+
+//         const btn = document.getElementById("btn_run_class1_autofly");
+//         if (btn) {
+//             btn.textContent = "⏹ 자율비행 중지";
+//             btn.style.background = "linear-gradient(135deg, #dc2626, #b91c1c)";
+//             btn.style.borderColor = "#f87171";
+//         }
+
+//         // 1단계 시작: 시동 ON (프로펠러 즉시 회전)
+//         setSingleDroneRotorState(viewer, groundDrone, true);
+
+//         let wpIdx = 1;
+//         let hoverRemainSec = 0;
+//         let twitchElapsedSec = 0;
+//         let isDisarmWaiting = false;
+//         let lastAnnouncedStep = -1;
+//         let lastAnnouncedStageKey = "";
+//         let lastFrameTime = performance.now();
+
+//         function stepFlight(now) {
+//             if (stopRequested || !isAutoRunning) return;
+
+//             const rawDt = Math.min(0.05, Math.max(0.001, (now - lastFrameTime) / 1000.0));
+//             lastFrameTime = now;
+//             const dt = rawDt * simSpeedMultiplier;
+
+//             viewer.trackedEntity = undefined;
+//             viewer.camera.lookAtTransform(Cesium.Matrix4.IDENTITY);
+
+//             // 5단계(삼각비행: +11.5m 고도) 구간일 때 부드럽게 줌아웃, 벗어나면 원래 구도로 부드럽게 원복
+//             const activeStage = (list[wpIdx] && list[wpIdx].stageKey) || "";
+//             const targetBlend = (activeStage === "STAGE_5") ? 1.0 : 0.0;
+//             camZoomBlend += (targetBlend - camZoomBlend) * Math.min(1.0, rawDt * 2.2);
+
+//             const curCamLon = baseLonDeg + (zoomOutLon - baseLonDeg) * camZoomBlend;
+//             const curCamLat = baseLatDeg + (zoomOutLat - baseLatDeg) * camZoomBlend;
+//             const curCamAlt = baseAltM + (zoomOutAlt - baseAltM) * camZoomBlend;
+//             const curCamPitch = fixedOri.pitch + (zoomOutPitch - fixedOri.pitch) * camZoomBlend;
+
+//             viewer.trackedEntity = undefined;
+//             viewer.camera.lookAtTransform(Cesium.Matrix4.IDENTITY);
+//             viewer.camera.setView({
+//                 destination: Cesium.Cartesian3.fromDegrees(curCamLon, curCamLat, curCamAlt),
+//                 orientation: {
+//                     heading: fixedOri.heading,
+//                     pitch: curCamPitch,
+//                     roll: fixedOri.roll
+//                 }
+//             });
+
+//             // 타임라인 슬라이더 점프 요청 즉시 반영
+//             if (jumpTargetIndex !== null && jumpTargetIndex >= 1 && jumpTargetIndex < list.length) {
+//                 wpIdx = jumpTargetIndex;
+//                 jumpTargetIndex = null;
+//                 lastAnnouncedStep = -1;
+//                 lastAnnouncedStageKey = "";
+
+//                 const prevNode = list[Math.max(0, wpIdx - 1)];
+//                 if (prevNode) {
+//                     curLon = parseFloat(prevNode.lon);
+//                     curLat = parseFloat(prevNode.lat);
+//                     curAlt = parseFloat(prevNode.alt);
+//                     curHdgDeg = parseFloat(prevNode.heading_deg) || curHdgDeg;
+//                 }
+//                 setSingleDroneRotorState(viewer, groundDrone, true);
+//             }
+
+//             const targetWp = list[wpIdx];
+//             if (!targetWp) {
+//                 window.stopClass1AutonomousFlight(true);
+//                 return;
+//             }
+
+//             // 새 구간 진입 시 1회 초기화
+//             if (lastAnnouncedStep !== wpIdx) {
+//                 lastAnnouncedStep = wpIdx;
+//                 isDisarmWaiting = false;
+//                 twitchElapsedSec = 0;
+//                 hoverRemainSec = targetWp.hoverSec || 0;
+
+//                 if (targetWp.armOnStart) {
+//                     setSingleDroneRotorState(viewer, groundDrone, true);
+//                 }
+//                 if (targetWp.flightMode && typeof window.setGcsFlightMode === "function") {
+//                     window.setGcsFlightMode(targetWp.flightMode, false);
+//                 }
+//                 const modeEl = document.getElementById("sitl-m-mode");
+//                 if (modeEl && targetWp.flightMode) {
+//                     modeEl.textContent = targetWp.flightMode === "ATTI" ? "ALT_HOLD(ATTI)" : "LOITER(GPS)";
+//                     modeEl.style.color = targetWp.flightMode === "ATTI" ? "#facc15" : "#38bdf8";
+//                 }
+
+//                 if (targetWp.stageKey && targetWp.stageKey !== lastAnnouncedStageKey) {
+//                     lastAnnouncedStageKey = targetWp.stageKey;
+//                     if (typeof window.renderStage3DGuideLine === "function") {
+//                         window.renderStage3DGuideLine(targetWp.stageKey);
+//                     }
+//                     if (targetWp.stageToast) {
+//                         showPortToast(targetWp.stageToast, Boolean(targetWp.isEmergencyToast));
+//                     }
+//                 }
+//             }
+
+//             updateClass1PlaybackBar(wpIdx, list.length - 1, String(targetWp.address || targetWp.id), targetWp.stageKey || "");
+
+//             const tLon = parseFloat(targetWp.lon);
+//             const tLat = parseFloat(targetWp.lat);
+//             const tAlt = parseFloat(targetWp.alt);
+//             const tHdgDeg = (targetWp.heading_deg !== undefined && !isNaN(parseFloat(targetWp.heading_deg)))
+//                 ? parseFloat(targetWp.heading_deg)
+//                 : curHdgDeg;
+
+//             const mPerDegLat = 111320.0;
+//             const mPerDegLon = 111320.0 * Math.cos(Cesium.Math.toRadians(curLat));
+//             const dEast = (tLon - curLon) * mPerDegLon;
+//             const dNorth = (tLat - curLat) * mPerDegLat;
+//             const dUp = tAlt - curAlt;
+//             const dist3D = Math.hypot(dEast, dNorth, dUp);
+
+//             // 회전 방향(turnDir: -1 반시계 / +1 시계 / 0 최단) 반영 각도 차이 계산
+//             let hdgDiff = ((tHdgDeg - curHdgDeg + 540) % 360) - 180;
+//             if (targetWp.turnDir === -1 && hdgDiff > 0.5) {
+//                 hdgDiff -= 360;
+//             } else if (targetWp.turnDir === 1 && hdgDiff < -0.5) {
+//                 hdgDiff += 360;
+//             }
+
+//             const turnRateDeg = String(targetWp.address || "").includes("원주") ? 45.0 : 80.0;
+//             const moveSpeed = targetWp.stepSpeed || 2.5;
+
+//             let pitchAnimRad = 0.0;
+//             let rollAnimRad = 0.0;
+//             let yawTwitchDeg = 0.0;
+
+//             if (dist3D > 0.05) {
+//                 const stepDist = Math.min(dist3D, moveSpeed * dt);
+//                 const ratio = stepDist / dist3D;
+//                 curLon += (dEast * ratio) / mPerDegLon;
+//                 curLat += (dNorth * ratio) / mPerDegLat;
+//                 curAlt += dUp * ratio;
+
+//                 if (Math.abs(hdgDiff) > 0.5) {
+//                     const maxTurn = turnRateDeg * dt;
+//                     curHdgDeg = (curHdgDeg + Math.sign(hdgDiff) * Math.min(Math.abs(hdgDiff), maxTurn) + 360) % 360;
+//                 } else {
+//                     curHdgDeg = tHdgDeg;
+//                 }
+//             } else {
+//                 curLon = tLon;
+//                 curLat = tLat;
+//                 curAlt = tAlt;
+
+//                 if (Math.abs(hdgDiff) > 0.8) {
+//                     const maxTurn = turnRateDeg * dt;
+//                     curHdgDeg = (curHdgDeg + Math.sign(hdgDiff) * Math.min(Math.abs(hdgDiff), maxTurn) + 360) % 360;
+//                 } else {
+//                     curHdgDeg = tHdgDeg;
+
+//                     // 2) 2단계 피치(전·후) -> 롤(좌·우) -> 요(좌턴·우턴) 3.0초 순차 반응 점검
+//                     if (targetWp.twitchCheck && twitchElapsedSec < 3.0) {
+//                         twitchElapsedSec += dt;
+//                         const phase = twitchElapsedSec;
+//                         if (phase < 1.0) {
+//                             // 0~1.0초: 피치 전(앞숙임) -> 후(뒤들림)
+//                             pitchAnimRad = Math.sin((phase / 1.0) * Math.PI * 2) * Cesium.Math.toRadians(16);
+//                         } else if (phase < 2.0) {
+//                             // 1.0~2.0초: 롤 좌 -> 우
+//                             rollAnimRad = Math.sin(((phase - 1.0) / 1.0) * Math.PI * 2) * Cesium.Math.toRadians(16);
+//                         } else {
+//                             // 2.0~3.0초: 요 좌턴(-20°) -> 우턴(+20°)
+//                             yawTwitchDeg = -Math.sin(((phase - 2.0) / 1.0) * Math.PI * 2) * 20.0;
+//                         }
+//                     } else {
+//                         if (targetWp.disarmOnArrive && !isDisarmWaiting) {
+//                             isDisarmWaiting = true;
+//                             setSingleDroneRotorState(viewer, groundDrone, false);
+//                         }
+
+//                         if (hoverRemainSec > 0) {
+//                             hoverRemainSec = Math.max(0, hoverRemainSec - dt);
+//                         } else {
+//                             wpIdx++;
+//                         }
+//                     }
+//                 }
+//             }
+
+//             const renderHdgDeg = (curHdgDeg + yawTwitchDeg + 360) % 360;
+//             const finalRenderAlt = curAlt + (cfg.SKID_GROUND_OFFSET_M || 0.0);
+
+//             // CallbackProperty가 참조하는 단일 드론 포즈만 갱신 (깜빡임/소멸 원천 차단)
+//             window._gcsSingleDronePose = {
+//                 lon: curLon,
+//                 lat: curLat,
+//                 alt: finalRenderAlt,
+//                 headingDeg: renderHdgDeg,
+//                 pitchRad: pitchAnimRad,
+//                 rollRad: rollAnimRad
+//             };
+//             groundDrone.show = true;
+//             if (groundDrone.model) groundDrone.model.show = true;
+
+//             // HUD 시설뷰·2D맵 실시간 헤딩 & 위치 동기화 (active: true 필수)
+//             if (window._gcsManualPoseRef) {
+//                 window._gcsManualPoseRef.active = true;
+//                 window._gcsManualPoseRef.lon = curLon;
+//                 window._gcsManualPoseRef.lat = curLat;
+//                 window._gcsManualPoseRef.alt = curAlt;
+//                 window._gcsManualPoseRef.heading = Cesium.Math.toRadians(renderHdgDeg);
+//             }
+//             window._gcsLiveAutoPose = {
+//                 active: true,
+//                 lon: curLon,
+//                 lat: curLat,
+//                 alt: curAlt,
+//                 heading: Cesium.Math.toRadians(renderHdgDeg)
+//             };
+//             const relAlt = Math.max(0, curAlt - baseGroundH);
+//             const hubPos = Cesium.Cartesian3.fromDegrees(curLon, curLat, curAlt + (cfg.HUB_CENTER_OFFSET_M || 0.35));
+//             const dropEnt = viewer.entities.getById("GCS_MANUAL_DROP_LINE");
+//             if (dropEnt) {
+//                 dropEnt.show = true;
+//                 dropEnt.polyline.positions = [Cesium.Cartesian3.fromDegrees(curLon, curLat, baseGroundH), hubPos];
+//             }
+//             const headRad = Cesium.Math.toRadians(renderHdgDeg);
+//             const tipLon = curLon + (6.0 * Math.sin(headRad)) / mPerDegLon;
+//             const tipLat = curLat + (6.0 * Math.cos(headRad)) / mPerDegLat;
+//             const hdgEnt = viewer.entities.getById("GCS_MANUAL_HEADING_LINE");
+//             if (hdgEnt) {
+//                 hdgEnt.show = true;
+//                 hdgEnt.polyline.positions = [hubPos, Cesium.Cartesian3.fromDegrees(tipLon, tipLat, curAlt + (cfg.HUB_CENTER_OFFSET_M || 0.35))];
+//             }
+//             const altEl = document.getElementById("sitl-m-alt");
+//             if (altEl) altEl.textContent = `${curAlt.toFixed(1)} m(+${relAlt.toFixed(1)}m)`;
+//             const spdEl = document.getElementById("sitl-m-speed");
+
+//             if (spdEl) spdEl.textContent = dist3D > 0.05 ? `${(moveSpeed * simSpeedMultiplier).toFixed(1)} m/s` : "0.0 m/s";
+
+//             // 기체 기수(curHdgDeg) 기준 로컬 이동량(전후·좌우·상하·회전)을 계산해 가상조종기에 실시간 표시
+//             const bodyRad = Cesium.Math.toRadians(curHdgDeg);
+//             let rcFwd = 0, rcRight = 0, rcClimb = 0, rcYaw = 0;
+
+//             if (dist3D > 0.05) {
+//                 const dirE = dEast / dist3D;
+//                 const dirN = dNorth / dist3D;
+//                 const dirU = dUp / dist3D;
+//                 rcFwd = dirN * Math.cos(bodyRad) + dirE * Math.sin(bodyRad);
+//                 rcRight = -dirN * Math.sin(bodyRad) + dirE * Math.cos(bodyRad);
+//                 rcClimb = dirU;
+//             }
+//             if (Math.abs(hdgDiff) > 0.8) {
+//                 rcYaw = Math.sign(hdgDiff) * Math.min(1.0, Math.abs(hdgDiff) / 30.0);
+//             }
+//             // 2단계 깔짝 반응 점검(피치·롤·요) 중에는 스틱도 동일하게 왕복 표시
+//             if (pitchAnimRad !== 0) rcFwd = -Math.sin(pitchAnimRad) * 3.5;
+//             if (rollAnimRad !== 0) rcRight = Math.sin(rollAnimRad) * 3.5;
+//             if (yawTwitchDeg !== 0) rcYaw = Math.max(-1, Math.min(1, yawTwitchDeg / 16.0));
+
+//             if (typeof window.renderVirtualGamepadAutoInput === "function") {
+//                 window.renderVirtualGamepadAutoInput(rcFwd, rcRight, rcClimb, rcYaw, !isDisarmWaiting, targetWp.flightMode || "GPS");
+//             }
+
+//             if (groundDrone.label) {
+//                 const stepTitle = String(targetWp.address || targetWp.id);
+//                 let stateBadge = "";
+//                 if (dist3D <= 0.05 && Math.abs(hdgDiff) <= 0.8 && hoverRemainSec > 0.1) {
+//                     stateBadge = isDisarmWaiting
+//                         ? `[시동정지 ${hoverRemainSec.toFixed(1)}s]`
+//                         : `[정지 ${hoverRemainSec.toFixed(1)}s]`;
+//                 }
+//                 groundDrone.label.text = `🎓 ${stepTitle}${stateBadge} (${relAlt.toFixed(1)}, ${curAlt.toFixed(1)})`;
+//                 groundDrone.label.fillColor = isDisarmWaiting
+//                     ? Cesium.Color.LIGHTGRAY
+//                     : (targetWp.flightMode === "ATTI" ? Cesium.Color.YELLOW : Cesium.Color.SPRINGGREEN);
+//             }
+//             viewer.scene.requestRender();
+//             runnerRafId = requestAnimationFrame(stepFlight);
+//         }
+//         runnerRafId = requestAnimationFrame(stepFlight);
+//     };
+//     window.stopClass1AutonomousFlight = function (completed = false) {
+
+//         stopRequested = true;
+//         isAutoRunning = false;
+//         window._isClass1AutoFlightActive = false;
+//         window._isClass1CompactHudActive = false;
+
+//         if (window._gcsManualPoseRef) {
+//             window._gcsManualPoseRef.active = false;
+//         }
+//         // 종료 후 불필요한 WP_1~WP_38 제거하고 홈(Home) 노드만 유지
+//         if (window.GcsApp && window.GcsApp.state && Array.isArray(window.GcsApp.state.waypointList)) {
+//             const onlyHome = window.GcsApp.state.waypointList.filter(n => n && String(n.id).toLowerCase() === "home");
+//             window.GcsApp.state.waypointList = onlyHome;
+//             window.waypointList = onlyHome;
+//         }
+//         if (typeof window.renderWaypointListUI === "function") {
+//             window.renderWaypointListUI();
+//         }
+
+//         window.gcsManualFlightOverrideActive = false;
+//         window._gcsLiveAutoPose = null;
+//         if (runnerRafId) {
+//             cancelAnimationFrame(runnerRafId);
+//             runnerRafId = null;
+//         }
+//         // hideClass1PlaybackBar();
+//         // [유지] 실기비행이 종료되어도 비행 상황바는 닫지 않고 화면에 그대로 유지
+//         setAutoFlightPanelsAndHud(false);
+//         if (typeof window.updateSitlToggleButtonsUI === "function") {
+//             window.updateSitlToggleButtonsUI();
+//         }
+
+//         if (typeof ws3d !== "undefined" && ws3d && ws3d.viewer) {
+//             const groundDrone = ws3d.viewer.entities.getById("GCS_HOME_GROUND_DRONE_MODEL");
+//             setSingleDroneRotorState(ws3d.viewer, groundDrone, false);
+//         }
+//         const btn = document.getElementById("btn_run_class1_autofly");
+//         if (btn) {
+//             btn.textContent = "🎓 1종실기 자율비행 실시";
+//             btn.style.background = "linear-gradient(135deg, #2563eb, #1d4ed8)";
+//             btn.style.borderColor = "#60a5fa";
+//         }
+//         if (typeof window.rebuildGcsPipelineAndLabels === "function") {
+//             window.rebuildGcsPipelineAndLabels();
+//         }
+//         if (completed) {
+//             showPortToast("🏁 1종 실기평가 표준 코스(1~9단계) 자율비행이 완료되었습니다!");
+//         } else {
+//             showPortToast("⏹ 1종 실기코스 자율비행이 중지되었습니다.", true);
+//         }
+
+//         if (typeof window.clearStage3DGuideLines === "function") {
+//             window.clearStage3DGuideLines();
+//         }
+//         window.gcsLockFixedCameraDuringCourse = false;
+
+//     };
+// })();
+
 // =========================================================================
-// [Part 10] '🎓 1종실기 자율비행 실시' 버튼 & 단일 드론 실행기 (패널 자동접기 · 타임라인 점프 · X1/X2/X5 배속)
+// [Part 10] '🎓 1종실기 자율비행 실시' 통합 버튼 & 설정 모달 · 단일 드론 실행기
 // =========================================================================
 (function initClass1AutoFlightButtonAndRunner() {
     let isAutoRunning = false;
@@ -3106,34 +4599,32 @@ window.renderStage3DGuideLine = function (stageKey) {
     let didAutoCollapseLeft = false;
     let didAutoCollapseRight = false;
 
-    // 1. 기존 '비행경로 최적화' 버튼을 '🎓 1종실기 자율비행 실시'로 전환
-    setInterval(() => {
-        const btns = Array.from(document.querySelectorAll("button"));
-        const courseGenBtn = btns.find(b => (b.textContent || "").includes("1종 실기코스 자동생성"));
-        const optBtn = btns.find(b => {
-            const t = (b.textContent || "").trim();
-            return t.includes("비행경로 최적화") || b.id === "btn_run_class1_autofly";
-        });
-        if (!optBtn) return;
+    window._gcsClass1FlightConfig = window._gcsClass1FlightConfig || {
+        stdAltOffset: 4.0,
+        triangleDir: "3OCLOCK"
+    };
 
-        // 첫 번째 버튼(1종 실기코스 자동생성)의 실제 높이를 기준으로 3개 버튼 높이 통일
-        const refHeight = (courseGenBtn && courseGenBtn.offsetHeight > 24) ? courseGenBtn.offsetHeight : 36;
-        const uniformBtnCss = `width:100% !important; height:${refHeight}px !important; min-height:${refHeight}px !important; max-height:${refHeight}px !important; padding:0 12px !important; margin:0 !important; display:flex !important; align-items:center !important; justify-content:center !important; font-size:12.5px !important; font-weight:800 !important; border-radius:6px !important; box-sizing:border-box !important; flex:none !important;`;
+    // 1. 기존 초록색 자동생성 버튼 잔재 제거 + '🎓 1종실기 자율비행 실시' 통합 버튼 즉시 바인딩
+    function bindClass1MainButton() {
+        const legacyGenBtn = document.getElementById("btn_generate_class1_course");
+        if (legacyGenBtn) legacyGenBtn.remove();
 
-        if (courseGenBtn) {
-            courseGenBtn.style.cssText += ";" + uniformBtnCss;
-            if (courseGenBtn.parentElement) {
-                courseGenBtn.parentElement.style.display = "flex";
-                courseGenBtn.parentElement.style.flexDirection = "column";
-                courseGenBtn.parentElement.style.gap = "6px";
+        Array.from(document.querySelectorAll("button")).forEach(b => {
+            if (b.id !== "btn_run_class1_autofly" && (b.textContent || "").includes("1종 실기코스 자동생성")) {
+                b.remove();
             }
-        }
+        });
+
+        const optBtn = document.getElementById("btn_run_class1_autofly") ||
+            Array.from(document.querySelectorAll("button")).find(b => (b.textContent || "").includes("비행경로 최적화"));
+
+        if (!optBtn) return;
 
         if (!optBtn._isClass1RunnerBound) {
             optBtn._isClass1RunnerBound = true;
             optBtn.id = "btn_run_class1_autofly";
             optBtn.textContent = "🎓 1종실기 자율비행 실시";
-            optBtn.title = "1종 실기시험 1~9단계 전 과정을 단일 대기 드론으로 자율비행 실시합니다";
+            optBtn.title = "기준고도 및 삼각비행(3시콘/9시콘) 설정 후 1종 실기 자율비행을 실시합니다";
 
             optBtn.addEventListener("click", function (e) {
                 e.stopImmediatePropagation();
@@ -3142,26 +4633,102 @@ window.renderStage3DGuideLine = function (stageKey) {
                 if (isAutoRunning) {
                     window.stopClass1AutonomousFlight(false);
                 } else {
-                    window.runClass1AutonomousFlight();
+                    window.openClass1AutoFlightConfigModal();
                 }
             }, true);
         }
+    }
 
-        optBtn.style.cssText = uniformBtnCss + (isAutoRunning
-            ? "background:linear-gradient(135deg, #dc2626, #b91c1c) !important; border:1px solid #f87171 !important; color:#ffffff !important;"
-            : "background:linear-gradient(135deg, #2563eb, #1d4ed8) !important; border:1px solid #60a5fa !important; color:#ffffff !important;");
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", bindClass1MainButton);
+    } else {
+        bindClass1MainButton();
+    }
+    setTimeout(bindClass1MainButton, 500);
 
-        // [비행경로 다운로드] 버튼을 [1종실기 자율비행 실시] 바로 아래에 동일한 높이로 배치
-        const downBtn = document.getElementById("btn-download-mission");
-        if (downBtn) {
-            if (optBtn.parentElement && downBtn.parentElement !== optBtn.parentElement) {
-                optBtn.insertAdjacentElement("afterend", downBtn);
-            }
-            downBtn.style.cssText = uniformBtnCss + "background:#1e293b !important; border:1px solid #475569 !important; color:#e2e8f0 !important;";
+    // 2. index.html 정적 모달창(#gcs_class1_config_modal) 열기 및 이벤트 바인딩
+    window.openClass1AutoFlightConfigModal = function () {
+        const list = (window.GcsApp && window.GcsApp.state && window.GcsApp.state.waypointList) || window.waypointList || [];
+        const homeNode = list.find(n => n && String(n.id).toLowerCase() === "home");
+        if (!homeNode) {
+            showPortToast("⚠️ 먼저 포트(Home)를 선택하거나 지도에 포트를 설정해 주세요.", true);
+            return;
         }
-    }, 300);
+        if (homeNode.isHomeCard === true || homeNode.portId === "home_unique_slot") {
+            showPortToast("⚠️ 전경 홈카드가 아닌 실제 비행 포트(#1라인 등)를 선택한 뒤 실행해 주세요.", true);
+            return;
+        }
 
-    // 좌측·우측 패널 자동 접기/복원 및 HUD·가상조종기 자동 활성화
+        const modal = document.getElementById("gcs_class1_config_modal");
+        if (!modal) {
+            // 모달 HTML이 없을 경우 기본값으로 바로 실행
+            window.runClass1AutonomousFlight(window._gcsClass1FlightConfig);
+            return;
+        }
+
+        const curCfg = window._gcsClass1FlightConfig || { stdAltOffset: 4.0, triangleDir: "3OCLOCK" };
+        let selectedAlt = Math.max(3.0, Math.min(5.0, parseFloat(curCfg.stdAltOffset) || 4.0));
+        let selectedTri = (curCfg.triangleDir === "9OCLOCK") ? "9OCLOCK" : "3OCLOCK";
+
+        const altInput = modal.querySelector("#c1-alt-input");
+        const card3 = modal.querySelector("#c1-tri-card-3");
+        const card9 = modal.querySelector("#c1-tri-card-9");
+
+        const syncAltValue = (nextVal) => {
+            const clamped = Math.max(3.0, Math.min(5.0, Math.round(nextVal * 2) / 2));
+            selectedAlt = clamped;
+            if (altInput) altInput.value = clamped.toFixed(1);
+        };
+
+        const syncTriCardUI = () => {
+            if (!card3 || !card9) return;
+            const is3 = (selectedTri === "3OCLOCK");
+            card3.style.border = is3 ? "2px solid #38bdf8" : "1.5px solid #334155";
+            card3.style.background = is3 ? "rgba(2, 132, 199, 0.22)" : "#0f172a";
+            card9.style.border = !is3 ? "2px solid #34d399" : "1.5px solid #334155";
+            card9.style.background = !is3 ? "rgba(5, 150, 105, 0.22)" : "#0f172a";
+        };
+
+        syncAltValue(selectedAlt);
+        syncTriCardUI();
+
+        if (!modal.dataset.bound) {
+            modal.dataset.bound = "true";
+            const btnDown = modal.querySelector("#c1-alt-down");
+            const btnUp = modal.querySelector("#c1-alt-up");
+            if (btnDown) btnDown.onclick = () => syncAltValue((parseFloat(altInput.value) || 4.0) - 0.5);
+            if (btnUp) btnUp.onclick = () => syncAltValue((parseFloat(altInput.value) || 4.0) + 0.5);
+            if (altInput) altInput.onchange = () => syncAltValue(parseFloat(altInput.value) || 4.0);
+
+            if (card3) card3.onclick = () => { selectedTri = "3OCLOCK"; syncTriCardUI(); };
+            if (card9) card9.onclick = () => { selectedTri = "9OCLOCK"; syncTriCardUI(); };
+
+            const closeModal = () => { modal.style.display = "none"; };
+            const btnClose = modal.querySelector("#c1-cfg-close");
+            const btnCancel = modal.querySelector("#c1-cfg-cancel");
+            const btnStart = modal.querySelector("#c1-cfg-start");
+
+            if (btnClose) btnClose.onclick = closeModal;
+            if (btnCancel) btnCancel.onclick = closeModal;
+            modal.onclick = (e) => { if (e.target === modal) closeModal(); };
+
+            if (btnStart) {
+                btnStart.onclick = () => {
+                    syncAltValue(parseFloat(altInput ? altInput.value : 4.0) || 4.0);
+                    window._gcsClass1FlightConfig = {
+                        stdAltOffset: selectedAlt,
+                        triangleDir: selectedTri
+                    };
+                    closeModal();
+                    window.runClass1AutonomousFlight(window._gcsClass1FlightConfig);
+                };
+            }
+        }
+
+        modal.style.display = "flex";
+    };
+
+    // 3. 좌측·우측 패널 자동 접기/복원 및 HUD·가상조종기 자동 활성화
     function setAutoFlightPanelsAndHud(isStarting) {
         const findLeftArrowBtn = () => Array.from(document.querySelectorAll("button, div, span, a")).find(el => {
             if (el.id === "btn-right-panel-side-tab") return false;
@@ -3209,37 +4776,27 @@ window.renderStage3DGuideLine = function (stageKey) {
                 didAutoCollapseRight = true;
             }
 
-            // 3) ✅ 자율비행 시작 시 가상 조종기 자동 오픈 (gamepad.js 연동)
+            // 3) 자율비행 시작 시 가상 조종기 자동 오픈
             if (typeof window.setVirtualGamepadAutoDisplayMode === "function") {
                 window.setVirtualGamepadAutoDisplayMode(true);
             }
 
-            // 4) HUD 창 우측 상단 컴팩트 배치 및 강제 유지
+            // 4) HUD 창 우측 상단 컴팩트 배치 유지 (right: 14px 고정으로 큰화면 전환 시 자동 우측 정렬)
             window._isClass1CompactHudActive = true;
+            window.isGcsHudCollapsed = false;
+            window.gcsHudUserDragged = false;
+
             const hudContainer = document.getElementById("gcs_internal_hud_container");
             const hudChk = document.getElementById("gcs_hud_use_toggle");
             if (hudChk) hudChk.checked = true;
+
             if (hudContainer) {
                 hudContainer.style.setProperty("display", "flex", "important");
                 if (typeof window.switchGcsMainWindowAndHud === "function") {
                     window.switchGcsMainWindowAndHud(Boolean(window.isGcsLayoutSwapped));
                 }
-                setTimeout(() => {
-                    if (!window._isClass1CompactHudActive) return;
-                    const compactW = 340;
-                    const compactH = 255;
-                    const rightTopLeft = Math.max(12, window.innerWidth - compactW - 16);
-                    hudContainer.style.setProperty("width", compactW + "px", "important");
-                    hudContainer.style.setProperty("height", compactH + "px", "important");
-                    hudContainer.style.setProperty("min-height", compactH + "px", "important");
-                    hudContainer.style.setProperty("max-height", compactH + "px", "important");
-                    hudContainer.style.setProperty("left", rightTopLeft + "px", "important");
-                    hudContainer.style.setProperty("top", "58px", "important");
-                    if (window.GcsThreeRadar && typeof window.GcsThreeRadar.resize === "function") {
-                        window.GcsThreeRadar.resize();
-                    }
-                }, 220);
             }
+
             if (typeof window.updateSitlToggleButtonsUI === "function") {
                 window.updateSitlToggleButtonsUI();
             }
@@ -3264,76 +4821,69 @@ window.renderStage3DGuideLine = function (stageKey) {
                 didAutoCollapseRight = false;
             }
 
-            // ✅ 자율비행 종료 시 가상 조종기 자동 닫기 (gamepad.js 연동)
+            // 자율비행 종료 시 가상 조종기 자동 닫기
             if (typeof window.setVirtualGamepadAutoDisplayMode === "function") {
                 window.setVirtualGamepadAutoDisplayMode(false);
             }
         }
     }
 
-    // 1~9단계 메타 정의
-    const CLASS1_STAGE_TABS = [
-        { key: "STAGE_1", label: "1.시동" },
-        { key: "STAGE_2", label: "2.이륙" },
-        { key: "STAGE_3", label: "3.호버링" },
-        { key: "STAGE_4", label: "4.직·후진" },
-        { key: "STAGE_5", label: "5.삼각" },
-        { key: "STAGE_6", label: "6.원주" },
-        { key: "STAGE_7", label: "7.비상" },
-        { key: "STAGE_8", label: "8.정상착륙" },
-        { key: "STAGE_9", label: "9.측풍착륙" }
-    ];
 
-    // 자율비행 전용 하단 중앙 9단계 점프 + 타임라인 스크롤 바 & X1/X2/X5 배속 컨트롤
     function showClass1PlaybackBar(list) {
-        let bar = document.getElementById("gcs_class1_playback_bar");
-        if (!bar) {
-            bar = document.createElement("div");
-            bar.id = "gcs_class1_playback_bar";
-            bar.style.cssText = [
-                "position:fixed", "bottom:18px", "left:50%", "transform:translateX(-50%)",
-                "width:min(740px, 92vw)", "background:rgba(15, 23, 42, 0.95)",
-                "border:1.5px solid #38bdf8", "border-radius:10px", "padding:9px 14px",
-                "box-shadow:0 8px 28px rgba(0,0,0,0.75)", "z-index:1150",
-                "display:flex", "flex-direction:column", "gap:7px",
-                "font-family:'Malgun Gothic', sans-serif", "user-select:none"
-            ].join(";");
+        const bar = document.getElementById("gcs_class1_playback_bar");
+        if (!bar) return;
 
-            const stageButtonsHtml = CLASS1_STAGE_TABS.map(st =>
-                `<button type="button" class="c1-stage-jump-btn" data-stage="${st.key}" style="flex:1; padding:3px 2px; font-size:10.5px; font-weight:700; border-radius:4px; border:1px solid #334155; background:#1e293b; color:#94a3b8; cursor:pointer; white-space:nowrap; transition:0.15s;">${st.label}</button>`
-            ).join("");
+        // 비행 종료 후에도 리플레이할 수 있도록 마지막 생성 코스 백업 유지
+        if (Array.isArray(list) && list.length > 2) {
+            window._lastClass1CourseBackup = list.map(n => Object.assign({}, n));
+        }
 
-            bar.innerHTML = `
-                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-                    <span id="c1-pb-label" style="color:#38bdf8; font-size:12px; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
-                        🎓 1. 비행 전 점검 및 시동
-                    </span>
-                    <div style="display:flex; align-items:center; gap:4px; flex-shrink:0;">
-                        <button type="button" class="c1-spd-btn" data-spd="1" style="padding:2px 8px; font-size:11px; font-weight:800; border-radius:4px; border:1px solid #38bdf8; background:#0284c7; color:#fff; cursor:pointer;">X1</button>
-                        <button type="button" class="c1-spd-btn" data-spd="2" style="padding:2px 8px; font-size:11px; font-weight:800; border-radius:4px; border:1px solid #475569; background:#1e293b; color:#cbd5e1; cursor:pointer;">X2</button>
-                        <button type="button" class="c1-spd-btn" data-spd="5" style="padding:2px 8px; font-size:11px; font-weight:800; border-radius:4px; border:1px solid #475569; background:#1e293b; color:#cbd5e1; cursor:pointer;">X5</button>
-                        <button type="button" id="c1-pb-stop-btn" style="margin-left:4px; padding:2px 8px; font-size:11px; font-weight:800; border-radius:4px; border:1px solid #f87171; background:#dc2626; color:#fff; cursor:pointer;">⏹ 중지</button>
-                    </div>
-                </div>
-                <div id="c1-stage-tabs-row" style="display:flex; align-items:center; gap:4px; width:100%;">
-                    ${stageButtonsHtml}
-                </div>
-                <div style="display:flex; align-items:center; gap:10px;">
-                    <span id="c1-pb-step-num" style="color:#facc15; font-size:11px; font-weight:700; min-width:46px;">1 / 1</span>
-                    <input type="range" id="c1-pb-slider" min="1" max="10" value="1" step="1" style="flex:1; accent-color:#38bdf8; cursor:pointer; height:6px;">
-                </div>
-            `;
-            document.body.appendChild(bar);
+        const triggerReplayAtStageOrIndex = (targetStage, targetSliderIdx) => {
+            // 1) 이미 자율비행 중이면 해당 인덱스로 즉시 점프
+            if (isAutoRunning) {
+                const curList = (window.GcsApp && window.GcsApp.state && window.GcsApp.state.waypointList) || window.waypointList || [];
+                if (targetStage) {
+                    const foundIdx = curList.findIndex(w => w && w.stageKey === targetStage);
+                    if (foundIdx >= 1) jumpTargetIndex = foundIdx;
+                } else if (typeof targetSliderIdx === "number" && targetSliderIdx >= 1) {
+                    jumpTargetIndex = targetSliderIdx;
+                }
+                return;
+            }
 
-            // 9단계 버튼 클릭 -> 해당 단계 첫 번째 웨이포인트로 즉시 점프
+            // 2) 비행이 이미 종료된 상태에서 눌렀다면 코스를 복원해 해당 단계부터 즉시 리플레이 시작
+            const backup = window._lastClass1CourseBackup;
+            if (!Array.isArray(backup) || backup.length < 2) {
+                if (typeof window.generateClass1TestCourseWaypoints === "function") {
+                    const ok = window.generateClass1TestCourseWaypoints(window._gcsClass1FlightConfig);
+                    if (!ok) return;
+                }
+            } else if (window.GcsApp && window.GcsApp.state) {
+                window.GcsApp.state.waypointList = backup.map(n => Object.assign({}, n));
+                window.waypointList = window.GcsApp.state.waypointList;
+            }
+
+            const restoredList = (window.GcsApp && window.GcsApp.state && window.GcsApp.state.waypointList) || [];
+            let startIdx = 1;
+            if (targetStage) {
+                const foundIdx = restoredList.findIndex(w => w && w.stageKey === targetStage);
+                if (foundIdx >= 1) startIdx = foundIdx;
+            } else if (typeof targetSliderIdx === "number" && targetSliderIdx >= 1) {
+                startIdx = Math.min(restoredList.length - 1, targetSliderIdx);
+            }
+
+            window.runClass1AutonomousFlight(window._gcsClass1FlightConfig);
+            setTimeout(() => {
+                jumpTargetIndex = startIdx;
+            }, 30);
+        };
+
+        if (!bar.dataset.bound) {
+            bar.dataset.bound = "true";
             bar.querySelectorAll(".c1-stage-jump-btn").forEach(btn => {
                 btn.addEventListener("click", () => {
                     const targetStage = btn.getAttribute("data-stage");
-                    const curList = (window.GcsApp && window.GcsApp.state && window.GcsApp.state.waypointList) || window.waypointList || [];
-                    const foundIdx = curList.findIndex(w => w && w.stageKey === targetStage);
-                    if (foundIdx >= 1) {
-                        jumpTargetIndex = foundIdx;
-                    }
+                    triggerReplayAtStageOrIndex(targetStage, null);
                 });
             });
 
@@ -3350,16 +4900,52 @@ window.renderStage3DGuideLine = function (stageKey) {
             });
 
             const stopBtn = bar.querySelector("#c1-pb-stop-btn");
-            if (stopBtn) {
-                stopBtn.addEventListener("click", () => window.stopClass1AutonomousFlight(false));
-            }
+            if (stopBtn) stopBtn.addEventListener("click", () => window.stopClass1AutonomousFlight(false));
 
             const slider = bar.querySelector("#c1-pb-slider");
             if (slider) {
                 slider.addEventListener("input", () => {
-                    jumpTargetIndex = parseInt(slider.value, 10);
+                    triggerReplayAtStageOrIndex(null, parseInt(slider.value, 10));
                 });
             }
+
+            let isBarDragging = false, startX = 0, startY = 0, origLeft = 0, origTop = 0;
+            bar.addEventListener("mousedown", (e) => {
+                if (e.target.tagName === "INPUT" || e.target.tagName === "BUTTON") return;
+                isBarDragging = true;
+                const host = bar.parentElement || document.body;
+                const hostRect = host.getBoundingClientRect();
+                const r = bar.getBoundingClientRect();
+
+                startX = e.clientX;
+                startY = e.clientY;
+                origLeft = r.left - hostRect.left;
+                origTop = r.top - hostRect.top;
+
+                bar.style.setProperty("position", "absolute", "important");
+                bar.style.setProperty("transform", "none", "important");
+                bar.style.setProperty("left", origLeft + "px", "important");
+                bar.style.setProperty("top", origTop + "px", "important");
+                bar.style.setProperty("bottom", "auto", "important");
+                e.preventDefault();
+            });
+
+            document.addEventListener("mousemove", (e) => {
+                if (!isBarDragging) return;
+                const host = bar.parentElement || document.body;
+                const minGripX = 48;
+                const minGripY = 38;
+                const minX = -(bar.offsetWidth - minGripX);
+                const maxX = host.clientWidth - minGripX;
+                const minY = 0;
+                const maxY = host.clientHeight - minGripY;
+
+                const nextL = Math.max(minX, Math.min(maxX, origLeft + (e.clientX - startX)));
+                const nextT = Math.max(minY, Math.min(maxY, origTop + (e.clientY - startY)));
+                bar.style.setProperty("left", nextL + "px", "important");
+                bar.style.setProperty("top", nextT + "px", "important");
+            });
+            document.addEventListener("mouseup", () => { isBarDragging = false; });
         }
 
         simSpeedMultiplier = 1;
@@ -3369,45 +4955,13 @@ window.renderStage3DGuideLine = function (stageKey) {
             b.style.borderColor = active ? "#38bdf8" : "#475569";
             b.style.color = active ? "#ffffff" : "#cbd5e1";
         });
+
         const slider = bar.querySelector("#c1-pb-slider");
-        if (slider && Array.isArray(list)) {
+        const refList = (Array.isArray(list) && list.length > 2) ? list : (window._lastClass1CourseBackup || []);
+        if (slider && refList.length > 1) {
             slider.min = "1";
-            slider.max = String(Math.max(1, list.length - 1));
+            slider.max = String(Math.max(1, refList.length - 1));
             slider.value = "1";
-        }
-
-        // 비행 상황바 마우스 드래그 이동 지원 (슬라이더·버튼 클릭은 제외)
-        if (!bar.dataset.dragBound) {
-            bar.dataset.dragBound = "true";
-            bar.style.cursor = "move";
-            let isBarDragging = false, startX = 0, startY = 0, origLeft = 0, origTop = 0;
-
-            bar.addEventListener("mousedown", (e) => {
-                if (e.target.tagName === "INPUT" || e.target.tagName === "BUTTON") return;
-                isBarDragging = true;
-                const r = bar.getBoundingClientRect();
-                startX = e.clientX;
-                startY = e.clientY;
-                origLeft = r.left;
-                origTop = r.top;
-                bar.style.transform = "none";
-                bar.style.left = origLeft + "px";
-                bar.style.top = origTop + "px";
-                bar.style.bottom = "auto";
-                e.preventDefault();
-            });
-
-            document.addEventListener("mousemove", (e) => {
-                if (!isBarDragging) return;
-                const nextL = Math.max(8, Math.min(window.innerWidth - bar.offsetWidth - 8, origLeft + (e.clientX - startX)));
-                const nextT = Math.max(48, Math.min(window.innerHeight - bar.offsetHeight - 8, origTop + (e.clientY - startY)));
-                bar.style.left = nextL + "px";
-                bar.style.top = nextT + "px";
-            });
-
-            document.addEventListener("mouseup", () => {
-                isBarDragging = false;
-            });
         }
         bar.style.display = "flex";
     }
@@ -3419,13 +4973,10 @@ window.renderStage3DGuideLine = function (stageKey) {
             window.updateSitlToggleButtonsUI();
         }
     }
-
-    // 좌측 패널 [비행 상황바] 체크박스 연동 토글 함수
     window.toggleClass1PlaybackBar = function (forceShow) {
         const bar = document.getElementById("gcs_class1_playback_bar");
         const isCurrentlyOpen = Boolean(bar && bar.style.display !== "none" && getComputedStyle(bar).display !== "none");
         const nextShow = (typeof forceShow === "boolean") ? forceShow : !isCurrentlyOpen;
-
         if (nextShow) {
             const curList = (window.GcsApp && window.GcsApp.state && window.GcsApp.state.waypointList) || window.waypointList || [];
             showClass1PlaybackBar(curList);
@@ -3436,19 +4987,17 @@ window.renderStage3DGuideLine = function (stageKey) {
             window.updateSitlToggleButtonsUI();
         }
     };
-
     function updateClass1PlaybackBar(wpIdx, totalSteps, labelText, activeStageKey) {
         const bar = document.getElementById("gcs_class1_playback_bar");
         if (!bar || bar.style.display === "none") return;
         const lbl = bar.querySelector("#c1-pb-label");
         const num = bar.querySelector("#c1-pb-step-num");
         const slider = bar.querySelector("#c1-pb-slider");
-        if (lbl) lbl.textContent = `🎓 ${ labelText }`;
-        if (num) num.textContent = `${ wpIdx } / ${totalSteps}`;
+        if (lbl) lbl.textContent = `🎓 ${labelText}`;
+        if (num) num.textContent = `${wpIdx} / ${totalSteps}`;
         if (slider && document.activeElement !== slider) {
             slider.value = String(wpIdx);
         }
-        // 현재 진행 중인 단계 버튼 하이라이트
         bar.querySelectorAll(".c1-stage-jump-btn").forEach(btn => {
             const isCurrent = btn.getAttribute("data-stage") === activeStageKey;
             btn.style.background = isCurrent ? "#0284c7" : "#1e293b";
@@ -3456,10 +5005,7 @@ window.renderStage3DGuideLine = function (stageKey) {
             btn.style.color = isCurrent ? "#ffffff" : "#94a3b8";
         });
     }
-
-
-
-    // 단일 드론 프로펠러 실제 회전/정지 제어
+    // 5. 단일 드론 프로펠러 실제 회전/정지 제어
     function setSingleDroneRotorState(viewer, droneEnt, isSpinning) {
         const spin = Boolean(isSpinning);
         window._gcsPropSpinActive = spin;
@@ -3499,31 +5045,31 @@ window.renderStage3DGuideLine = function (stageKey) {
             propSpinAngle = 0;
         }
     }
-
-    window.runClass1AutonomousFlight = function () {
-        // runClass1AutonomousFlight 내부 초기 설정에 추가
-        window._isClass1AutoFlightActive = true;
-
-
-        if (typeof ws3d === "undefined" || !ws3d || !ws3d.viewer) return;
+    // 6. 1종 실기 자율비행 메인 실행 함수
+    window.runClass1AutonomousFlight = function (flightConfig) {
+        if (typeof ws3d === "undefined" || !ws3d || !ws3d.viewer) {
+            showPortToast("⚠️ 3D 지도가 아직 초기화되지 않았습니다.", true);
+            return;
+        }
         const viewer = ws3d.viewer;
-
+        // 1) 설정값 반영하여 1~9단계 웨이포인트 생성
+        const activeCfg = flightConfig || window._gcsClass1FlightConfig || { stdAltOffset: 4.0, triangleDir: "3OCLOCK" };
+        if (typeof window.generateClass1TestCourseWaypoints === "function") {
+            const ok = window.generateClass1TestCourseWaypoints(activeCfg);
+            if (ok === false) return;
+        }
+        // 2) 생성된 최신 웨이포인트 목록 조회
         const list = (window.GcsApp && window.GcsApp.state && window.GcsApp.state.waypointList) || window.waypointList || [];
         const homeNode = list.find(n => n && String(n.id).toLowerCase() === "home");
         if (!homeNode || list.length < 2) {
-            showPortToast("⚠️ 먼저 비행 포트(#1라인 등)를 선택해 주세요.", true);
+            showPortToast("⚠️ 1종 실기코스 웨이포인트 생성에 실패했습니다.", true);
             return;
         }
-
-        if (typeof window.generateClass1TestCourseWaypoints === "function") {
-            window.generateClass1TestCourseWaypoints();
-        }
-
+        window._isClass1AutoFlightActive = true;
         // 드론 엔티티가 없으면 즉시 1회 강제 생성 보장
         if (!viewer.entities.getById("GCS_HOME_GROUND_DRONE_MODEL") && typeof window.rebuildGcsPipelineAndLabels === "function") {
             window.rebuildGcsPipelineAndLabels();
         }
-
         const groundDrone = viewer.entities.getById("GCS_HOME_GROUND_DRONE_MODEL");
         if (!groundDrone) {
             showPortToast("⚠️ 대기 드론 모델을 찾을 수 없습니다.", true);
@@ -3531,7 +5077,6 @@ window.renderStage3DGuideLine = function (stageKey) {
         }
         groundDrone.show = true;
         if (groundDrone.model) groundDrone.model.show = true;
-
         // 중복 SITL 엔티티 제거
         const toDel = [];
         viewer.entities.values.forEach(ent => {
@@ -3540,55 +5085,42 @@ window.renderStage3DGuideLine = function (stageKey) {
             if (ent.model || idStr.includes("SITL")) toDel.push(ent);
         });
         toDel.forEach(ent => viewer.entities.remove(ent));
-
         const fixedPos = Cesium.Cartesian3.clone(viewer.camera.position);
         const fixedOri = { heading: viewer.camera.heading, pitch: viewer.camera.pitch, roll: viewer.camera.roll };
-
-        // 삼각비행(STAGE_5) 자동 줌아웃 & 원복용 카메라 좌표 계산 (반드시 fixedPos 선언 아래에 위치)
-        let camZoomBlend = 0.0; // 0.0 = 기본 세팅 카메라, 1.0 = 삼각비행(STAGE_5) 줌아웃 구도
-        // 기본 세팅 카메라와 삼각비행 줌아웃 카메라 좌표 미리 산출
+        // 삼각비행(STAGE_5) 자동 줌아웃 & 원복용 카메라 좌표 계산
+        let camZoomBlend = 0.0;
         const baseCarto = Cesium.Cartographic.fromCartesian(fixedPos);
         const baseLonDeg = Cesium.Math.toDegrees(baseCarto.longitude);
         const baseLatDeg = Cesium.Math.toDegrees(baseCarto.latitude);
         const baseAltM = baseCarto.height;
-
         const mPerDegLatInit = 111320.0;
         const mPerDegLonInit = 111320.0 * Math.cos(Cesium.Math.toRadians(baseLatDeg));
-        // 삼각비행 시 뒤로 11m 물러나고 위로 +9.5m 상승 + 피치 12° 하향
         const zoomOutLon = baseLonDeg - (11.0 * Math.sin(fixedOri.heading)) / mPerDegLonInit;
         const zoomOutLat = baseLatDeg - (11.0 * Math.cos(fixedOri.heading)) / mPerDegLatInit;
         const zoomOutAlt = baseAltM + 9.5;
         const zoomOutPitch = fixedOri.pitch - Cesium.Math.toRadians(12.0);
-
         const cfg = window.GCS_DRONE_MODEL_CFG || { SKID_GROUND_OFFSET_M: 0.0, HUB_CENTER_OFFSET_M: 0.35 };
         const baseGroundH = (typeof cfg.LOCKED_PAD_GROUND_ALT === "number" && !isNaN(cfg.LOCKED_PAD_GROUND_ALT))
             ? cfg.LOCKED_PAD_GROUND_ALT
             : (parseFloat(homeNode.roofBase) || 0);
-
         let curLon = parseFloat(homeNode.lon);
         let curLat = parseFloat(homeNode.lat);
         let curAlt = baseGroundH;
         let curHdgDeg = parseFloat(homeNode.heading_deg) || 0;
-
         isAutoRunning = true;
         stopRequested = false;
         jumpTargetIndex = null;
         window.gcsManualFlightOverrideActive = true;
-
-        // 좌측·우측 패널 닫고 HUD 활성화 + 하단 스크롤/배속 바 표시
         setAutoFlightPanelsAndHud(true);
         showClass1PlaybackBar(list);
-
         const btn = document.getElementById("btn_run_class1_autofly");
         if (btn) {
             btn.textContent = "⏹ 자율비행 중지";
             btn.style.background = "linear-gradient(135deg, #dc2626, #b91c1c)";
             btn.style.borderColor = "#f87171";
         }
-
         // 1단계 시작: 시동 ON (프로펠러 즉시 회전)
         setSingleDroneRotorState(viewer, groundDrone, true);
-
         let wpIdx = 1;
         let hoverRemainSec = 0;
         let twitchElapsedSec = 0;
@@ -3596,27 +5128,19 @@ window.renderStage3DGuideLine = function (stageKey) {
         let lastAnnouncedStep = -1;
         let lastAnnouncedStageKey = "";
         let lastFrameTime = performance.now();
-
         function stepFlight(now) {
             if (stopRequested || !isAutoRunning) return;
-
             const rawDt = Math.min(0.05, Math.max(0.001, (now - lastFrameTime) / 1000.0));
             lastFrameTime = now;
             const dt = rawDt * simSpeedMultiplier;
-
-            viewer.trackedEntity = undefined;
-            viewer.camera.lookAtTransform(Cesium.Matrix4.IDENTITY);
-
-            // 5단계(삼각비행: +11.5m 고도) 구간일 때 부드럽게 줌아웃, 벗어나면 원래 구도로 부드럽게 원복
+            // 5단계(삼각비행) 구간일 때 부드럽게 줌아웃, 벗어나면 원래 구도로 부드럽게 원복
             const activeStage = (list[wpIdx] && list[wpIdx].stageKey) || "";
             const targetBlend = (activeStage === "STAGE_5") ? 1.0 : 0.0;
             camZoomBlend += (targetBlend - camZoomBlend) * Math.min(1.0, rawDt * 2.2);
-
             const curCamLon = baseLonDeg + (zoomOutLon - baseLonDeg) * camZoomBlend;
             const curCamLat = baseLatDeg + (zoomOutLat - baseLatDeg) * camZoomBlend;
             const curCamAlt = baseAltM + (zoomOutAlt - baseAltM) * camZoomBlend;
             const curCamPitch = fixedOri.pitch + (zoomOutPitch - fixedOri.pitch) * camZoomBlend;
-
             viewer.trackedEntity = undefined;
             viewer.camera.lookAtTransform(Cesium.Matrix4.IDENTITY);
             viewer.camera.setView({
@@ -3627,14 +5151,12 @@ window.renderStage3DGuideLine = function (stageKey) {
                     roll: fixedOri.roll
                 }
             });
-
-            // 타임라인 슬라이더 점프 요청 즉시 반영
+            // 타임라인 슬라이더 / 단계 버튼 점프 요청 즉시 반영
             if (jumpTargetIndex !== null && jumpTargetIndex >= 1 && jumpTargetIndex < list.length) {
                 wpIdx = jumpTargetIndex;
                 jumpTargetIndex = null;
                 lastAnnouncedStep = -1;
                 lastAnnouncedStageKey = "";
-
                 const prevNode = list[Math.max(0, wpIdx - 1)];
                 if (prevNode) {
                     curLon = parseFloat(prevNode.lon);
@@ -3644,20 +5166,17 @@ window.renderStage3DGuideLine = function (stageKey) {
                 }
                 setSingleDroneRotorState(viewer, groundDrone, true);
             }
-
             const targetWp = list[wpIdx];
             if (!targetWp) {
                 window.stopClass1AutonomousFlight(true);
                 return;
             }
-
             // 새 구간 진입 시 1회 초기화
             if (lastAnnouncedStep !== wpIdx) {
                 lastAnnouncedStep = wpIdx;
                 isDisarmWaiting = false;
                 twitchElapsedSec = 0;
                 hoverRemainSec = targetWp.hoverSec || 0;
-
                 if (targetWp.armOnStart) {
                     setSingleDroneRotorState(viewer, groundDrone, true);
                 }
@@ -3669,7 +5188,6 @@ window.renderStage3DGuideLine = function (stageKey) {
                     modeEl.textContent = targetWp.flightMode === "ATTI" ? "ALT_HOLD(ATTI)" : "LOITER(GPS)";
                     modeEl.style.color = targetWp.flightMode === "ATTI" ? "#facc15" : "#38bdf8";
                 }
-
                 if (targetWp.stageKey && targetWp.stageKey !== lastAnnouncedStageKey) {
                     lastAnnouncedStageKey = targetWp.stageKey;
                     if (typeof window.renderStage3DGuideLine === "function") {
@@ -3680,45 +5198,36 @@ window.renderStage3DGuideLine = function (stageKey) {
                     }
                 }
             }
-
             updateClass1PlaybackBar(wpIdx, list.length - 1, String(targetWp.address || targetWp.id), targetWp.stageKey || "");
-            
             const tLon = parseFloat(targetWp.lon);
             const tLat = parseFloat(targetWp.lat);
             const tAlt = parseFloat(targetWp.alt);
             const tHdgDeg = (targetWp.heading_deg !== undefined && !isNaN(parseFloat(targetWp.heading_deg)))
                 ? parseFloat(targetWp.heading_deg)
                 : curHdgDeg;
-
             const mPerDegLat = 111320.0;
             const mPerDegLon = 111320.0 * Math.cos(Cesium.Math.toRadians(curLat));
             const dEast = (tLon - curLon) * mPerDegLon;
             const dNorth = (tLat - curLat) * mPerDegLat;
             const dUp = tAlt - curAlt;
             const dist3D = Math.hypot(dEast, dNorth, dUp);
-
-            // 회전 방향(turnDir: -1 반시계 / +1 시계 / 0 최단) 반영 각도 차이 계산
             let hdgDiff = ((tHdgDeg - curHdgDeg + 540) % 360) - 180;
             if (targetWp.turnDir === -1 && hdgDiff > 0.5) {
                 hdgDiff -= 360;
             } else if (targetWp.turnDir === 1 && hdgDiff < -0.5) {
                 hdgDiff += 360;
             }
-
             const turnRateDeg = String(targetWp.address || "").includes("원주") ? 45.0 : 80.0;
             const moveSpeed = targetWp.stepSpeed || 2.5;
-
             let pitchAnimRad = 0.0;
             let rollAnimRad = 0.0;
             let yawTwitchDeg = 0.0;
-
             if (dist3D > 0.05) {
                 const stepDist = Math.min(dist3D, moveSpeed * dt);
                 const ratio = stepDist / dist3D;
                 curLon += (dEast * ratio) / mPerDegLon;
                 curLat += (dNorth * ratio) / mPerDegLat;
                 curAlt += dUp * ratio;
-
                 if (Math.abs(hdgDiff) > 0.5) {
                     const maxTurn = turnRateDeg * dt;
                     curHdgDeg = (curHdgDeg + Math.sign(hdgDiff) * Math.min(Math.abs(hdgDiff), maxTurn) + 360) % 360;
@@ -3729,25 +5238,19 @@ window.renderStage3DGuideLine = function (stageKey) {
                 curLon = tLon;
                 curLat = tLat;
                 curAlt = tAlt;
-
                 if (Math.abs(hdgDiff) > 0.8) {
                     const maxTurn = turnRateDeg * dt;
                     curHdgDeg = (curHdgDeg + Math.sign(hdgDiff) * Math.min(Math.abs(hdgDiff), maxTurn) + 360) % 360;
                 } else {
                     curHdgDeg = tHdgDeg;
-
-                    // 2) 2단계 피치(전·후) -> 롤(좌·우) -> 요(좌턴·우턴) 3.0초 순차 반응 점검
                     if (targetWp.twitchCheck && twitchElapsedSec < 3.0) {
                         twitchElapsedSec += dt;
                         const phase = twitchElapsedSec;
                         if (phase < 1.0) {
-                            // 0~1.0초: 피치 전(앞숙임) -> 후(뒤들림)
                             pitchAnimRad = Math.sin((phase / 1.0) * Math.PI * 2) * Cesium.Math.toRadians(16);
                         } else if (phase < 2.0) {
-                            // 1.0~2.0초: 롤 좌 -> 우
                             rollAnimRad = Math.sin(((phase - 1.0) / 1.0) * Math.PI * 2) * Cesium.Math.toRadians(16);
                         } else {
-                            // 2.0~3.0초: 요 좌턴(-20°) -> 우턴(+20°)
                             yawTwitchDeg = -Math.sin(((phase - 2.0) / 1.0) * Math.PI * 2) * 20.0;
                         }
                     } else {
@@ -3755,7 +5258,6 @@ window.renderStage3DGuideLine = function (stageKey) {
                             isDisarmWaiting = true;
                             setSingleDroneRotorState(viewer, groundDrone, false);
                         }
-
                         if (hoverRemainSec > 0) {
                             hoverRemainSec = Math.max(0, hoverRemainSec - dt);
                         } else {
@@ -3764,11 +5266,8 @@ window.renderStage3DGuideLine = function (stageKey) {
                     }
                 }
             }
-
             const renderHdgDeg = (curHdgDeg + yawTwitchDeg + 360) % 360;
             const finalRenderAlt = curAlt + (cfg.SKID_GROUND_OFFSET_M || 0.0);
-
-            // CallbackProperty가 참조하는 단일 드론 포즈만 갱신 (깜빡임/소멸 원천 차단)
             window._gcsSingleDronePose = {
                 lon: curLon,
                 lat: curLat,
@@ -3779,8 +5278,6 @@ window.renderStage3DGuideLine = function (stageKey) {
             };
             groundDrone.show = true;
             if (groundDrone.model) groundDrone.model.show = true;
-
-            // HUD 시설뷰·2D맵 실시간 헤딩 & 위치 동기화 (active: true 필수)
             if (window._gcsManualPoseRef) {
                 window._gcsManualPoseRef.active = true;
                 window._gcsManualPoseRef.lon = curLon;
@@ -3813,13 +5310,9 @@ window.renderStage3DGuideLine = function (stageKey) {
             const altEl = document.getElementById("sitl-m-alt");
             if (altEl) altEl.textContent = `${curAlt.toFixed(1)} m(+${relAlt.toFixed(1)}m)`;
             const spdEl = document.getElementById("sitl-m-speed");
-            
-            if (spdEl) spdEl.textContent = dist3D > 0.05 ? `${(moveSpeed * simSpeedMultiplier).toFixed(1)} m/s` : "0.0 m/s";
-
-            // 기체 기수(curHdgDeg) 기준 로컬 이동량(전후·좌우·상하·회전)을 계산해 가상조종기에 실시간 표시
+            if (spdEl) spdEl.textContent = dist3D > 0.05 ? `${(moveSpeed * simSpeedMultiplier).toFixed(1)} m / s` : "0.0 m/s";
             const bodyRad = Cesium.Math.toRadians(curHdgDeg);
             let rcFwd = 0, rcRight = 0, rcClimb = 0, rcYaw = 0;
-
             if (dist3D > 0.05) {
                 const dirE = dEast / dist3D;
                 const dirN = dNorth / dist3D;
@@ -3831,23 +5324,22 @@ window.renderStage3DGuideLine = function (stageKey) {
             if (Math.abs(hdgDiff) > 0.8) {
                 rcYaw = Math.sign(hdgDiff) * Math.min(1.0, Math.abs(hdgDiff) / 30.0);
             }
-            // 2단계 깔짝 반응 점검(피치·롤·요) 중에는 스틱도 동일하게 왕복 표시
             if (pitchAnimRad !== 0) rcFwd = -Math.sin(pitchAnimRad) * 3.5;
             if (rollAnimRad !== 0) rcRight = Math.sin(rollAnimRad) * 3.5;
             if (yawTwitchDeg !== 0) rcYaw = Math.max(-1, Math.min(1, yawTwitchDeg / 16.0));
-
             if (typeof window.renderVirtualGamepadAutoInput === "function") {
                 window.renderVirtualGamepadAutoInput(rcFwd, rcRight, rcClimb, rcYaw, !isDisarmWaiting, targetWp.flightMode || "GPS");
             }
-
             if (groundDrone.label) {
                 const stepTitle = String(targetWp.address || targetWp.id);
                 let stateBadge = "";
+
                 if (dist3D <= 0.05 && Math.abs(hdgDiff) <= 0.8 && hoverRemainSec > 0.1) {
                     stateBadge = isDisarmWaiting
-                        ? `[시동정지 ${hoverRemainSec.toFixed(1)}s]`
-                        : `[정지 ${hoverRemainSec.toFixed(1)}s]`;
+                        ? ` [시동정지 ${hoverRemainSec.toFixed(1)}s]`
+                        : ` [정지 ${hoverRemainSec.toFixed(1)}s]`;
                 }
+
                 groundDrone.label.text = `🎓 ${stepTitle}${stateBadge} (${relAlt.toFixed(1)}, ${curAlt.toFixed(1)})`;
                 groundDrone.label.fillColor = isDisarmWaiting
                     ? Cesium.Color.LIGHTGRAY
@@ -3858,8 +5350,9 @@ window.renderStage3DGuideLine = function (stageKey) {
         }
         runnerRafId = requestAnimationFrame(stepFlight);
     };
+    // 7. 자율비행 중지 및 복귀
+    // 7. 자율비행 중지 및 복귀
     window.stopClass1AutonomousFlight = function (completed = false) {
-        
         stopRequested = true;
         isAutoRunning = false;
         window._isClass1AutoFlightActive = false;
@@ -3868,8 +5361,12 @@ window.renderStage3DGuideLine = function (stageKey) {
         if (window._gcsManualPoseRef) {
             window._gcsManualPoseRef.active = false;
         }
-        // 종료 후 불필요한 WP_1~WP_38 제거하고 홈(Home) 노드만 유지
+
+        // 리플레이용 코스 백업은 유지하고 좌측 패널 카드만 Home으로 정리
         if (window.GcsApp && window.GcsApp.state && Array.isArray(window.GcsApp.state.waypointList)) {
+            if (window.GcsApp.state.waypointList.length > 2) {
+                window._lastClass1CourseBackup = window.GcsApp.state.waypointList.map(n => Object.assign({}, n));
+            }
             const onlyHome = window.GcsApp.state.waypointList.filter(n => n && String(n.id).toLowerCase() === "home");
             window.GcsApp.state.waypointList = onlyHome;
             window.waypointList = onlyHome;
@@ -3884,8 +5381,6 @@ window.renderStage3DGuideLine = function (stageKey) {
             cancelAnimationFrame(runnerRafId);
             runnerRafId = null;
         }
-        // hideClass1PlaybackBar();
-        // [유지] 실기비행이 종료되어도 비행 상황바는 닫지 않고 화면에 그대로 유지
         setAutoFlightPanelsAndHud(false);
         if (typeof window.updateSitlToggleButtonsUI === "function") {
             window.updateSitlToggleButtonsUI();
@@ -3895,6 +5390,7 @@ window.renderStage3DGuideLine = function (stageKey) {
             const groundDrone = ws3d.viewer.entities.getById("GCS_HOME_GROUND_DRONE_MODEL");
             setSingleDroneRotorState(ws3d.viewer, groundDrone, false);
         }
+
         const btn = document.getElementById("btn_run_class1_autofly");
         if (btn) {
             btn.textContent = "🎓 1종실기 자율비행 실시";
@@ -3914,9 +5410,9 @@ window.renderStage3DGuideLine = function (stageKey) {
             window.clearStage3DGuideLines();
         }
         window.gcsLockFixedCameraDuringCourse = false;
-
     };
 })();
+
 
 // =========================================================================
 // [Part 11] 구형 SITL [AUTO] 라벨 차단 + 부팅 완료 후 1라인 바닥 접지 재정렬

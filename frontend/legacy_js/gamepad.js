@@ -429,23 +429,27 @@
         };
     }
 
+    // =========================================================================
+    // [gamepad.js] 1) applyDefaultDockPosition & createGamepadDOM 부착 위치
+    // =========================================================================
     function applyDefaultDockPosition(pad) {
         if (!pad) return;
-        let topY = 322;
-        const hudEl = document.getElementById("gcs_internal_hud_container");
-        if (hudEl && hudEl.style.display !== "none" && getComputedStyle(hudEl).display !== "none") {
-            const hr = hudEl.getBoundingClientRect();
-            if (hr.bottom > 60 && hr.bottom < window.innerHeight - 180) {
-                topY = Math.round(hr.bottom + 8);
-            }
+        const mapHost = window._gcsOriginalMapHost || document.getElementById("gcs-map-panel-host") || document.getElementById("vmap")?.parentElement || document.body;
+        if (pad.parentElement !== mapHost) {
+            mapHost.appendChild(pad);
         }
-        pad.style.setProperty("position", "fixed", "important");
+        pad.style.setProperty("position", "absolute", "important");
         pad.style.setProperty("left", "auto", "important");
-        pad.style.setProperty("bottom", "auto", "important");
-        pad.style.setProperty("right", "16px", "important");
-        pad.style.setProperty("top", topY + "px", "important");
+        pad.style.setProperty("top", "auto", "important");
+        pad.style.setProperty("right", "12px", "important");
+        pad.style.setProperty("bottom", "12px", "important");
         pad.style.setProperty("width", "376px", "important");
+        pad.style.setProperty("height", "auto", "important");
+        pad.style.setProperty("min-height", "0", "important");
+        pad.style.setProperty("max-height", "none", "important");
+        pad.style.setProperty("max-width", "calc(100% - 24px)", "important");
         pad.style.setProperty("box-sizing", "border-box", "important");
+        pad.style.setProperty("z-index", "90", "important");
     }
 
     // hexa-sb-logo.glb의 시각적 허브 중심 반환
@@ -1401,8 +1405,11 @@
             </div>
         `;
 
-        const rightPanel = document.querySelector(".panel.right") || document.body;
-        rightPanel.appendChild(pad);
+        // createGamepadDOM 하단부:
+        // 기존: const rightPanel = document.querySelector(".panel.right") || document.body; rightPanel.appendChild(pad);
+        // 변경:
+        const mapHost = window._gcsOriginalMapHost || document.getElementById("gcs-map-panel-host") || document.getElementById("vmap")?.parentElement || document.body;
+        mapHost.appendChild(pad);
         bindGamepadEvents(pad);
 
         if (!hwPollRafId) {
@@ -1705,6 +1712,9 @@
         let offsetX = 0, offsetY = 0;
 
         header.style.cursor = "pointer";
+        // =========================================================================
+        // [gamepad.js] 2) bindGamepadEvents 내 드래그 경계 (부모 창 기준 48px 손잡이)
+        // =========================================================================
         header.addEventListener("mousedown", (e) => {
             if (e.target.closest("button")) return;
             isDragging = true;
@@ -1712,9 +1722,11 @@
             startX = e.clientX;
             startY = e.clientY;
 
+            const host = pad.parentElement || document.body;
+            const hostRect = host.getBoundingClientRect();
             const rect = pad.getBoundingClientRect();
-            offsetX = e.clientX - rect.left;
-            offsetY = e.clientY - rect.top;
+            offsetX = e.clientX - (rect.left - hostRect.left);
+            offsetY = e.clientY - (rect.top - hostRect.top);
         });
 
         window.addEventListener("mousemove", (e) => {
@@ -1724,14 +1736,20 @@
             }
             hasDragged = true;
 
-            pad.style.setProperty("position", "fixed", "important");
+            const host = pad.parentElement || document.body;
+            pad.style.setProperty("position", "absolute", "important");
             pad.style.setProperty("bottom", "auto", "important");
             pad.style.setProperty("right", "auto", "important");
 
-            const maxX = Math.max(0, window.innerWidth - pad.offsetWidth);
-            const maxY = Math.max(0, window.innerHeight - pad.offsetHeight);
-            const nextX = Math.min(maxX, Math.max(0, e.clientX - offsetX));
-            const nextY = Math.min(maxY, Math.max(0, e.clientY - offsetY));
+            const minGripX = 48;
+            const minGripY = 38;
+            const minX = -(pad.offsetWidth - minGripX);
+            const maxX = host.clientWidth - minGripX;
+            const minY = 0;
+            const maxY = host.clientHeight - minGripY;
+
+            const nextX = Math.min(maxX, Math.max(minX, e.clientX - offsetX));
+            const nextY = Math.min(maxY, Math.max(minY, e.clientY - offsetY));
 
             pad.style.setProperty("left", `${nextX}px`, "important");
             pad.style.setProperty("top", `${nextY}px`, "important");
@@ -1789,9 +1807,10 @@
         hwState.vx = 0; hwState.vy = 0; hwState.vz = 0; hwState.yaw = 0;
     };
 
-        // =========================================================================
+    // =========================================================================
     // [자율비행 전용] 가상조종기 패드 자동 펼치기/닫기 및 스틱·버튼 실시간 디스플레이
     // =========================================================================
+    // 자율비행 시작 시 가상 조종기 우측 맨 하단 자동 오픈 (수동 호출과 동일한 컴팩트 사이즈)
     window.setVirtualGamepadAutoDisplayMode = function (enable) {
         let pad = document.getElementById("virtual-gamepad");
         if (!pad) {
@@ -1805,25 +1824,22 @@
         const bodyEl = pad.querySelector(".gamepad-body");
 
         if (enable) {
-            // 자율비행 중에는 수동 물리 루프(manualPose)가 개입하지 않도록 차단
             isAutoFlightLocked = true;
             manualPose.active = false;
 
             pad.classList.remove("collapsed");
-            pad.style.setProperty("display", "block", "important");
             applyDefaultDockPosition(pad);
-            pad.style.setProperty("left", "auto", "important");
-            pad.style.setProperty("right", "16px", "important");
-            pad.style.setProperty("bottom", "16px", "important");
+            pad.style.setProperty("display", "flex", "important");
+            pad.style.setProperty("flex-direction", "column", "important");
+            pad.style.setProperty("z-index", "9999", "important");
 
             if (collapseBtn) collapseBtn.textContent = "−";
             if (hwBar) hwBar.style.display = "flex";
-            if (bodyEl) bodyEl.style.removeProperty("display");
+            if (bodyEl) bodyEl.style.setProperty("display", "flex", "important");
 
-            // 디스플레이 시 버튼이 흐리게(opacity 0.4) 보이지 않도록 선명하게 표시
             pad.querySelectorAll(".pad-btn[data-cmd], .pad-center-controls button, #joy-left, #joy-right").forEach(el => {
                 el.style.opacity = "1";
-                el.style.pointerEvents = "none"; // 자율비행 중 오클릭 방지
+                el.style.pointerEvents = "none";
             });
         } else {
             isAutoFlightLocked = false;
