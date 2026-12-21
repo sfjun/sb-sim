@@ -10,4 +10,5 @@ terrain/
 *.sdp
 metadata_cache/
 params/ardupilot/
-data/
+!data/
+!data/default_ports.json
