@@ -480,32 +480,33 @@
             manualPose.alt + cfg.HUB_CENTER_OFFSET_M
         );
     }
-    // 드론 수직 고도 가이드 파선 + 기수 방향 노란색 화살표 (기체 시각 정중앙에 100% 고정)
+    // 드론 바닥 지상 투영 점(큼직한 파란 원형 점) + 기수 방향 노란색 화살표
     function ensureManualVisualGuides(viewer) {
-        const dropPositions = new Cesium.CallbackProperty(() => {
+        const groundDotPos = new Cesium.CallbackProperty(() => {
             const groundH = getUnifiedGroundHeight(viewer, manualPose.lon, manualPose.lat);
-            return [
-                Cesium.Cartesian3.fromDegrees(manualPose.lon, manualPose.lat, groundH),
-                getDroneVisualCenterCartesian()
-            ];
+            return Cesium.Cartesian3.fromDegrees(manualPose.lon, manualPose.lat, groundH + 0.08);
         }, false);
 
         let dropEnt = viewer.entities.getById("GCS_MANUAL_DROP_LINE");
+        if (dropEnt && dropEnt.polyline) {
+            viewer.entities.remove(dropEnt);
+            dropEnt = null;
+        }
+
         if (!dropEnt) {
             viewer.entities.add({
                 id: "GCS_MANUAL_DROP_LINE",
-                polyline: {
-                    positions: dropPositions,
-                    width: 2.5,
-                    material: new Cesium.PolylineDashMaterialProperty({
-                        color: Cesium.Color.CYAN.withAlpha(0.9),
-                        dashLength: 10.0
-                    }),
+                position: groundDotPos,
+                point: {
+                    pixelSize: 16,
+                    color: Cesium.Color.DEEPSKYBLUE.withAlpha(0.95),
+                    outlineColor: Cesium.Color.WHITE,
+                    outlineWidth: 2.5,
                     disableDepthTestDistance: Number.POSITIVE_INFINITY
                 }
             });
         } else {
-            dropEnt.polyline.positions = dropPositions;
+            dropEnt.position = groundDotPos;
             dropEnt.show = true;
         }
 
@@ -561,7 +562,7 @@
 
             if (!window.gcsSimulatedDroneEntity.label) {
                 window.gcsSimulatedDroneEntity.label = new Cesium.LabelGraphics({
-                    text: "🕹️ 수동 비행 대기",
+                    text: "🕹️ 비행 대기",
                     font: 'bold 14px "Malgun Gothic", sans-serif',
                     style: Cesium.LabelStyle.FILL_AND_OUTLINE,
                     fillColor: Cesium.Color.GOLD,
@@ -608,7 +609,7 @@
             }, false),
             model: { uri: "/static/assets/hexa-sb-logo.glb", scale: 0.15, minimumPixelSize: 35, maximumScale: 50, runAnimations: true },
             label: {
-                text: "🕹️ 수동 비행 대기",
+                text: "🕹️ 비행 대기",
                 font: 'bold 14px "Malgun Gothic", sans-serif',
                 style: Cesium.LabelStyle.FILL_AND_OUTLINE,
                 fillColor: Cesium.Color.GOLD,

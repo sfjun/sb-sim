@@ -5202,7 +5202,7 @@ window.updateSitlToggleButtonsUI = function () {
         scene.add(makeLine(circlePts, 0xcbd5e1, false));
 
         // 삼각비행 파선 (B - C - D)
-        scene.add(makeLine([[-7.5, 7.5, 0], [0, 15, 0], [7.5, 7.5, 0], [-7.5, 7.5, 0]], 0x38bdf8, true));
+        // scene.add(makeLine([[-7.5, 7.5, 0], [0, 15, 0], [7.5, 7.5, 0], [-7.5, 7.5, 0]], 0x38bdf8, true));
 
         // F - H - F 라인 패드
         scene.add(makeBox(0, 0, 2.0, 0xfacc15));     // H
@@ -5225,11 +5225,16 @@ window.updateSitlToggleButtonsUI = function () {
             scene.add(dot);
         });
 
-        // 3D 드론 마커 (지상에서는 작게, 상승하면 3D 원근으로 점점 커짐)
+        // 3D 드론 마커 (반투명 빨간 원으로 하단 파란 지상점과 H 패드가 선명히 투과됨)
         var droneGroup = new THREE.Group();
         var body = new THREE.Mesh(
             new THREE.SphereGeometry(0.65, 20, 16),
-            new THREE.MeshBasicMaterial({ color: 0xef4444 })
+            new THREE.MeshBasicMaterial({
+                color: 0xef4444,
+                transparent: true,
+                opacity: 0.52,
+                depthWrite: false
+            })
         );
         droneGroup.add(body);
 
@@ -5242,16 +5247,26 @@ window.updateSitlToggleButtonsUI = function () {
 
         var arrowMesh = new THREE.Mesh(
             new THREE.ShapeGeometry(arrowShape),
-            new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide })
+            new THREE.MeshBasicMaterial({
+                color: 0xfacc15,
+                side: THREE.DoubleSide,
+                transparent: true,
+                opacity: 0.85,
+                depthWrite: false
+            })
         );
         arrowMesh.position.z = 0.05;
         droneGroup.add(arrowMesh);
         scene.add(droneGroup);
 
-        // 바닥 투영 그림자 점 + 수직 고도 파선
+        // 바닥 투영 파란 점 (드론 지상 위치 - 항상 선명하게 표시)
         var shadowDot = new THREE.Mesh(
-            new THREE.CircleGeometry(0.45, 16),
-            new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.6 })
+            new THREE.CircleGeometry(0.38, 16),
+            new THREE.MeshBasicMaterial({
+                color: 0x38bdf8,
+                transparent: true,
+                opacity: 0.95
+            })
         );
         shadowDot.position.z = 0.04;
         scene.add(shadowDot);
@@ -5396,11 +5411,11 @@ window.updateSitlToggleButtonsUI = function () {
         facilityThree.smoothCamHeight += (targetCamHeight - facilityThree.smoothCamHeight) * lerpAlpha;
 
         var curH = facilityThree.smoothCamHeight;
-        var camBackOffset = 1.2 + (curH / zoomedOutHeight) * 3.0;
-        var lookAheadOffset = 0.3 + (curH / zoomedOutHeight) * 1.2;
 
-        facilityThree.camera.position.set(right, fwd - camBackOffset, visualZ + curH);
-        facilityThree.camera.lookAt(right, fwd + lookAheadOffset, visualZ * 0.4);
+        // 비스듬한 원근 오차 제거: 드론 수직 바로 위에서 직하방(-90°)으로 내려다보아 [빨간원 -> 파란점 -> H사각형] 중심 일치
+        facilityThree.camera.up.set(0, 1, 0);
+        facilityThree.camera.position.set(right, fwd, visualZ + curH);
+        facilityThree.camera.lookAt(right, fwd, 0);
 
         facilityThree.renderer.render(facilityThree.scene, facilityThree.camera);
 
@@ -5933,5 +5948,114 @@ var bindContextMenuItems = function (targetLon, targetLat, isBuilding) {
                 scene.requestRender();
             };
         }
+    }
+};
+
+// =========================================================================
+// 카메라 시선방향 정밀 휠 줌(±2.5m) + 더블클릭 시 홈카드 복귀 버튼 직접 실행
+// =========================================================================
+window.initPortCameraBoundsAndZoomLimit = function () {
+    if (typeof ws3d === "undefined" || !ws3d || !ws3d.viewer) return;
+    const viewer = ws3d.viewer;
+    const ctrl = viewer.scene.screenSpaceCameraController;
+    const mapHost = document.getElementById("vmap") || viewer.scene.canvas;
+    if (!mapHost) return;
+
+    // 1) VWorld/Cesium 기본 지수형 휠 줌 차단
+    ctrl.enableZoom = false;
+
+    const getActivePortCenter = () => {
+        const list = (window.GcsApp && window.GcsApp.state && window.GcsApp.state.waypointList) || window.waypointList || [];
+        const homeNode = list.find(n => n && String(n.id).toLowerCase() === "home");
+        if (!homeNode) return null;
+        const baseLon = parseFloat(homeNode.lon);
+        const baseLat = parseFloat(homeNode.lat);
+        const baseH = parseFloat(homeNode.roofBase) || 0;
+        if (isNaN(baseLon) || isNaN(baseLat)) return null;
+        return { lon: baseLon, lat: baseLat, baseH: baseH };
+    };
+
+    if (mapHost.dataset.customPortZoomBound !== "true") {
+        mapHost.dataset.customPortZoomBound = "true";
+
+        // 2) 시선 방향(directionWC) 그대로 ±2.5m씩 이동 (먼 산 픽셀 오차 및 옆밀림 원천 제거)
+        mapHost.addEventListener("wheel", function (e) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+
+            const port = getActivePortCenter();
+            if (!port) return;
+
+            // 휠 위로(deltaY < 0): 전진(+2.5m 줌인), 휠 아래로(deltaY > 0): 후진(-2.5m 줌아웃)
+            const moveMeters = (e.deltaY < 0) ? 2.5 : -2.5;
+            const stepVec = Cesium.Cartesian3.multiplyByScalar(viewer.camera.directionWC, moveMeters, new Cesium.Cartesian3());
+            const nextCamPos = Cesium.Cartesian3.add(viewer.camera.positionWC, stepVec, new Cesium.Cartesian3());
+
+            const nextCarto = Cesium.Cartographic.fromCartesian(nextCamPos);
+            const nextLon = Cesium.Math.toDegrees(nextCarto.longitude);
+            const nextLat = Cesium.Math.toDegrees(nextCarto.latitude);
+
+            const mPerDegLat = 111320.0;
+            const mPerDegLon = 111320.0 * Math.cos(Cesium.Math.toRadians(port.lat));
+            const horizDist = Math.hypot((nextLon - port.lon) * mPerDegLon, (nextLat - port.lat) * mPerDegLat);
+
+            // 포트 중심 반경 80m 또는 지면 +2.0m ~ +100m 범위를 벗어나면 이동 정지
+            if (horizDist > 80.0 || nextCarto.height < port.baseH + 2.0 || nextCarto.height > port.baseH + 100.0) {
+                return;
+            }
+
+            viewer.camera.setView({
+                destination: nextCamPos,
+                orientation: {
+                    heading: viewer.camera.heading,
+                    pitch: viewer.camera.pitch,
+                    roll: viewer.camera.roll
+                }
+            });
+            viewer.scene.requestRender();
+        }, { passive: false, capture: true });
+
+        // 3) 더블클릭 시 VWorld 기본 더블클릭 회전을 차단하고 [🎯뷰복귀] 시점으로 정확히 안착
+        mapHost.addEventListener("dblclick", function (e) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+
+            // 진행 중인 카메라 애니메이션 즉시 중단
+            if (viewer.camera && viewer.camera._currentFlight) {
+                viewer.camera.cancelFlight();
+            }
+
+            const executeViewRestore = () => {
+                const resetBtn = document.querySelector(".gcs-home-view-reset-btn");
+                if (resetBtn) {
+                    resetBtn.click();
+                    return;
+                }
+
+                const list = (window.GcsApp && window.GcsApp.state && window.GcsApp.state.waypointList) || window.waypointList || [];
+                const homeNode = list.find(n => n && String(n.id).toLowerCase() === "home");
+                if (!homeNode) return;
+
+                const lon = parseFloat(homeNode.lon);
+                const lat = parseFloat(homeNode.lat);
+                const baseH = parseFloat(homeNode.roofBase) || 0;
+                const camH = parseFloat(homeNode.camHeight) || 26;
+                const camP = parseFloat(homeNode.camPitch) || 22;
+                const hdgDeg = parseFloat(homeNode.fixedCourseHeading ?? homeNode.heading_deg) || 0;
+
+                if (!isNaN(lon) && !isNaN(lat) && typeof window.applyCameraViewForPort === "function") {
+                    window.applyCameraViewForPort(lon, lat, baseH, camH, camP, hdgDeg, true);
+                }
+            };
+
+            // 즉시 1회 실행 후, VWorld 기본 더블클릭 잔여 개입이 끝나는 120ms 뒤에 한 번 더 정확히 고정
+            executeViewRestore();
+            setTimeout(executeViewRestore, 120);
+        }, { capture: true });
+    }
+
+    // 4) Cesium 내부 더블클릭 기본 동작 제거
+    if (viewer.cesiumWidget && viewer.cesiumWidget.screenSpaceEventHandler) {
+        viewer.cesiumWidget.screenSpaceEventHandler.removeInputAction(Cesium.ScreenSpaceEventType.LEFT_DOUBLE_CLICK);
     }
 };

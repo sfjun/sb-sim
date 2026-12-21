@@ -1,9 +1,7 @@
 // ==========================================================
 // 🚁 로컬 three.min.js & GLTFLoader.js 순차 로더
 // ==========================================================
-// ==========================================================
-// 🚁 로컬 three.min.js & GLTFLoader.js 순차 로더
-// ==========================================================
+// setup-simul.js 상단 중복 제거 버전
 function loadScriptOnce(src) {
     return new Promise((resolve, reject) => {
         if (document.querySelector(`script[src="${src}"]`)) {
@@ -16,15 +14,6 @@ function loadScriptOnce(src) {
         script.onerror = reject;
         document.head.appendChild(script);
     });
-}
-
-async function ensureThreeAndGltf() {
-    if (typeof THREE === 'undefined') {
-        await loadScriptOnce('/static/legacy_js/three.min.js');
-    }
-    if (!THREE.GLTFLoader) {
-        await loadScriptOnce('/static/legacy_js/GLTFLoader.js');
-    }
 }
 
 async function ensureThreeAndGltf() {
@@ -78,6 +67,108 @@ const PROP_SOURCE_NAMES = [
     'prop-64', 'prop-65', 'prop-66'
 ];
 
+
+// ==========================================================
+// 🗺️ 서창동 실사 정사영상 + DEM 지형 + 3D 건물 로더
+// ==========================================================
+async function loadSedong3DEnvironment(scene) {
+    // 실제 파일이 저장된 정적 경로로 통일
+    const BASE_URL = '/static/download/map/sedong';
+    const MAP_JSON_URL = `${BASE_URL}/sedong_map_data2.json`;
+    const ORTHO_IMG_URL = `${BASE_URL}/sedong_ortho2.jpg`;
+
+    try {
+        const res = await fetch(MAP_JSON_URL);
+        if (!res.ok) throw new Error(`JSON 로드 실패 (${res.status})`);
+        const mapData = await res.json();
+        const { width, depth, cols, rows } = mapData.meta;
+        console.log(`🗺️ 지형 데이터 로드 성공: ${width}m x ${depth}m (${cols}x${rows})`);
+
+        // 1. DEM 지형 메쉬 생성 (최소 2x2 세그먼트 보장)
+        const segX = Math.max(1, cols - 1);
+        const segY = Math.max(1, rows - 1);
+        const terrainGeo = new THREE.PlaneGeometry(width, depth, segX, segY);
+        terrainGeo.rotateX(-Math.PI / 2);
+
+        const posAttr = terrainGeo.attributes.position;
+        if (mapData.dem && mapData.dem.length === posAttr.count) {
+            for (let i = 0; i < posAttr.count; i++) {
+                posAttr.setY(i, mapData.dem[i] || 0);
+            }
+            terrainGeo.computeVertexNormals();
+        }
+
+        // 2. 정사영상 텍스처 로드 (조명 영향 없는 MeshBasicMaterial 사용)
+        const texLoader = new THREE.TextureLoader();
+        const orthoTex = await new Promise((resolve) => {
+            texLoader.load(
+                ORTHO_IMG_URL,
+                (tex) => {
+                    console.log('✅ 정사영상 텍스처 로드 완료');
+                    tex.anisotropy = 8;
+                    resolve(tex);
+                },
+                undefined,
+                (err) => {
+                    console.error('❌ 정사영상 텍스처 로드 실패 (파일 위치 확인):', ORTHO_IMG_URL, err);
+                    resolve(null);
+                }
+            );
+        });
+
+        const terrainMat = orthoTex
+            ? new THREE.MeshBasicMaterial({ map: orthoTex })
+            : new THREE.MeshBasicMaterial({ color: 0x1e293b, wireframe: true }); // 이미지 없을 시 와이어프레임 표시
+
+        const terrainMesh = new THREE.Mesh(terrainGeo, terrainMat);
+        terrainMesh.name = 'Sedong_Terrain';
+        scene.add(terrainMesh);
+
+        // 3. 건물 3D 박스 생성
+        const bldgGroup = new THREE.Group();
+        bldgGroup.name = 'Sedong_Buildings';
+        const bldgMat = new THREE.MeshStandardMaterial({
+            color: 0xe2e8f0,
+            roughness: 0.6,
+            metalness: 0.1
+        });
+
+        (mapData.buildings || []).forEach((b) => {
+            const shape = new THREE.Shape();
+            b.points.forEach(([px, pz], idx) => {
+                if (idx === 0) shape.moveTo(px, -pz);
+                else shape.lineTo(px, -pz);
+            });
+
+            const extrudeGeo = new THREE.ExtrudeGeometry(shape, {
+                depth: b.height,
+                bevelEnabled: false
+            });
+            extrudeGeo.rotateX(-Math.PI / 2);
+
+            const mesh = new THREE.Mesh(extrudeGeo, bldgMat);
+            mesh.position.y = b.baseY;
+            bldgGroup.add(mesh);
+        });
+        scene.add(bldgGroup);
+
+        // 4. 수치지형도 선형 데이터
+        const lineMat = new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.7 });
+        (mapData.lines || []).forEach((pts) => {
+            const vecs = pts.map(([x, y, z]) => new THREE.Vector3(x, y, z));
+            const lineGeo = new THREE.BufferGeometry().setFromPoints(vecs);
+            scene.add(new THREE.Line(lineGeo, lineMat));
+        });
+
+        const centerIdx = Math.floor(rows / 2) * cols + Math.floor(cols / 2);
+        return (mapData.dem && mapData.dem[centerIdx]) ? mapData.dem[centerIdx] : 0;
+    } catch (err) {
+        console.warn('⚠️ 오프라인 지형 로드 실패, 기본 그리드로 대체:', err);
+        const gridHelper = new THREE.GridHelper(30, 30, 0x38bdf8, 0x1e293b);
+        scene.add(gridHelper);
+        return 0;
+    }
+}
 // ==========================================================
 // 🚁 시뮬레이터 초기화 함수
 // ==========================================================
@@ -92,7 +183,7 @@ window.initDroneSimulator = async function () {
     container.querySelectorAll('.sv-3d-part-label').forEach(el => el.remove());
 
     if (simInitialized) {
-        ensureCanvasOverlayUI();
+        // ensureCanvasOverlayUI();
         onSimWindowResize();
         svSelectDronePart(currentSelectedPart);
         return;
@@ -111,7 +202,7 @@ window.initDroneSimulator = async function () {
     simScene = new THREE.Scene();
     simScene.background = new THREE.Color(0x0f172a);
 
-    simCamera = new THREE.PerspectiveCamera(45, width / height, 0.01, 1000);
+    simCamera = new THREE.PerspectiveCamera(45, width / height, 0.1, 5000);
 
     simRenderer = new THREE.WebGLRenderer({ antialias: true });
     simRenderer.setSize(width, height);
@@ -121,19 +212,20 @@ window.initDroneSimulator = async function () {
 
     container.innerHTML = '';
     container.appendChild(simRenderer.domElement);
-    ensureCanvasOverlayUI();
+    // ensureCanvasOverlayUI();
 
     simScene.add(new THREE.AmbientLight(0xffffff, 1.0));
     const dirLight = new THREE.DirectionalLight(0xffffff, 1.3);
     dirLight.position.set(5, 10, 7);
     simScene.add(dirLight);
 
-    const gridHelper = new THREE.GridHelper(6, 12, 0x38bdf8, 0x1e293b);
-    simScene.add(gridHelper);
+    // const gridHelper = new THREE.GridHelper(6, 12, 0x38bdf8, 0x1e293b);
+    const groundY = await loadSedong3DEnvironment(simScene);
+    // simScene.asdd(gridHelper);
 
-    setupMouseControlsAndRaycaster(simRenderer.domElement, simCamera);
+    setupMouseControlsAndRaycaster(simRenderer.domElement, simCamera, groundY);
 
-    const GLB_PATH = '/static/assets/hexa.glb';
+    const GLB_PATH = '/static/assets/hexa-sb-logo.glb';
     if (statusEl) statusEl.textContent = '⏳ drone.glb 로딩 중...';
 
     const loader = new THREE.GLTFLoader();
@@ -142,6 +234,7 @@ window.initDroneSimulator = async function () {
         (gltf) => {
             droneModel = gltf.scene;
             normalizeDroneScale(droneModel);
+            droneModel.position.y += groundY;
             classifyAndTagDroneParts(droneModel);
             simScene.add(droneModel);
 
@@ -179,69 +272,69 @@ window.initDroneSimulator = async function () {
 };
 
 
-// ==========================================================
-// 🖥️ 3D 캔버스 위 오른쪽 영역에 반투명 파라미터 오버레이(HUD) 생성
-// ==========================================================
-function ensureCanvasOverlayUI() {
-    const canvasContainer = document.getElementById('sv-sim-canvas-container');
-    if (!canvasContainer) return;
+// // ==========================================================
+// // 🖥️ 3D 캔버스 위 오른쪽 영역에 반투명 파라미터 오버레이(HUD) 생성
+// // ==========================================================
+// function ensureCanvasOverlayUI() {
+//     const canvasContainer = document.getElementById('sv-sim-canvas-container');
+//     if (!canvasContainer) return;
 
-    canvasContainer.style.position = 'relative';
-    if (canvasContainer.clientHeight < 300) {
-        canvasContainer.style.minHeight = '520px';
-    }
+//     canvasContainer.style.position = 'relative';
+//     if (canvasContainer.clientHeight < 300) {
+//         canvasContainer.style.minHeight = '520px';
+//     }
 
-    const oldQuickBar = document.getElementById('sv-sim-quick-bar');
-    if (oldQuickBar) oldQuickBar.remove();
+//     const oldQuickBar = document.getElementById('sv-sim-quick-bar');
+//     if (oldQuickBar) oldQuickBar.remove();
 
-    if (document.getElementById('sv-sim-overlay-panel')) return;
+//     if (document.getElementById('sv-sim-overlay-panel')) return;
 
-    const overlayPanel = document.createElement('div');
-    overlayPanel.id = 'sv-sim-overlay-panel';
-    overlayPanel.style.cssText = `
-        position: absolute;
-        top: 16px;
-        right: 16px;
-        bottom: 16px;
-        width: 440px;
-        max-width: 48%;
-        z-index: 999;
-        display: flex;
-        flex-direction: column;
-        background: rgba(15, 23, 42, 0.88);
-        backdrop-filter: blur(8px);
-        border: 1px solid #38bdf8;
-        border-radius: 10px;
-        padding: 14px;
-        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
-        overflow: hidden;
-    `;
-    overlayPanel.innerHTML = `
-        <div id="sv-sim-part-tabs" style="display: flex; gap: 5px; flex-wrap: wrap; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid rgba(56, 189, 248, 0.3);">
-            <button class="sv-btn" style="flex:1; padding:6px 6px; font-size:12px; cursor:pointer; white-space:nowrap;" onclick="svSelectDronePart('ALL')">전체</button>
-            <button class="sv-btn" style="flex:1; padding:6px 6px; font-size:12px; cursor:pointer; white-space:nowrap;" onclick="svSelectDronePart('MOTOR')">모터/프롭</button>
-            <button class="sv-btn" style="flex:1; padding:6px 6px; font-size:12px; cursor:pointer; white-space:nowrap;" onclick="svSelectDronePart('BATTERY')">배터리</button>
-            <button class="sv-btn" style="flex:1; padding:6px 6px; font-size:12px; cursor:pointer; white-space:nowrap;" onclick="svSelectDronePart('GPS')">GPS</button>
-            <button class="sv-btn" style="flex:1; padding:6px 6px; font-size:12px; cursor:pointer; white-space:nowrap;" onclick="svSelectDronePart('FC')">FC/자이로</button>
-        </div>
+//     const overlayPanel = document.createElement('div');
+//     overlayPanel.id = 'sv-sim-overlay-panel';
+//     overlayPanel.style.cssText = `
+//         position: absolute;
+//         top: 16px;
+//         right: 16px;
+//         bottom: 16px;
+//         width: 440px;
+//         max-width: 48%;
+//         z-index: 999;
+//         display: flex;
+//         flex-direction: column;
+//         background: rgba(15, 23, 42, 0.88);
+//         backdrop-filter: blur(8px);
+//         border: 1px solid #38bdf8;
+//         border-radius: 10px;
+//         padding: 14px;
+//         box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+//         overflow: hidden;
+//     `;
+//     overlayPanel.innerHTML = `
+//         <div id="sv-sim-part-tabs" style="display: flex; gap: 5px; flex-wrap: wrap; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid rgba(56, 189, 248, 0.3);">
+//             <button class="sv-btn" style="flex:1; padding:6px 6px; font-size:12px; cursor:pointer; white-space:nowrap;" onclick="svSelectDronePart('ALL')">전체</button>
+//             <button class="sv-btn" style="flex:1; padding:6px 6px; font-size:12px; cursor:pointer; white-space:nowrap;" onclick="svSelectDronePart('MOTOR')">모터/프롭</button>
+//             <button class="sv-btn" style="flex:1; padding:6px 6px; font-size:12px; cursor:pointer; white-space:nowrap;" onclick="svSelectDronePart('BATTERY')">배터리</button>
+//             <button class="sv-btn" style="flex:1; padding:6px 6px; font-size:12px; cursor:pointer; white-space:nowrap;" onclick="svSelectDronePart('GPS')">GPS</button>
+//             <button class="sv-btn" style="flex:1; padding:6px 6px; font-size:12px; cursor:pointer; white-space:nowrap;" onclick="svSelectDronePart('FC')">FC/자이로</button>
+//         </div>
 
-        <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid rgba(148, 163, 184, 0.25);">
-            <div>
-                <h3 id="sv-part-title" style="margin: 0; color: #38bdf8; font-size: 1rem;">📦 전체 기체 핵심 파라미터</h3>
-                <span id="sv-part-desc" style="color: #cbd5e1; font-size: 0.78rem;">드론 부위를 클릭하거나 상단 탭을 선택하세요.</span>
-            </div>
-            <button class="sv-btn" style="padding: 4px 8px; font-size: 12px; flex-shrink: 0; cursor:pointer;" onclick="svFetchAndRenderSimParams()">🔄 갱신</button>
-        </div>
+//         <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid rgba(148, 163, 184, 0.25);">
+//             <div>
+//                 <h3 id="sv-part-title" style="margin: 0; color: #38bdf8; font-size: 1rem;">📦 전체 기체 핵심 파라미터</h3>
+//                 <span id="sv-part-desc" style="color: #cbd5e1; font-size: 0.78rem;">드론 부위를 클릭하거나 상단 탭을 선택하세요.</span>
+//             </div>
+//             <button class="sv-btn" style="padding: 4px 8px; font-size: 12px; flex-shrink: 0; cursor:pointer;" onclick="svFetchAndRenderSimParams()">🔄 갱신</button>
+//         </div>
 
-        <div id="sv-part-param-list" style="flex: 1; overflow-y: auto; padding-right: 4px;">
-            <div style="text-align: center; padding: 30px; color: #94a3b8; font-size: 0.85rem;">파라미터를 불러오는 중...</div>
-        </div>
-    `;
-    canvasContainer.appendChild(overlayPanel);
+//         <div id="sv-part-param-list" style="flex: 1; overflow-y: auto; padding-right: 4px;">
+//             <div style="text-align: center; padding: 30px; color: #94a3b8; font-size: 0.85rem;">파라미터를 불러오는 중...</div>
+//         </div>
+//     `;
+//     canvasContainer.appendChild(overlayPanel);
 
-    overlayPanel.addEventListener('mousedown', (e) => e.stopPropagation());
-    overlayPanel.addEventListener('wheel', (e) => e.stopPropagation());
-}
+//     overlayPanel.addEventListener('mousedown', (e) => e.stopPropagation());
+//     overlayPanel.addEventListener('wheel', (e) => e.stopPropagation());
+// }
 
 window.svFetchAndRenderSimParams = async function () {
     if (typeof svFetchParams === 'function') {
@@ -453,7 +546,7 @@ function showPartToast(partName) {
         toastEl.style.cssText = `
             position: absolute;
             top: 18px;
-            left: 28%;
+            left: 50%;
             transform: translateX(-50%) translateY(-8px);
             background: rgba(15, 23, 42, 0.92);
             color: #38bdf8;
@@ -607,40 +700,34 @@ window.svToggleMotorSpin = function () {
 // ==========================================================
 // 🖱️ 마우스 회전/줌 + 호버 하이라이트/토스트 + 클릭 파라미터 연동
 // ==========================================================
-function setupMouseControlsAndRaycaster(domElement, camera) {
+function setupMouseControlsAndRaycaster(domElement, camera, groundY = 0) {
     let isDragging = false;
-    let isPanning = false;
+    let isRotating = false;
     let moved = false;
     let prevX = 0, prevY = 0;
 
-    let radius = 2.8;
+    let radius = 35.0; // 초기 시야 거리
     let theta = Math.PI / 4;
     let phi = Math.PI / 3;
-    const screenOffset = new THREE.Vector2(-0.55, 0.0);
+    const target = new THREE.Vector3(0, groundY || 0, 0);
 
     const raycaster = new THREE.Raycaster();
     const mouse = new THREE.Vector2();
 
     function updateCamera() {
-        phi = Math.max(0.08, Math.min(Math.PI - 0.08, phi));
-        radius = Math.max(0.4, Math.min(25, radius));
+        phi = Math.max(0.08, Math.min(Math.PI / 2 - 0.03, phi));
+        radius = Math.max(0.4, Math.min(450, radius));
 
-        const camPos = new THREE.Vector3(
-            radius * Math.sin(phi) * Math.cos(theta),
-            radius * Math.cos(phi),
-            radius * Math.sin(phi) * Math.sin(theta)
+        const offsetX = radius * Math.sin(phi) * Math.cos(theta);
+        const offsetY = radius * Math.cos(phi);
+        const offsetZ = radius * Math.sin(phi) * Math.sin(theta);
+
+        camera.position.set(
+            target.x + offsetX,
+            target.y + offsetY,
+            target.z + offsetZ
         );
-
-        const forward = camPos.clone().negate().normalize();
-        const right = new THREE.Vector3().crossVectors(forward, new THREE.Vector3(0, 1, 0)).normalize();
-        const up = new THREE.Vector3().crossVectors(right, forward).normalize();
-
-        const panWorld = new THREE.Vector3()
-            .addScaledVector(right, -screenOffset.x)
-            .addScaledVector(up, -screenOffset.y);
-
-        camera.position.copy(camPos).add(panWorld);
-        camera.lookAt(panWorld);
+        camera.lookAt(target);
     }
 
     updateCamera();
@@ -685,15 +772,17 @@ function setupMouseControlsAndRaycaster(domElement, camera) {
         return extractHitInfo(hits);
     }
 
+    // 1. 마우스 누름: 좌클릭 = 맵 밀고 당기기(이동), 우클릭/휠클릭 = 시점 회전
     domElement.addEventListener('mousedown', (e) => {
         isDragging = true;
         moved = false;
         prevX = e.clientX;
         prevY = e.clientY;
-        isPanning = (e.button === 2 || e.button === 1 || (e.button === 0 && e.shiftKey));
-        domElement.style.cursor = isPanning ? 'move' : 'grabbing';
+        isRotating = (e.button === 2 || e.button === 1 || (e.button === 0 && e.ctrlKey));
+        domElement.style.cursor = isRotating ? 'alias' : 'grabbing';
     });
 
+    // 2. 마우스 호버: 드론 부위 강조
     domElement.addEventListener('mousemove', (e) => {
         if (isDragging) return;
 
@@ -719,6 +808,7 @@ function setupMouseControlsAndRaycaster(domElement, camera) {
         }
     });
 
+    // 3. 마우스 드래그: 좌클릭(밀고 당기기) / 우클릭(회전)
     window.addEventListener('mousemove', (e) => {
         if (!isDragging) return;
         const dx = e.clientX - prevX;
@@ -727,21 +817,30 @@ function setupMouseControlsAndRaycaster(domElement, camera) {
         prevX = e.clientX;
         prevY = e.clientY;
 
-        if (isPanning) {
-            const panSpeed = radius * 0.0022;
-            screenOffset.x += dx * panSpeed;
-            screenOffset.y -= dy * panSpeed;
+        if (isRotating) {
+            // 마우스를 왼쪽(dx < 0)으로 드래그 시 화면이 왼쪽(시계방향)으로 회전하도록 부호 변경
+            theta += dx * 0.007;
+            phi -= dy * 0.007;
         } else {
-            theta -= dx * 0.008;
-            phi -= dy * 0.008;
+            // 화면에서 잡은 바닥 지점이 마우스를 그대로 따라오도록 밀고 당기기
+            const panSpeed = radius * 0.0022;
+            const forwardXZ = new THREE.Vector3(-Math.cos(theta), 0, -Math.sin(theta)).normalize();
+            const rightXZ = new THREE.Vector3(Math.sin(theta), 0, -Math.cos(theta)).normalize();
+
+            target.addScaledVector(rightXZ, -dx * panSpeed);
+            target.addScaledVector(forwardXZ, dy * panSpeed);
+
+            // 비행장 끝 모서리까지 제한 없이 이동 가능하도록 넓게 설정
+            target.x = Math.max(-350, Math.min(350, target.x));
+            target.z = Math.max(-350, Math.min(350, target.z));
         }
         updateCamera();
     });
 
+    // 4. 마우스 뗌: 드래그 없이 단순 클릭한 경우만 드론 부위 선택
     window.addEventListener('mouseup', (e) => {
-        if (isDragging && !moved && e.button === 0 && !e.shiftKey && droneModel) {
+        if (isDragging && !moved && e.button === 0 && !e.ctrlKey && droneModel) {
             const hitInfo = raycastDrone(e.clientX, e.clientY);
-            // mouseup 내부: 좌표(hitInfo.point) 대신 메쉬 객체(hitInfo.mesh) 전달
             if (hitInfo) {
                 svSelectDronePart(hitInfo.category, hitInfo.mesh, hitInfo.displayName);
             } else {
@@ -749,26 +848,30 @@ function setupMouseControlsAndRaycaster(domElement, camera) {
             }
         }
         isDragging = false;
-        isPanning = false;
+        isRotating = false;
         domElement.style.cursor = 'grab';
     });
 
+    // 5. 마우스 더블클릭: 중앙 드론 위치로 복귀
     domElement.addEventListener('dblclick', () => {
-        radius = 2.8;
+        radius = 35.0;
         theta = Math.PI / 4;
         phi = Math.PI / 3;
-        screenOffset.set(-0.55, 0.0);
+        target.set(0, groundY || 0, 0);
         updateCamera();
     });
 
+    // 6. 마우스 휠: 거리에 비례해 부드럽게 확대/축소
     domElement.addEventListener('wheel', (e) => {
         e.preventDefault();
-        radius += e.deltaY * 0.0025;
+        const zoomFactor = e.deltaY > 0 ? 1.12 : 0.89;
+        radius *= zoomFactor;
         updateCamera();
     }, { passive: false });
 
     domElement.addEventListener('contextmenu', (e) => e.preventDefault());
 }
+
 
 function normalizeDroneScale(model) {
     const box = new THREE.Box3().setFromObject(model);
