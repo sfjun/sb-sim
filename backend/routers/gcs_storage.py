@@ -42,37 +42,42 @@ def export_ports_to_seed_file():
 
 
 def seed_ports_from_file_if_empty():
-    """새 노트북에서 클론 후 DB의 ports 테이블이 비어 있으면 default_ports.json에서 자동 복원"""
+    """default_ports.json의 포트 중 현재 DB에 없는 항목을 자동 병합 복원"""
     if not os.path.exists(SEED_PORTS_PATH):
         return
 
     try:
+        with open(SEED_PORTS_PATH, "r", encoding="utf-8") as f:
+            grouped = json.load(f)
+
+        if not isinstance(grouped, dict):
+            return
+
         with get_db() as conn:
-            cur = conn.execute("SELECT COUNT(*) AS cnt FROM ports").fetchone()
-            if cur and cur["cnt"] > 0:
-                return
-
-            with open(SEED_PORTS_PATH, "r", encoding="utf-8") as f:
-                grouped = json.load(f)
-
-            if not isinstance(grouped, dict):
-                return
+            existing_rows = conn.execute("SELECT id FROM ports").fetchall()
+            existing_ids = {r["id"] for r in existing_rows}
 
             now_str = datetime.now().isoformat()
+            inserted = 0
             for group_id, port_list in grouped.items():
                 if not isinstance(port_list, list):
                     continue
                 for item in port_list:
-                    p_id = str(item.get("id", f"port_{datetime.now().timestamp()}"))
+                    p_id = str(item.get("id", ""))
+                    if not p_id or p_id in existing_ids:
+                        continue
                     p_name = str(item.get("name", "미지정"))
                     is_home = 1 if (item.get("isHomeCard") is True or p_id == "home_unique_slot") else 0
                     conn.execute(
-                        "INSERT OR REPLACE INTO ports (id, group_id, name, is_home_card, payload_json, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+                        "INSERT INTO ports (id, group_id, name, is_home_card, payload_json, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
                         (p_id, group_id, p_name, is_home, json.dumps(item, ensure_ascii=False), now_str)
                     )
+                    inserted += 1
+
+            if inserted > 0:
+                print(f"[GCS Seed] 누락된 포트 {inserted}개 자동 병합 완료")
     except Exception as e:
         print(f"[GCS Seed] 초기 시드 데이터 로드 오류: {e}")
-
 
 def init_db():
     with get_db() as conn:
