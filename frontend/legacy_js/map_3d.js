@@ -438,72 +438,81 @@ window.gcsLastSaved3DCameraState = window.gcsLastSaved3DCameraState || {
 };
 window.isGcsCameraCurrently2D = false;
 
-window.gcsInitializeCoreEngineDoubleClickToggle = function () {
-    if (typeof ws3d === "undefined" || !ws3d || !ws3d.viewer) return;
-    var scene = ws3d.viewer.scene;
+// window.gcsInitializeCoreEngineDoubleClickToggle = function () {
+//     if (typeof ws3d === "undefined" || !ws3d || !ws3d.viewer) return;
+//     var scene = ws3d.viewer.scene;
 
+//     if (window.gcsEngineLevelDoubleClickEventHandler) {
+//         window.gcsEngineLevelDoubleClickEventHandler.destroy();
+//     }
+
+//     window.gcsEngineLevelDoubleClickEventHandler = new Cesium.ScreenSpaceEventHandler(scene.canvas);
+//     window.gcsEngineLevelDoubleClickEventHandler.setInputAction(function (dbClickEvent) {
+//         if (!dbClickEvent.position) return;
+
+//         // 더블클릭 2D/3D 시점 토글 시 수동/자동 카메라 잠금 즉시 해제
+//         if (typeof window.releaseGcsCameraAndManualLock === "function") {
+//             window.releaseGcsCameraAndManualLock();
+//         }
+
+//         var camera = ws3d.viewer.camera;
+//         var pickedCartesian = scene.pickPosition(dbClickEvent.position);
+//         if (!Cesium.defined(pickedCartesian)) {
+//             var ray = camera.getPickRay(dbClickEvent.position);
+//             pickedCartesian = scene.globe.pick(ray, scene);
+//         }
+//         if (!Cesium.defined(pickedCartesian)) {
+//             var canvas = scene.canvas;
+//             var centerRay = camera.getPickRay(new Cesium.Cartesian2(canvas.clientWidth / 2, canvas.clientHeight / 2));
+//             pickedCartesian = scene.globe.pick(centerRay, scene);
+//         }
+//         if (!Cesium.defined(pickedCartesian)) return;
+
+//         var carto = Cesium.Cartographic.fromCartesian(pickedCartesian);
+//         var clickLon = Cesium.Math.toDegrees(carto.longitude);
+//         var clickLat = Cesium.Math.toDegrees(carto.latitude);
+//         var clickHeight = carto.height;
+
+//         camera.lookAtTransform(Cesium.Matrix4.IDENTITY);
+//         var currentCameraHeight = camera.positionCartographic.height;
+//         var relativeFlightHeight = currentCameraHeight - clickHeight;
+//         if (relativeFlightHeight < 50) relativeFlightHeight = 250.0;
+
+//         var currentHeading = camera.heading;
+
+//         if (window.isGcsCameraCurrently2D === false) {
+//             window.gcsLastSaved3DCameraState.height = currentCameraHeight;
+//             window.gcsLastSaved3DCameraState.heading = currentHeading;
+//             window.isGcsCameraCurrently2D = true;
+
+//             camera.flyTo({
+//                 destination: Cesium.Cartesian3.fromDegrees(clickLon, clickLat, currentCameraHeight),
+//                 orientation: {
+//                     heading: currentHeading,
+//                     pitch: Cesium.Math.toRadians(-90.0),
+//                     roll: 0.0
+//                 },
+//                 duration: 0.4
+//             });
+//         } else {
+//             window.isGcsCameraCurrently2D = false;
+//             var targetLookCenter = Cesium.Cartesian3.fromDegrees(clickLon, clickLat, clickHeight);
+//             camera.lookAt(
+//                 targetLookCenter,
+//                 new Cesium.HeadingPitchRange(currentHeading, Cesium.Math.toRadians(-45.0), relativeFlightHeight)
+//             );
+//             camera.lookAtTransform(Cesium.Matrix4.IDENTITY);
+//         }
+//     }, Cesium.ScreenSpaceEventType.LEFT_DOUBLE_CLICK);
+// };
+
+
+window.gcsInitializeCoreEngineDoubleClickToggle = function () {
+    // 구형 클릭 지점 기준 lookAt 회전 비활성화 (축 뒤틀림 원인 제거)
     if (window.gcsEngineLevelDoubleClickEventHandler) {
         window.gcsEngineLevelDoubleClickEventHandler.destroy();
+        window.gcsEngineLevelDoubleClickEventHandler = null;
     }
-
-    window.gcsEngineLevelDoubleClickEventHandler = new Cesium.ScreenSpaceEventHandler(scene.canvas);
-    window.gcsEngineLevelDoubleClickEventHandler.setInputAction(function (dbClickEvent) {
-        if (!dbClickEvent.position) return;
-
-        // 더블클릭 2D/3D 시점 토글 시 수동/자동 카메라 잠금 즉시 해제
-        if (typeof window.releaseGcsCameraAndManualLock === "function") {
-            window.releaseGcsCameraAndManualLock();
-        }
-
-        var camera = ws3d.viewer.camera;
-        var pickedCartesian = scene.pickPosition(dbClickEvent.position);
-        if (!Cesium.defined(pickedCartesian)) {
-            var ray = camera.getPickRay(dbClickEvent.position);
-            pickedCartesian = scene.globe.pick(ray, scene);
-        }
-        if (!Cesium.defined(pickedCartesian)) {
-            var canvas = scene.canvas;
-            var centerRay = camera.getPickRay(new Cesium.Cartesian2(canvas.clientWidth / 2, canvas.clientHeight / 2));
-            pickedCartesian = scene.globe.pick(centerRay, scene);
-        }
-        if (!Cesium.defined(pickedCartesian)) return;
-
-        var carto = Cesium.Cartographic.fromCartesian(pickedCartesian);
-        var clickLon = Cesium.Math.toDegrees(carto.longitude);
-        var clickLat = Cesium.Math.toDegrees(carto.latitude);
-        var clickHeight = carto.height;
-
-        camera.lookAtTransform(Cesium.Matrix4.IDENTITY);
-        var currentCameraHeight = camera.positionCartographic.height;
-        var relativeFlightHeight = currentCameraHeight - clickHeight;
-        if (relativeFlightHeight < 50) relativeFlightHeight = 250.0;
-
-        var currentHeading = camera.heading;
-
-        if (window.isGcsCameraCurrently2D === false) {
-            window.gcsLastSaved3DCameraState.height = currentCameraHeight;
-            window.gcsLastSaved3DCameraState.heading = currentHeading;
-            window.isGcsCameraCurrently2D = true;
-
-            camera.flyTo({
-                destination: Cesium.Cartesian3.fromDegrees(clickLon, clickLat, currentCameraHeight),
-                orientation: {
-                    heading: currentHeading,
-                    pitch: Cesium.Math.toRadians(-90.0),
-                    roll: 0.0
-                },
-                duration: 0.4
-            });
-        } else {
-            window.isGcsCameraCurrently2D = false;
-            var targetLookCenter = Cesium.Cartesian3.fromDegrees(clickLon, clickLat, clickHeight);
-            camera.lookAt(
-                targetLookCenter,
-                new Cesium.HeadingPitchRange(currentHeading, Cesium.Math.toRadians(-45.0), relativeFlightHeight)
-            );
-            camera.lookAtTransform(Cesium.Matrix4.IDENTITY);
-        }
-    }, Cesium.ScreenSpaceEventType.LEFT_DOUBLE_CLICK);
 };
 
 window.addEventListener("load", function () {
@@ -3796,6 +3805,40 @@ window.gcsInjectMasterLayoutCssShield = function () {
 };
 
 
+// // 1. HUD 창 X 버튼 닫기 & 복원
+// window.closeGcsHudPanelWithLayoutRestore = function () {
+//     if (window.isGcsLayoutSwapped) {
+//         window.switchGcsMainWindowAndHud(false);
+//     }
+//     var hudContainer = document.getElementById("gcs_internal_hud_container");
+//     if (hudContainer) {
+//         hudContainer.style.setProperty("display", "none", "important");
+//     }
+//     document.querySelectorAll('input[type="checkbox"]').forEach(function (cb) {
+//         var labelTxt = cb.parentElement ? cb.parentElement.innerText : "";
+//         if (labelTxt.indexOf("HUD") !== -1) cb.checked = false;
+//     });
+//     if (typeof window.updateSitlToggleButtonsUI === "function") {
+//         window.updateSitlToggleButtonsUI();
+//     }
+// };
+
+// // 2. HUD 체크박스 토글 (비행 무관 항상 표시)
+// window.toggleGcsHudVisibility = function (isChecked) {
+//     var hudContainer = document.getElementById("gcs_internal_hud_container");
+//     hudContainer.style.setProperty("display", "flex", "important");
+//     if (!hudContainer) return;
+//     if (isChecked) {
+//         hudContainer.style.display = "block";
+//         window.switchGcsMainWindowAndHud(false);
+//     } else {
+//         window.closeGcsHudPanelWithLayoutRestore();
+//     }
+//     window.updateSitlToggleButtonsUI();
+// };
+
+window.isGcsHudCollapsed = false;
+
 // 1. HUD 창 X 버튼 닫기 & 복원
 window.closeGcsHudPanelWithLayoutRestore = function () {
     if (window.isGcsLayoutSwapped) {
@@ -3807,28 +3850,32 @@ window.closeGcsHudPanelWithLayoutRestore = function () {
     }
     document.querySelectorAll('input[type="checkbox"]').forEach(function (cb) {
         var labelTxt = cb.parentElement ? cb.parentElement.innerText : "";
-        if (labelTxt.indexOf("HUD") !== -1) cb.checked = false;
+        if (cb.id === "chk-left-hud-view" || cb.id === "gcs_hud_use_toggle" || labelTxt.indexOf("HUD") !== -1) {
+            cb.checked = false;
+        }
     });
     if (typeof window.updateSitlToggleButtonsUI === "function") {
         window.updateSitlToggleButtonsUI();
     }
 };
 
-// 2. HUD 체크박스 토글 (비행 무관 항상 표시)
+// 2. HUD 체크박스 토글 (중복 제거 및 무조건 펼쳐진 255px 상태로 오픈)
 window.toggleGcsHudVisibility = function (isChecked) {
     var hudContainer = document.getElementById("gcs_internal_hud_container");
-    hudContainer.style.setProperty("display", "flex", "important");
     if (!hudContainer) return;
+
     if (isChecked) {
-        hudContainer.style.display = "block";
-        window.switchGcsMainWindowAndHud(false);
+        window.isGcsHudCollapsed = false;
+        window.gcsHudUserDragged = false;
+        hudContainer.style.setProperty("display", "flex", "important");
+        window.switchGcsMainWindowAndHud(Boolean(window.isGcsLayoutSwapped));
     } else {
         window.closeGcsHudPanelWithLayoutRestore();
     }
-    window.updateSitlToggleButtonsUI();
+    if (typeof window.updateSitlToggleButtonsUI === "function") {
+        window.updateSitlToggleButtonsUI();
+    }
 };
-
-
 
 
 
@@ -5057,22 +5104,57 @@ window.updateSitlToggleButtonsUI = function () {
             window._gcsManualPoseRef.active
         );
 
-        // 4) 3D 자율비행 시작 시: 좌측 패널 자동 접힘 + HUD 활성화
+        // // 4) 3D 자율비행 시작 시: 좌측 패널 자동 접힘 + HUD 활성화
+        // if (isAuto && !wasAuto) {
+        //     wasAuto = true;
+        //     window.closeLeftControlPanelOnAuto();
+        //     var hud = document.getElementById("gcs_internal_hud_container");
+        //     if (hud) hud.style.setProperty("display", "flex", "important");
+        //     if (typeof window.updateSitlToggleButtonsUI === "function") window.updateSitlToggleButtonsUI();
+        // } else if (!isAuto) {
+        //     wasAuto = false;
+        // }
+
+        // // 5) 수동조종 전환 시: HUD 활성화 + 가상조종기 자동 호출
+        // if (isManual && !wasManual) {
+        //     wasManual = true;
+        //     var hudM = document.getElementById("gcs_internal_hud_container");
+        //     if (hudM) hudM.style.setProperty("display", "flex", "important");
+        //     if (typeof window.toggleVirtualGamepadPanel === "function") window.toggleVirtualGamepadPanel(true);
+        // } else if (!isManual) {
+        //     wasManual = false;
+        // }
+
+        // 4) 3D 자율비행 시작 시: 좌측 패널 자동 접힘 + HUD 펼쳐진 상태로 오픈
         if (isAuto && !wasAuto) {
             wasAuto = true;
             window.closeLeftControlPanelOnAuto();
+            window.isGcsHudCollapsed = false;
+            window.gcsHudUserDragged = false;
             var hud = document.getElementById("gcs_internal_hud_container");
-            if (hud) hud.style.setProperty("display", "flex", "important");
+            if (hud) {
+                hud.style.setProperty("display", "flex", "important");
+                if (typeof window.switchGcsMainWindowAndHud === "function") {
+                    window.switchGcsMainWindowAndHud(Boolean(window.isGcsLayoutSwapped));
+                }
+            }
             if (typeof window.updateSitlToggleButtonsUI === "function") window.updateSitlToggleButtonsUI();
         } else if (!isAuto) {
             wasAuto = false;
         }
 
-        // 5) 수동조종 전환 시: HUD 활성화 + 가상조종기 자동 호출
+        // 5) 수동조종 전환 시: HUD 펼쳐진 상태로 오픈 + 가상조종기 자동 호출
         if (isManual && !wasManual) {
             wasManual = true;
+            window.isGcsHudCollapsed = false;
+            window.gcsHudUserDragged = false;
             var hudM = document.getElementById("gcs_internal_hud_container");
-            if (hudM) hudM.style.setProperty("display", "flex", "important");
+            if (hudM) {
+                hudM.style.setProperty("display", "flex", "important");
+                if (typeof window.switchGcsMainWindowAndHud === "function") {
+                    window.switchGcsMainWindowAndHud(Boolean(window.isGcsLayoutSwapped));
+                }
+            }
             if (typeof window.toggleVirtualGamepadPanel === "function") window.toggleVirtualGamepadPanel(true);
         } else if (!isManual) {
             wasManual = false;
@@ -5961,13 +6043,17 @@ window.initPortCameraBoundsAndZoomLimit = function () {
     const mapHost = document.getElementById("vmap") || viewer.scene.canvas;
     if (!mapHost) return;
 
-    // 1) VWorld/Cesium 기본 지수형 휠 줌 차단
-    ctrl.enableZoom = false;
-
+    // 현재 활성화된 카드(홈카드 또는 라인카드) 조회 — 둘 다 없으면 null 반환
     const getActivePortCenter = () => {
+        const lineSelect = document.getElementById("drone-line-select");
+        const hasSavedOption = Boolean(lineSelect && lineSelect.options && lineSelect.options.length > 0 && lineSelect.value);
         const list = (window.GcsApp && window.GcsApp.state && window.GcsApp.state.waypointList) || window.waypointList || [];
         const homeNode = list.find(n => n && String(n.id).toLowerCase() === "home");
+
+        // 저장된 포트(홈/라인)도 없고 현재 편집 중인 카드도 없으면 자유 탐색 모드
+        if (!hasSavedOption && !homeNode) return null;
         if (!homeNode) return null;
+
         const baseLon = parseFloat(homeNode.lon);
         const baseLat = parseFloat(homeNode.lat);
         const baseH = parseFloat(homeNode.roofBase) || 0;
@@ -5978,15 +6064,18 @@ window.initPortCameraBoundsAndZoomLimit = function () {
     if (mapHost.dataset.customPortZoomBound !== "true") {
         mapHost.dataset.customPortZoomBound = "true";
 
-        // 2) 시선 방향(directionWC) 그대로 ±2.5m씩 이동 (먼 산 픽셀 오차 및 옆밀림 원천 제거)
+        // 1) 마우스 휠: 홈카드·라인카드가 있을 때만 반경 80m·고도 제한, 없으면 자유 줌 허용
         mapHost.addEventListener("wheel", function (e) {
+            const port = getActivePortCenter();
+            if (!port) {
+                ctrl.enableZoom = true;
+                return; // 카드가 없으면 기본 VWorld 휠 줌 자유 허용
+            }
+
+            ctrl.enableZoom = false;
             e.preventDefault();
             e.stopImmediatePropagation();
 
-            const port = getActivePortCenter();
-            if (!port) return;
-
-            // 휠 위로(deltaY < 0): 전진(+2.5m 줌인), 휠 아래로(deltaY > 0): 후진(-2.5m 줌아웃)
             const moveMeters = (e.deltaY < 0) ? 2.5 : -2.5;
             const stepVec = Cesium.Cartesian3.multiplyByScalar(viewer.camera.directionWC, moveMeters, new Cesium.Cartesian3());
             const nextCamPos = Cesium.Cartesian3.add(viewer.camera.positionWC, stepVec, new Cesium.Cartesian3());
@@ -5999,7 +6088,6 @@ window.initPortCameraBoundsAndZoomLimit = function () {
             const mPerDegLon = 111320.0 * Math.cos(Cesium.Math.toRadians(port.lat));
             const horizDist = Math.hypot((nextLon - port.lon) * mPerDegLon, (nextLat - port.lat) * mPerDegLat);
 
-            // 포트 중심 반경 80m 또는 지면 +2.0m ~ +100m 범위를 벗어나면 이동 정지
             if (horizDist > 80.0 || nextCarto.height < port.baseH + 2.0 || nextCarto.height > port.baseH + 100.0) {
                 return;
             }
@@ -6015,46 +6103,58 @@ window.initPortCameraBoundsAndZoomLimit = function () {
             viewer.scene.requestRender();
         }, { passive: false, capture: true });
 
-        // 3) 더블클릭 시 VWorld 기본 더블클릭 회전을 차단하고 [🎯뷰복귀] 시점으로 정확히 안착
-        mapHost.addEventListener("dblclick", function (e) {
+        // 2) 더블클릭: 홈카드·라인카드가 있을 때만 저장된 원본 축으로 복귀, 없으면 자유 탐색 유지
+        const handleLockedDoubleClick = function (e) {
+            const port = getActivePortCenter();
+            if (!port) return;
+
             e.preventDefault();
             e.stopImmediatePropagation();
 
-            // 진행 중인 카메라 애니메이션 즉시 중단
             if (viewer.camera && viewer.camera._currentFlight) {
                 viewer.camera.cancelFlight();
             }
 
-            const executeViewRestore = () => {
-                const resetBtn = document.querySelector(".gcs-home-view-reset-btn");
-                if (resetBtn) {
-                    resetBtn.click();
-                    return;
-                }
+            const snap = window._gcsImmutablePortCam;
+            if (snap && !isNaN(snap.cam_lon) && !isNaN(snap.cam_lat) && !isNaN(snap.cam_alt)) {
+                const finalPitch = (!isNaN(snap.cam_pitch_deg) && snap.cam_pitch_deg < 0)
+                    ? snap.cam_pitch_deg
+                    : -Math.abs(snap.camP || 26);
+                const finalHdg = !isNaN(snap.cam_heading_deg) ? snap.cam_heading_deg : (snap.headingDeg || 0);
 
-                const list = (window.GcsApp && window.GcsApp.state && window.GcsApp.state.waypointList) || window.waypointList || [];
-                const homeNode = list.find(n => n && String(n.id).toLowerCase() === "home");
-                if (!homeNode) return;
+                const applyLockedView = () => {
+                    if (viewer.camera._currentFlight) viewer.camera.cancelFlight();
+                    viewer.camera.lookAtTransform(Cesium.Matrix4.IDENTITY);
+                    viewer.camera.setView({
+                        destination: Cesium.Cartesian3.fromDegrees(snap.cam_lon, snap.cam_lat, snap.cam_alt),
+                        orientation: {
+                            heading: Cesium.Math.toRadians(finalHdg),
+                            pitch: Cesium.Math.toRadians(finalPitch),
+                            roll: 0.0
+                        }
+                    });
+                    viewer.scene.requestRender();
+                };
 
-                const lon = parseFloat(homeNode.lon);
-                const lat = parseFloat(homeNode.lat);
-                const baseH = parseFloat(homeNode.roofBase) || 0;
-                const camH = parseFloat(homeNode.camHeight) || 26;
-                const camP = parseFloat(homeNode.camPitch) || 22;
-                const hdgDeg = parseFloat(homeNode.fixedCourseHeading ?? homeNode.heading_deg) || 0;
+                applyLockedView();
+                requestAnimationFrame(applyLockedView);
+                setTimeout(applyLockedView, 80);
+                setTimeout(applyLockedView, 200);
+                return;
+            }
 
-                if (!isNaN(lon) && !isNaN(lat) && typeof window.applyCameraViewForPort === "function") {
-                    window.applyCameraViewForPort(lon, lat, baseH, camH, camP, hdgDeg, true);
-                }
-            };
+            const lineSelect = document.getElementById("drone-line-select");
+            if (lineSelect && lineSelect.value && typeof window.onSelectDroneLine === "function") {
+                window.onSelectDroneLine(lineSelect.value);
+            }
+        };
 
-            // 즉시 1회 실행 후, VWorld 기본 더블클릭 잔여 개입이 끝나는 120ms 뒤에 한 번 더 정확히 고정
-            executeViewRestore();
-            setTimeout(executeViewRestore, 120);
-        }, { capture: true });
+        mapHost.addEventListener("dblclick", handleLockedDoubleClick, { capture: true });
+        if (viewer.scene && viewer.scene.canvas) {
+            viewer.scene.canvas.addEventListener("dblclick", handleLockedDoubleClick, { capture: true });
+        }
     }
 
-    // 4) Cesium 내부 더블클릭 기본 동작 제거
     if (viewer.cesiumWidget && viewer.cesiumWidget.screenSpaceEventHandler) {
         viewer.cesiumWidget.screenSpaceEventHandler.removeInputAction(Cesium.ScreenSpaceEventType.LEFT_DOUBLE_CLICK);
     }

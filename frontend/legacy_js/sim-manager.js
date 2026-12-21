@@ -188,11 +188,14 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     }
 
-    // 초기 부팅 시 select 요소가 렌더링된 직후 서버 DB에서 세동드론 홈카드 로드
-    setTimeout(() => {
-        const curGroup = (groupSelect && groupSelect.value) ? groupSelect.value : 'sejong';
-        window.fetchAndApplyPortsFromServer(curGroup);
-    }, 150);
+    // // 초기 부팅 시 select 요소가 렌더링된 직후 서버 DB에서 세동드론 홈카드 로드
+    // setTimeout(() => {
+    //     const curGroup = (groupSelect && groupSelect.value) ? groupSelect.value : 'sejong';
+    //     window.fetchAndApplyPortsFromServer(curGroup);
+    // }, 150);
+
+    window.fetchAndApplyPortsFromServer();
+
 });
 
 // 페이지 초기 로딩 시 서버에서 포트 목록을 먼저 가져와 localStorage 갱신
@@ -358,40 +361,51 @@ window.restoreSavedPortCameraView = function (instant = false) {
     const ports = loadSavedPorts();
     const lineSelect = document.getElementById('drone-line-select');
     const activeId = (lineSelect && lineSelect.value) ? lineSelect.value : (homeNode ? homeNode.portId : "");
-    const savedPort = ports.find(p => p.id === activeId) || (homeNode ? ports.find(p => p.name === homeNode.portName) : null);
 
-    const snap = (homeNode && homeNode.exactCam) ? homeNode.exactCam : (savedPort && savedPort.exactCam ? savedPort.exactCam : null);
-    if (!snap || isNaN(snap.lon) || isNaN(snap.lat) || isNaN(snap.alt)) return;
+    // 오직 저장된 카드(savedPort)의 원본 데이터만 조회
+    const savedPort = ports.find(p => p.id === activeId) || (homeNode ? ports.find(p => p.name === homeNode.portName) : null);
+    if (!savedPort) return;
+
+    const camLon = parseFloat(savedPort.cam_lon ?? savedPort.exactCam?.lon);
+    const camLat = parseFloat(savedPort.cam_lat ?? savedPort.exactCam?.lat);
+    const camAlt = parseFloat(savedPort.cam_alt ?? savedPort.exactCam?.alt);
+    const camHdg = parseFloat(savedPort.cam_heading_deg ?? savedPort.exactCam?.headingDeg ?? savedPort.heading_deg ?? 0);
+    const rawPitch = parseFloat(savedPort.cam_pitch_deg ?? savedPort.exactCam?.pitchDeg ?? -Math.abs(savedPort.camPitch || 26));
+    const camPitch = (!isNaN(rawPitch) && rawPitch < 0) ? rawPitch : -Math.abs(rawPitch || 26);
+
+    // 땅에 그려진 시설배치도 방위각도 저장된 카드 값으로 재동기화
+    const groundHdg = parseFloat(savedPort.heading_deg) || 0;
+    if (homeNode) {
+        homeNode.heading_deg = groundHdg;
+        homeNode.fixedCourseHeading = groundHdg;
+        if (typeof window.rebuildGcsPipelineAndLabels === "function") {
+            window.rebuildGcsPipelineAndLabels();
+        }
+    }
+
+    if (isNaN(camLon) || isNaN(camLat) || isNaN(camAlt)) return;
 
     const viewer = ws3d.viewer;
     _isAdjustingPortCamByUI = true;
     clearTimeout(_camLockReleaseTimer);
 
-    if (viewer.camera._currentFlight) viewer.camera.cancelFlight();
-    viewer.camera.lookAtTransform(Cesium.Matrix4.IDENTITY);
-
-    const dest = Cesium.Cartesian3.fromDegrees(parseFloat(snap.lon), parseFloat(snap.lat), parseFloat(snap.alt));
-    const hdgRad = (snap.headingDeg !== undefined)
-        ? Cesium.Math.toRadians(parseFloat(snap.headingDeg))
-        : (snap.heading !== undefined ? parseFloat(snap.heading) : 0);
-    const pitchRad = (snap.pitchDeg !== undefined)
-        ? Cesium.Math.toRadians(parseFloat(snap.pitchDeg))
-        : (snap.pitch !== undefined ? parseFloat(snap.pitch) : Cesium.Math.toRadians(-15));
-
-    const ori = { heading: hdgRad, pitch: pitchRad, roll: 0.0 };
-
-    if (instant) {
-        viewer.camera.setView({ destination: dest, orientation: ori });
-        _camLockReleaseTimer = setTimeout(() => { _isAdjustingPortCamByUI = false; }, 350);
-    } else {
-        viewer.camera.flyTo({
-            destination: dest,
-            orientation: ori,
-            duration: 0.5,
-            complete: () => { _camLockReleaseTimer = setTimeout(() => { _isAdjustingPortCamByUI = false; }, 200); },
-            cancel: () => { _isAdjustingPortCamByUI = false; }
+    const applySavedCardView = () => {
+        if (viewer.camera._currentFlight) viewer.camera.cancelFlight();
+        viewer.camera.lookAtTransform(Cesium.Matrix4.IDENTITY);
+        viewer.camera.setView({
+            destination: Cesium.Cartesian3.fromDegrees(camLon, camLat, camAlt),
+            orientation: {
+                heading: Cesium.Math.toRadians(camHdg),
+                pitch: Cesium.Math.toRadians(camPitch),
+                roll: 0.0
+            }
         });
-    }
+        viewer.scene.requestRender();
+    };
+
+    applySavedCardView();
+    setTimeout(applySavedCardView, 80);
+    _camLockReleaseTimer = setTimeout(() => { _isAdjustingPortCamByUI = false; }, 250);
 };
 
 
@@ -443,22 +457,28 @@ window.adjustPortCamera = function (type, delta, directValue) {
 
     // 버튼 조절 시에는 계산된 새 구도로 즉시 이동 후, 갱신된 실제 카메라 3D 좌표를 exactCam에 반영
     const baseH = parseFloat(homeNode.roofBase) || 0;
+
+    // ▼ 1) 여기에 delete 3줄을 추가 (기존 저장된 좌표로 고정되는 현상 해제)
+    delete homeNode.cam_lon;
+    delete homeNode.cam_lat;
+    delete homeNode.cam_alt;
+
     window.applyCameraViewForPort(parseFloat(homeNode.lon), parseFloat(homeNode.lat), baseH, newH, newP, newHdg, true, null);
 
-    // 현재 3D 뷰어 카메라의 실제 위치와 각도를 그대로 기록 (역산 오차 0%)
+    // ▼ 기존 portPayload.cam_lon = ... 부분을 아래처럼 homeNode로 교체하세요!
     if (typeof ws3d !== "undefined" && ws3d && ws3d.viewer && ws3d.viewer.camera) {
         const cam = ws3d.viewer.camera;
         const cCarto = cam.positionCartographic;
         if (cCarto) {
-            portPayload.cam_lon = Number(Cesium.Math.toDegrees(cCarto.longitude).toFixed(7));
-            portPayload.cam_lat = Number(Cesium.Math.toDegrees(cCarto.latitude).toFixed(7));
-            portPayload.cam_alt = Number(cCarto.height.toFixed(2));
-            portPayload.cam_heading_deg = Number((((Cesium.Math.toDegrees(cam.heading) % 360) + 360) % 360).toFixed(2));
-            portPayload.cam_pitch_deg = Number(Cesium.Math.toDegrees(cam.pitch).toFixed(2));
+            homeNode.cam_lon = Number(Cesium.Math.toDegrees(cCarto.longitude).toFixed(7));
+            homeNode.cam_lat = Number(Cesium.Math.toDegrees(cCarto.latitude).toFixed(7));
+            homeNode.cam_alt = Number(cCarto.height.toFixed(2));
+            homeNode.cam_heading_deg = Number((((Cesium.Math.toDegrees(cam.heading) % 360) + 360) % 360).toFixed(2));
+            homeNode.cam_pitch_deg = Number(Cesium.Math.toDegrees(cam.pitch).toFixed(2));
         }
     }
-
 };
+
 (function bindLiveCameraSyncToPortCard() {
     if (typeof ws3d === "undefined" || !ws3d || !ws3d.viewer || !ws3d.viewer.camera) {
         setTimeout(bindLiveCameraSyncToPortCard, 300);
@@ -471,35 +491,19 @@ window.adjustPortCamera = function (type, delta, directValue) {
 
         const hInput = document.getElementById('gcs_port_cam_height');
         const pInput = document.getElementById('gcs_port_cam_pitch');
-        const hdgInput = document.getElementById('gcs_port_cam_heading');
-        const hdgDirEl = document.getElementById('gcs_port_heading_dir');
-        if (!hInput && !pInput && !hdgInput) return;
+        if (!hInput && !pInput) return;
 
         const liveH = window.getCurrentVWorldCamHeight();
         const liveP = window.getCurrentVWorldCamPitch();
-        const liveHdg = window.getCurrentVWorldCamHeading();
 
         if (hInput && document.activeElement !== hInput) hInput.value = liveH;
         if (pInput && document.activeElement !== pInput) pInput.value = liveP;
-        if (hdgInput && document.activeElement !== hdgInput) {
-            hdgInput.value = liveHdg;
-            if (hdgDirEl) hdgDirEl.textContent = window.getCompassDirText(liveHdg);
-        }
 
-        // sim-manager.js -> syncCardInputsFromCamera 내부 (homeNode 갱신 부분)
         const list = (window.GcsApp && window.GcsApp.state && window.GcsApp.state.waypointList) || [];
         const homeNode = list.find(n => n && n.id === "Home");
         if (homeNode) {
             homeNode.camHeight = liveH;
             homeNode.camPitch = liveP;
-            homeNode.heading_deg = liveHdg;
-            homeNode.heading_rad = Cesium.Math.toRadians(liveHdg);
-
-            const cPos = ws3d.viewer.camera.positionCartographic;
-            if (cPos) {
-                // sim-manager.js -> adjustPortCamera & syncCardInputsFromCamera 내부
-                homeNode.exactCam = window.captureExactCameraSnapshot();
-            }
         }
     };
 
@@ -508,7 +512,6 @@ window.adjustPortCamera = function (type, delta, directValue) {
     ws3d.viewer.camera.percentageChanged = 0.02;
     ws3d.viewer.camera._isPortCardSyncBound = true;
 
-    // 마우스 휠을 스크롤해 보시고
     if (typeof window.initPortCameraBoundsAndZoomLimit === "function") {
         window.initPortCameraBoundsAndZoomLimit();
     }
@@ -651,6 +654,22 @@ window.onSelectDroneLine = function (portId) {
         exactCam: targetPort.exactCam ? Object.assign({}, targetPort.exactCam) : null
     };
 
+    // // [추가] DB에 저장된 원본 카메라 구도를 불변 스냅샷으로 보존 (마우스 이동 시 덮어쓰기 원천 차단)
+    // window._gcsImmutablePortCam = {
+    //     portId: targetPort.id,
+    //     lon: lon,
+    //     lat: lat,
+    //     baseH: baseH,
+    //     camH: camH,
+    //     camP: camP,
+    //     headingDeg: headingDeg,
+    //     cam_lon: parseFloat(targetPort.cam_lon ?? targetPort.exactCam?.lon),
+    //     cam_lat: parseFloat(targetPort.cam_lat ?? targetPort.exactCam?.lat),
+    //     cam_alt: parseFloat(targetPort.cam_alt ?? targetPort.exactCam?.alt),
+    //     cam_heading_deg: parseFloat(targetPort.cam_heading_deg ?? targetPort.exactCam?.headingDeg ?? headingDeg),
+    //     cam_pitch_deg: parseFloat(targetPort.cam_pitch_deg ?? targetPort.exactCam?.pitchDeg ?? -Math.abs(camP))
+    // };
+
     const foundPort = loadSavedPorts().find(p => p && String(p.id) === String(portId));
     if (foundPort && homeNode) {
         homeNode.cam_lon = foundPort.cam_lon;
@@ -687,63 +706,48 @@ window.onSelectDroneLine = function (portId) {
         isValidExactCam = (distFromPortM <= 500.0);
     }
 
-    if (isValidExactCam) {
-        window.restoreSavedPortCameraView(true);
-    } else {
-        // 저장된 정확한 카메라 스냅샷(cam_lon, cam_lat, cam_alt 또는 exactCam)이 있으면 역산 없이 즉시 직결!
-        if (typeof ws3d !== "undefined" && ws3d && ws3d.viewer && ws3d.viewer.camera) {
-            const viewer = ws3d.viewer;
-            const snapLon = parseFloat(targetPort.cam_lon ?? targetPort.exactCam?.lon);
-            const snapLat = parseFloat(targetPort.cam_lat ?? targetPort.exactCam?.lat);
-            const snapAlt = parseFloat(targetPort.cam_alt ?? targetPort.exactCam?.alt);
-            const snapHdg = parseFloat(targetPort.cam_heading_deg ?? targetPort.exactCam?.heading_deg ?? headingDeg);
-            const snapPitch = parseFloat(targetPort.cam_pitch_deg ?? targetPort.exactCam?.pitch_deg ?? -Math.abs(camP));
+    // [수정] 덮어씌워진 homeNode.exactCam 대신 DB 원본(targetPort) 스냅샷으로 100% 동일 복원
+    if (typeof ws3d !== "undefined" && ws3d && ws3d.viewer && ws3d.viewer.camera) {
+        const viewer = ws3d.viewer;
+        const snapLon = parseFloat(targetPort.cam_lon ?? targetPort.exactCam?.lon);
+        const snapLat = parseFloat(targetPort.cam_lat ?? targetPort.exactCam?.lat);
+        const snapAlt = parseFloat(targetPort.cam_alt ?? targetPort.exactCam?.alt);
+        const snapHdg = parseFloat(targetPort.cam_heading_deg ?? targetPort.exactCam?.headingDeg ?? headingDeg);
+        const rawPitch = parseFloat(targetPort.cam_pitch_deg ?? targetPort.exactCam?.pitchDeg ?? -Math.abs(camP));
+        const snapPitch = (!isNaN(rawPitch) && rawPitch < 0) ? rawPitch : -Math.abs(rawPitch || 26);
 
-            if (!isNaN(snapLon) && !isNaN(snapLat) && !isNaN(snapAlt)) {
-                const applyExactSnap = () => {
-                    if (!ws3d || !ws3d.viewer || !ws3d.viewer.camera) return;
-                    if (ws3d.viewer.camera._currentFlight) ws3d.viewer.camera.cancelFlight();
-                    ws3d.viewer.camera.lookAtTransform(Cesium.Matrix4.IDENTITY);
-                    ws3d.viewer.camera.setView({
-                        destination: Cesium.Cartesian3.fromDegrees(snapLon, snapLat, snapAlt),
-                        orientation: {
-                            heading: Cesium.Math.toRadians(snapHdg || 0),
-                            pitch: Cesium.Math.toRadians(snapPitch < 0 ? snapPitch : -Math.abs(snapPitch || 27)),
-                            roll: 0.0
-                        }
-                    });
-                    ws3d.viewer.scene.requestRender();
-                };
-
-                _isAdjustingPortCamByUI = true;
-                applyExactSnap();
-
-                // VWorld SDK 초기 1.5초 줌아웃(말아 올림) 방지 (사용자 마우스 조작 시 즉시 중단)
-                let userTouched = false;
-                const canvas = viewer.scene.canvas;
-                const onUserTouch = () => { userTouched = true; };
-                canvas.addEventListener("pointerdown", onUserTouch, { once: true });
-                canvas.addEventListener("wheel", onUserTouch, { once: true });
-
-                [250, 650, 1100, 1500].forEach(delay => {
-                    setTimeout(() => {
-                        if (!userTouched) applyExactSnap();
-                        if (delay === 1500) {
-                            _isAdjustingPortCamByUI = false;
-                            canvas.removeEventListener("pointerdown", onUserTouch);
-                            canvas.removeEventListener("wheel", onUserTouch);
-                        }
-                    }, delay);
+        if (!isNaN(snapLon) && !isNaN(snapLat) && !isNaN(snapAlt)) {
+            const applyExactSnap = () => {
+                if (!ws3d || !ws3d.viewer || !ws3d.viewer.camera) return;
+                if (ws3d.viewer.camera._currentFlight) ws3d.viewer.camera.cancelFlight();
+                ws3d.viewer.camera.lookAtTransform(Cesium.Matrix4.IDENTITY);
+                ws3d.viewer.camera.setView({
+                    destination: Cesium.Cartesian3.fromDegrees(snapLon, snapLat, snapAlt),
+                    orientation: {
+                        heading: Cesium.Math.toRadians(snapHdg || 0),
+                        pitch: Cesium.Math.toRadians(snapPitch),
+                        roll: 0.0
+                    }
                 });
-            } else if (typeof applyCameraViewForPort === "function") {
-                applyCameraViewForPort(lon, lat, baseH, camH, camP, headingDeg, Boolean(window._isInitialPortBoot));
-            }
+                ws3d.viewer.scene.requestRender();
+            };
+
+            _isAdjustingPortCamByUI = true;
+            applyExactSnap();
+            [60, 180, 350].forEach(delay => {
+                setTimeout(() => {
+                    applyExactSnap();
+                    if (delay === 350) _isAdjustingPortCamByUI = false;
+                }, delay);
+            });
+        } else if (typeof applyCameraViewForPort === "function") {
+            applyCameraViewForPort(lon, lat, baseH, camH, camP, headingDeg, true);
         }
     }
 };
 
 document.addEventListener("click", function (e) {
-    // ▼▼▼ [여기에 넣어주세요] 0) [🎯뷰복귀] 버튼 클릭 -> Select Box에서 해당 라인을 다시 선택한 것과 동일하게 복귀 ▼▼▼
+    // 0) [🎯뷰복귀] 버튼 클릭 -> 저장된 원본 카드 시점으로 100% 동일하게 복귀
     const resetBtn = e.target.closest(".gcs-home-view-reset-btn");
     if (resetBtn) {
         e.stopImmediatePropagation();
@@ -756,7 +760,6 @@ document.addEventListener("click", function (e) {
         }
         return;
     }
-    // ▲▲▲ 여기까지 ▲▲▲   
 
     // 1) [💾 저장] 버튼 클릭 (홈카드 1장 유니크 보장 + 확인 후 대체 저장)
     const saveBtn = e.target.closest(".gcs-home-save-btn");
@@ -783,8 +786,6 @@ document.addEventListener("click", function (e) {
         const lineSelect = document.getElementById('drone-line-select');
         const selectedPortId = (lineSelect && lineSelect.value) ? lineSelect.value : (homeNode.portId || "");
         const selectedPortObj = ports.find(p => p.id === selectedPortId);
-        // [saveBtn 클릭 핸들러 내부]
-        // 문자열 "홈카드" 비교 제거 -> 오직 우클릭 메뉴 구분자(homeNode.isHomeCard)로만 판단
         const isHomeCardSave = Boolean(homeNode.isHomeCard === true || homeNode.portId === "home_unique_slot");
 
         // 일반 포트 저장 시 기존 포트명 중복 검사 (홈카드 슬롯 제외)
@@ -807,15 +808,15 @@ document.addEventListener("click", function (e) {
             if (!window.confirm(confirmMsg)) {
                 return;
             }
-            // 기존 홈카드 전부 제거 (유니크 보장)
             ports = ports.filter(p => !isHomeCardItem(p));
         }
 
         const camH = hInput ? Math.max(5, Math.round(parseFloat(hInput.value) || 26)) : window.getCurrentVWorldCamHeight();
         const camP = pInput ? Math.max(2, Math.min(89, Math.round(parseFloat(pInput.value) || 10))) : window.getCurrentVWorldCamPitch();
-        const curHeading = hdgInput
-            ? (((Math.round(parseFloat(hdgInput.value) || 0) % 360) + 360) % 360)
-            : window.getCurrentVWorldCamHeading();
+        const rawHdgVal = (hdgInput && !isNaN(parseFloat(hdgInput.value)))
+            ? parseFloat(hdgInput.value)
+            : (homeNode.fixedCourseHeading !== undefined ? parseFloat(homeNode.fixedCourseHeading) : window.getCurrentVWorldCamHeading());
+        const curHeading = ((Number(rawHdgVal.toFixed(2)) % 360) + 360) % 360;
         const baseH = Math.round(parseFloat(homeNode.roofBase) || 0);
 
         const isUpdatingSamePort = (!isHomeCardSave && selectedPortObj && selectedPortObj.name === inputName);
@@ -823,21 +824,6 @@ document.addEventListener("click", function (e) {
             ? "home_unique_slot"
             : (isUpdatingSamePort ? selectedPortObj.id : `port_${Date.now()}`);
 
-        // sim-manager.js -> saveBtn 핸들러 내부
-        let exactCamLon = homeNode.exactCam ? homeNode.exactCam.lon : null;
-        let exactCamLat = homeNode.exactCam ? homeNode.exactCam.lat : null;
-        let exactCamAlt = homeNode.exactCam ? homeNode.exactCam.alt : null;
-
-        if (typeof ws3d !== "undefined" && ws3d && ws3d.viewer && ws3d.viewer.camera) {
-            const cPos = ws3d.viewer.camera.positionCartographic;
-            if (cPos) {
-                exactCamLon = Cesium.Math.toDegrees(cPos.longitude);
-                exactCamLat = Cesium.Math.toDegrees(cPos.latitude);
-                exactCamAlt = cPos.height;
-            }
-        }
-
-        // sim-manager.js -> saveBtn 핸들러 내부
         const exactCamSnapshot = window.captureExactCameraSnapshot() || homeNode.exactCam || null;
 
         const portPayload = {
@@ -867,10 +853,7 @@ document.addEventListener("click", function (e) {
             }
         }
 
-
-
         if (isHomeCardSave) {
-            // 홈카드는 무조건 배열 최상단(0번)에 1장만 삽입
             ports.unshift(portPayload);
         } else if (isUpdatingSamePort) {
             const idx = ports.findIndex(p => p.id === targetId);
@@ -881,12 +864,29 @@ document.addEventListener("click", function (e) {
 
         savePortsToStorage(ports);
 
+        // 저장된 원본 카메라·축 구도를 불변 스냅샷으로 고정
+        window._gcsImmutablePortCam = {
+            portId: targetId,
+            lon: portPayload.lon,
+            lat: portPayload.lat,
+            baseH: portPayload.roofBase,
+            camH: portPayload.camHeight,
+            camP: portPayload.camPitch,
+            headingDeg: portPayload.heading_deg,
+            cam_lon: portPayload.cam_lon,
+            cam_lat: portPayload.cam_lat,
+            cam_alt: portPayload.cam_alt,
+            cam_heading_deg: portPayload.cam_heading_deg,
+            cam_pitch_deg: portPayload.cam_pitch_deg
+        };
+
         homeNode.portId = targetId;
         homeNode.portName = inputName;
         homeNode.isHomeCard = isHomeCardSave;
         homeNode.camHeight = camH;
         homeNode.camPitch = camP;
         homeNode.heading_deg = curHeading;
+        homeNode.fixedCourseHeading = curHeading;
 
         window.updateDroneLineOptions(targetId);
         if (typeof window.renderWaypointListUI === "function") window.renderWaypointListUI();
@@ -897,6 +897,7 @@ document.addEventListener("click", function (e) {
             : (isUpdatingSamePort ? `✅ '${inputName}' 포트 설정이 업데이트되었습니다.` : `✅ 새 포트 '${inputName}'이(가) 추가되었습니다.`));
         return;
     }
+
     // 2) [🗑️ 삭제] 버튼 클릭 (작업 중인 카드만 정확히 삭제, 미저장 작업 시 기존 Select Box 포트 보호)
     const delBtn = e.target.closest(".gcs-home-delete-btn");
     if (delBtn) {
@@ -906,7 +907,6 @@ document.addEventListener("click", function (e) {
         const homeNode = list.find(n => n && n.id === "Home");
         const targetPortId = (homeNode && homeNode.portId) ? homeNode.portId : "";
 
-        // 현재 작업 중인 Home 카드 및 지도의 마커 제거
         if (window.GcsApp && window.GcsApp.state && Array.isArray(window.GcsApp.state.waypointList)) {
             window.GcsApp.state.waypointList = window.GcsApp.state.waypointList.filter(n => n && n.id !== "Home");
             window.waypointList = window.GcsApp.state.waypointList;
@@ -932,6 +932,10 @@ document.addEventListener("click", function (e) {
         const ports = loadSavedPorts().filter(p => p.id !== targetPortId);
         savePortsToStorage(ports);
 
+        if (ports.length === 0) {
+            window._gcsImmutablePortCam = null;
+        }
+
         const nextPortId = ports.length > 0 ? ports[0].id : '';
         window.updateDroneLineOptions(nextPortId);
 
@@ -943,6 +947,8 @@ document.addEventListener("click", function (e) {
         return;
     }
 }, true);
+
+
 if (typeof window.handleLogin !== 'function') {
     window.handleLogin = function () { alert('로그인 창을 호출합니다.'); };
 }
@@ -1540,34 +1546,117 @@ document.addEventListener("DOMContentLoaded", () => {
         return Cesium.Cartographic.fromCartesian(cartesian);
     }
 
+    // function computeScreenVerticalLineHeadingDeg(px, py, centerCarto) {
+    //     if (typeof ws3d === "undefined" || !ws3d || !ws3d.viewer) return 0;
+    //     const viewer = ws3d.viewer;
+    //     const c1 = centerCarto || pickPureGroundCartographic(px, py);
+    //     const c2 = pickPureGroundCartographic(px, Math.max(10, py - 80));
+    //     if (!c1 || !c2) {
+    //         return ((Math.round(Cesium.Math.toDegrees(viewer.camera.heading)) % 360) + 360) % 360;
+    //     }
+    //     const dLon = c2.longitude - c1.longitude;
+    //     const y = Math.sin(dLon) * Math.cos(c2.latitude);
+    //     const x = Math.cos(c1.latitude) * Math.sin(c2.latitude) -
+    //         Math.sin(c1.latitude) * Math.cos(c2.latitude) * Math.cos(dLon);
+    //     const brng = Cesium.Math.toDegrees(Math.atan2(y, x));
+    //     return ((Math.round(brng) % 360) + 360) % 360;
+    // }
+
+
+    // function updateGroundPreviewCourse(lon, lat, headingDeg) {
+    //     if (typeof ws3d === "undefined" || !ws3d || !ws3d.viewer) return;
+    //     const viewer = ws3d.viewer;
+
+    //     const carto = Cesium.Cartographic.fromDegrees(lon, lat);
+    //     let alt = viewer.scene.globe.getHeight(carto);
+    //     if (typeof alt !== "number" || isNaN(alt)) alt = 0;
+    //     if (viewer.scene.sampleHeightSupported) {
+    //         const sh = viewer.scene.sampleHeight(carto);
+    //         if (typeof sh === "number" && !isNaN(sh) && sh > alt) alt = sh;
+    //     }
+    //     const previewAlt = alt + 0.25;
+
+    //     const headRad = Cesium.Math.toRadians(headingDeg || 0);
+    //     const mPerDegLat = 111320.0;
+    //     const mPerDegLon = 111320.0 * Math.cos(Cesium.Math.toRadians(lat));
+
+    //     const toPt = (fwdM, rightM) => {
+    //         const dN = fwdM * Math.cos(headRad) - rightM * Math.sin(headRad);
+    //         const dE = fwdM * Math.sin(headRad) + rightM * Math.cos(headRad);
+    //         return Cesium.Cartesian3.fromDegrees(lon + (dE / mPerDegLon), lat + (dN / mPerDegLat), previewAlt);
+    //     };
+
+    //     const setPreviewLine = (id, positions, width, material) => {
+    //         let ent = viewer.entities.getById(id);
+    //         if (!ent) {
+    //             viewer.entities.add({
+    //                 id: id,
+    //                 polyline: {
+    //                     positions: positions,
+    //                     width: width,
+    //                     material: material,
+    //                     disableDepthTestDistance: Number.POSITIVE_INFINITY
+    //                 }
+    //             });
+    //         } else {
+    //             ent.polyline.positions = positions;
+    //         }
+    //     };
+
+    //     setPreviewLine("GCS_AIM_PREVIEW_RING", [
+    //         toPt(-1.5, -1.5), toPt(1.5, -1.5), toPt(1.5, 1.5), toPt(-1.5, 1.5), toPt(-1.5, -1.5)
+    //     ], 3.5, Cesium.Color.AQUA);
+
+    //     setPreviewLine("GCS_AIM_PREVIEW_TRI", [
+    //         toPt(0.85, 0), toPt(-0.65, -0.65), toPt(-0.65, 0.65), toPt(0.85, 0)
+    //     ], 3.0, Cesium.Color.ORANGE);
+
+    //     if (pendingMode !== "HOMECARD") {
+    //         setPreviewLine("GCS_AIM_PREVIEW_PAD_F", [
+    //             toPt(-1.5, -9.0), toPt(1.5, -9.0), toPt(1.5, -6.0), toPt(-1.5, -6.0), toPt(-1.5, -9.0)
+    //         ], 2.5, Cesium.Color.ORANGERED);
+
+    //         setPreviewLine("GCS_AIM_PREVIEW_AXIS", [toPt(7.5, 0), toPt(47.5, 0)], 2.5, Cesium.Color.WHITE);
+    //         setPreviewLine("GCS_AIM_PREVIEW_CROSS", [toPt(7.5, -7.5), toPt(7.5, 7.5)], 2.0, Cesium.Color.CYAN);
+
+    //         const circlePts = [];
+    //         for (let deg = 0; deg <= 360; deg += 12) {
+    //             const rad = Cesium.Math.toRadians(deg);
+    //             circlePts.push(toPt(7.5 + 7.5 * Math.cos(rad), 7.5 * Math.sin(rad)));
+    //         }
+    //         setPreviewLine("GCS_AIM_PREVIEW_CIRCLE", circlePts, 2.5, Cesium.Color.WHITE);
+    //     }
+
+    //     viewer.scene.requestRender();
+    // }
+
+
     function computeScreenVerticalLineHeadingDeg(px, py, centerCarto) {
         if (typeof ws3d === "undefined" || !ws3d || !ws3d.viewer) return 0;
         const viewer = ws3d.viewer;
         const c1 = centerCarto || pickPureGroundCartographic(px, py);
-        const c2 = pickPureGroundCartographic(px, Math.max(10, py - 80));
+        // 화면 세로선 바로 위(28px 위) 지면을 피킹해 원근 왜곡 없이 수직선 방위각 산출
+        const c2 = pickPureGroundCartographic(px, Math.max(10, py - 28));
         if (!c1 || !c2) {
-            return ((Math.round(Cesium.Math.toDegrees(viewer.camera.heading)) % 360) + 360) % 360;
+            return ((Cesium.Math.toDegrees(viewer.camera.heading) % 360) + 360) % 360;
         }
         const dLon = c2.longitude - c1.longitude;
         const y = Math.sin(dLon) * Math.cos(c2.latitude);
         const x = Math.cos(c1.latitude) * Math.sin(c2.latitude) -
             Math.sin(c1.latitude) * Math.cos(c2.latitude) * Math.cos(dLon);
         const brng = Cesium.Math.toDegrees(Math.atan2(y, x));
-        return ((Math.round(brng) % 360) + 360) % 360;
+        return ((Number(brng.toFixed(3)) % 360) + 360) % 360;
     }
 
     function updateGroundPreviewCourse(lon, lat, headingDeg) {
         if (typeof ws3d === "undefined" || !ws3d || !ws3d.viewer) return;
         const viewer = ws3d.viewer;
 
+        // 확정 배치(renderCustomHomeGroundMarkers)와 100% 동일한 지면 표고(+0.06m) 사용
         const carto = Cesium.Cartographic.fromDegrees(lon, lat);
         let alt = viewer.scene.globe.getHeight(carto);
         if (typeof alt !== "number" || isNaN(alt)) alt = 0;
-        if (viewer.scene.sampleHeightSupported) {
-            const sh = viewer.scene.sampleHeight(carto);
-            if (typeof sh === "number" && !isNaN(sh) && sh > alt) alt = sh;
-        }
-        const previewAlt = alt + 0.25;
+        const previewAlt = alt + 0.06;
 
         const headRad = Cesium.Math.toRadians(headingDeg || 0);
         const mPerDegLat = 111320.0;
@@ -1588,6 +1677,7 @@ document.addEventListener("DOMContentLoaded", () => {
                         positions: positions,
                         width: width,
                         material: material,
+                        arcType: Cesium.ArcType.NONE,
                         disableDepthTestDistance: Number.POSITIVE_INFINITY
                     }
                 });
@@ -1598,11 +1688,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
         setPreviewLine("GCS_AIM_PREVIEW_RING", [
             toPt(-1.5, -1.5), toPt(1.5, -1.5), toPt(1.5, 1.5), toPt(-1.5, 1.5), toPt(-1.5, -1.5)
-        ], 3.5, Cesium.Color.AQUA);
+        ], 3.0, Cesium.Color.YELLOW);
 
         setPreviewLine("GCS_AIM_PREVIEW_TRI", [
             toPt(0.85, 0), toPt(-0.65, -0.65), toPt(-0.65, 0.65), toPt(0.85, 0)
-        ], 3.0, Cesium.Color.ORANGE);
+        ], 2.5, Cesium.Color.ORANGE);
 
         if (pendingMode !== "HOMECARD") {
             setPreviewLine("GCS_AIM_PREVIEW_PAD_F", [
@@ -1613,7 +1703,7 @@ document.addEventListener("DOMContentLoaded", () => {
             setPreviewLine("GCS_AIM_PREVIEW_CROSS", [toPt(7.5, -7.5), toPt(7.5, 7.5)], 2.0, Cesium.Color.CYAN);
 
             const circlePts = [];
-            for (let deg = 0; deg <= 360; deg += 12) {
+            for (let deg = 0; deg <= 360; deg += 6) {
                 const rad = Cesium.Math.toRadians(deg);
                 circlePts.push(toPt(7.5 + 7.5 * Math.cos(rad), 7.5 * Math.sin(rad)));
             }
@@ -1623,6 +1713,8 @@ document.addEventListener("DOMContentLoaded", () => {
         viewer.scene.requestRender();
     }
 
+
+    
     function refreshAimingAt(x, y) {
         const els = getCrosshairElements();
         if (!isAiming || !els.overlay) return;
@@ -1782,18 +1874,15 @@ document.addEventListener("DOMContentLoaded", () => {
         const list = (window.GcsApp && window.GcsApp.state && window.GcsApp.state.waypointList) || [];
         const homeNode = list.find(n => n && n.id === "Home");
         if (homeNode) {
-            homeNode.heading_deg = Math.round(finalHeading);
+            homeNode.heading_deg = Number(finalHeading.toFixed(2));
             homeNode.heading_rad = Cesium.Math.toRadians(finalHeading);
             homeNode.heading_H = homeNode.heading_rad;
-            homeNode.fixedCourseHeading = Math.round(finalHeading);
+            homeNode.fixedCourseHeading = finalHeading;
             if (typeof window.renderWaypointListUI === "function") window.renderWaypointListUI();
             if (typeof window.rebuildGcsPipelineAndLabels === "function") window.rebuildGcsPipelineAndLabels();
         }
     }, true);
 })();
-
-const list = (window.GcsApp && window.GcsApp.state && window.GcsApp.state.waypointList) || [];
-
 
 // =========================================================================
 // [Part 6] 1종 실기평가 표준 코스(1~9단계) 자동비행 경로 생성기 (기준고도 & 3시콘/9시콘 반영)

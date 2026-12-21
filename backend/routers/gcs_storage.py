@@ -11,6 +11,7 @@ router = APIRouter(prefix="/api/gcs", tags=["GCS Storage"])
 DATA_DIR = os.path.join(os.getcwd(), "data")
 LOGS_DIR = os.path.join(DATA_DIR, "flight_logs")
 DB_PATH = os.path.join(DATA_DIR, "gcs_system.db")
+SEED_PORTS_PATH = os.path.join(DATA_DIR, "default_ports.json")
 
 os.makedirs(LOGS_DIR, exist_ok=True)
 
@@ -19,6 +20,58 @@ def get_db():
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     return conn
+
+
+def export_ports_to_seed_file():
+    """현재 DB의 모든 그룹별 홈카드/라인카드를 GitHub 공유용 JSON 시드 파일로 자동 백업"""
+    try:
+        with get_db() as conn:
+            rows = conn.execute(
+                "SELECT group_id, payload_json FROM ports ORDER BY group_id ASC, is_home_card DESC, name ASC"
+            ).fetchall()
+
+        grouped: Dict[str, List[Dict[str, Any]]] = {}
+        for r in rows:
+            g_id = r["group_id"]
+            grouped.setdefault(g_id, []).append(json.loads(r["payload_json"]))
+
+        with open(SEED_PORTS_PATH, "w", encoding="utf-8") as f:
+            json.dump(grouped, f, ensure_ascii=False, indent=2)
+    except Exception as e:
+        print(f"[GCS Seed] 시드 파일 내보내기 경고: {e}")
+
+
+def seed_ports_from_file_if_empty():
+    """새 노트북에서 클론 후 DB의 ports 테이블이 비어 있으면 default_ports.json에서 자동 복원"""
+    if not os.path.exists(SEED_PORTS_PATH):
+        return
+
+    try:
+        with get_db() as conn:
+            cur = conn.execute("SELECT COUNT(*) AS cnt FROM ports").fetchone()
+            if cur and cur["cnt"] > 0:
+                return
+
+            with open(SEED_PORTS_PATH, "r", encoding="utf-8") as f:
+                grouped = json.load(f)
+
+            if not isinstance(grouped, dict):
+                return
+
+            now_str = datetime.now().isoformat()
+            for group_id, port_list in grouped.items():
+                if not isinstance(port_list, list):
+                    continue
+                for item in port_list:
+                    p_id = str(item.get("id", f"port_{datetime.now().timestamp()}"))
+                    p_name = str(item.get("name", "미지정"))
+                    is_home = 1 if (item.get("isHomeCard") is True or p_id == "home_unique_slot") else 0
+                    conn.execute(
+                        "INSERT OR REPLACE INTO ports (id, group_id, name, is_home_card, payload_json, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+                        (p_id, group_id, p_name, is_home, json.dumps(item, ensure_ascii=False), now_str)
+                    )
+    except Exception as e:
+        print(f"[GCS Seed] 초기 시드 데이터 로드 오류: {e}")
 
 
 def init_db():
@@ -49,7 +102,6 @@ def init_db():
                 created_at TEXT NOT NULL
             )
         """)
-        
         # 3. 조종기 캘리브레이션 등 시스템 설정 저장 테이블
         conn.execute("""
             CREATE TABLE IF NOT EXISTS app_settings (
@@ -59,6 +111,9 @@ def init_db():
             )
         """)
 
+    # DB 테이블 생성 직후 비어 있으면 시드 파일 자동 주입
+    seed_ports_from_file_if_empty()
+
 
 init_db()
 
@@ -66,6 +121,7 @@ init_db()
 # --- [1] 포트 및 홈카드 조회 / 일괄 동기화 API ---
 @router.get("/ports/{group_id}")
 def get_ports(group_id: str):
+    seed_ports_from_file_if_empty()
     with get_db() as conn:
         rows = conn.execute(
             "SELECT payload_json FROM ports WHERE group_id = ? ORDER BY is_home_card DESC, name ASC",
@@ -87,6 +143,9 @@ def save_ports(group_id: str, port_list: List[Dict[str, Any]]):
                 "INSERT INTO ports (id, group_id, name, is_home_card, payload_json, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
                 (p_id, group_id, p_name, is_home, json.dumps(item, ensure_ascii=False), now_str)
             )
+
+    # 저장할 때마다 GitHub 공유용 data/default_ports.json 자동 갱신
+    export_ports_to_seed_file()
     return {"status": "ok", "count": len(port_list)}
 
 
@@ -160,6 +219,7 @@ def get_flight_replay_frames(record_id: int):
 
     return {"meta": dict(row), "frames": frames}
 
+
 # --- [3] 조종기 캘리브레이션 설정 조회 / 저장 API ---
 @router.get("/gamepad-config")
 def get_gamepad_config():
@@ -170,6 +230,7 @@ def get_gamepad_config():
     if not row:
         return None
     return json.loads(row["setting_json"])
+
 
 @router.post("/gamepad-config")
 def save_gamepad_config(config: Dict[str, Any]):
