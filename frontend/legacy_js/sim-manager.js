@@ -172,30 +172,31 @@ window.fetchAndApplyPortsFromServer = async function (groupId) {
 
 document.addEventListener("DOMContentLoaded", () => {
     const lineSelect = document.getElementById('drone-line-select');
-    if (lineSelect) {
+    if (lineSelect && !lineSelect.dataset.bound) {
+        lineSelect.dataset.bound = "true";
         lineSelect.addEventListener('change', function () {
-            if (this.value) {
+            if (this.value && typeof window.onSelectDroneLine === "function") {
                 window.onSelectDroneLine(this.value);
             }
         });
     }
 
-    // 상단 드론 그룹(세동드론 외) 변경 시 해당 그룹의 포트 목록을 서버 DB에서 즉시 불러오기
     const groupSelect = document.getElementById('drone-group-select');
     if (groupSelect) {
-        groupSelect.addEventListener('change', function () {
-            window.fetchAndApplyPortsFromServer(this.value);
-        });
+        if (!groupSelect.value) groupSelect.value = 'sedong';
+        if (!groupSelect.dataset.bound) {
+            groupSelect.dataset.bound = "true";
+            groupSelect.addEventListener('change', function () {
+                window.fetchAndApplyPortsFromServer(this.value || 'sedong');
+            });
+        }
     }
 
-    // // 초기 부팅 시 select 요소가 렌더링된 직후 서버 DB에서 세동드론 홈카드 로드
-    // setTimeout(() => {
-    //     const curGroup = (groupSelect && groupSelect.value) ? groupSelect.value : 'sejong';
-    //     window.fetchAndApplyPortsFromServer(curGroup);
-    // }, 150);
-
-    window.fetchAndApplyPortsFromServer();
-
+    // DOM 안정화 직후 'sedong' 그룹으로 단 1회 확실히 조회
+    setTimeout(() => {
+        const targetGroup = (groupSelect && groupSelect.value) ? groupSelect.value : 'sedong';
+        window.fetchAndApplyPortsFromServer(targetGroup);
+    }, 200);
 });
 
 // 페이지 초기 로딩 시 서버에서 포트 목록을 먼저 가져와 localStorage 갱신
@@ -579,13 +580,20 @@ window.adjustPortCamera = function (type, delta, directValue) {
 })();
 
 
-// '-- 포트 설정 --' 제거 + 홈카드 항상 최상단 배치
 window.updateDroneLineOptions = function (selectTargetId = "") {
     const lineSelect = document.getElementById('drone-line-select');
     if (!lineSelect) return;
 
     const ports = loadSavedPorts();
     lineSelect.innerHTML = '';
+
+    if (ports.length === 0) {
+        const emptyOpt = document.createElement('option');
+        emptyOpt.value = '';
+        emptyOpt.textContent = '-- 등록된 포트 없음 --';
+        lineSelect.appendChild(emptyOpt);
+        return;
+    }
 
     ports.forEach(port => {
         const option = document.createElement('option');
@@ -596,7 +604,7 @@ window.updateDroneLineOptions = function (selectTargetId = "") {
 
     if (selectTargetId && ports.some(p => p.id === selectTargetId)) {
         lineSelect.value = selectTargetId;
-    } else if (ports.length > 0) {
+    } else {
         lineSelect.value = ports[0].id;
     }
 };
@@ -954,27 +962,27 @@ if (typeof window.handleLogin !== 'function') {
 }
 
 
-document.addEventListener("DOMContentLoaded", () => {
-    const lineSelect = document.getElementById('drone-line-select');
-    if (lineSelect) {
-        lineSelect.addEventListener('change', function () {
-            if (this.value) {
-                window.onSelectDroneLine(this.value);
-            }
-        });
-    }
+// document.addEventListener("DOMContentLoaded", () => {
+//     const lineSelect = document.getElementById('drone-line-select');
+//     if (lineSelect) {
+//         lineSelect.addEventListener('change', function () {
+//             if (this.value) {
+//                 window.onSelectDroneLine(this.value);
+//             }
+//         });
+//     }
 
-    // 상단 드론 그룹(세종드론 외) 변경 시 해당 그룹의 포트 목록을 서버 DB에서 즉시 불러오기
-    const groupSelect = document.getElementById('drone-group-select');
-    if (groupSelect) {
-        groupSelect.addEventListener('change', function () {
-            window.fetchAndApplyPortsFromServer(this.value);
-        });
-    }
+//     // 상단 드론 그룹(세종드론 외) 변경 시 해당 그룹의 포트 목록을 서버 DB에서 즉시 불러오기
+//     const groupSelect = document.getElementById('drone-group-select');
+//     if (groupSelect) {
+//         groupSelect.addEventListener('change', function () {
+//             window.fetchAndApplyPortsFromServer(this.value);
+//         });
+//     }
 
-    // 초기 부팅 시 FastAPI 서버 DB에서 포트 목록 로드
-    window.fetchAndApplyPortsFromServer();
-});
+//     // 초기 부팅 시 FastAPI 서버 DB에서 포트 목록 로드
+//     window.fetchAndApplyPortsFromServer();
+// });
 
 
 // =========================================================================

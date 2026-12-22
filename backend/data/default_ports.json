@@ -2,22 +2,22 @@
   "sedong": [
     {
       "id": "home_unique_slot",
-      "name": "세동 드론 비행장",
-      "portName": "세동 드론 비행장",
+      "name": "새동 드론 비행장",
+      "portName": "새동 드론 비행장",
       "isHomeCard": true,
       "lon": 126.76027866052104,
       "lat": 37.40591055994999,
-      "roofBase": 6,
-      "alt": 16,
+      "roofBase": 7,
+      "alt": 17,
       "camHeight": 97,
       "camPitch": 50,
       "heading_deg": 206,
       "exactCam": {
-        "lon": 126.76057126431905,
-        "lat": 37.40630522300116,
-        "alt": 102.41239536858696,
-        "headingDeg": 206.17999999999935,
-        "pitchDeg": -50.25999999999782
+        "lon": 126.7605713,
+        "lat": 37.40630519999999,
+        "alt": 102.41000000072185,
+        "headingDeg": 206.18,
+        "pitchDeg": -50.260000000000005
       },
       "cam_lon": 126.7605713,
       "cam_lat": 37.4063052,
