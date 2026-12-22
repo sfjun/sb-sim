@@ -157,7 +157,7 @@ def save_ports(group_id: str, port_list: List[Dict[str, Any]]):
 # --- [2] 개인별 비행기록(궤적 JSON + 요약 메타데이터) 저장 및 리플레이 API ---
 class FlightRecordPayload(BaseModel):
     user_id: str = "guest"
-    group_id: str = "sejong"
+    group_id: str = "sedong"
     port_name: str
     flight_mode: str          # "AUTO_CLASS1", "MANUAL", "RTH"
     duration_sec: float
