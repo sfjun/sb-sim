@@ -16,7 +16,7 @@ window._gcsServerPortsCache = window._gcsServerPortsCache || {};
 
 function getCurrentDroneGroupId() {
     const groupSelect = document.getElementById('drone-group-select');
-    return groupSelect ? groupSelect.value : 'sejong';
+    return groupSelect ? groupSelect.value : 'sedong';
 }
 
 function isHomeCardItem(item) {
@@ -67,7 +67,7 @@ function savePortsToStorage(portArray) {
 // FastAPI 서버 DB에서 해당 그룹의 포트 목록을 불러와 UI 및 3D 지도 초기 안착
 window.fetchAndApplyPortsFromServer = async function (groupId) {
     const groupSelect = document.getElementById('drone-group-select');
-    const group = groupId || (groupSelect && groupSelect.value ? groupSelect.value : 'sejong');
+    const group = groupId || (groupSelect && groupSelect.value ? groupSelect.value : 'sedong');
 
     try {
         const res = await fetch(`/api/gcs/ports/${encodeURIComponent(group)}`);
