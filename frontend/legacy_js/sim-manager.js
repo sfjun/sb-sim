@@ -201,7 +201,7 @@ document.addEventListener("DOMContentLoaded", () => {
 // 페이지 초기 로딩 시 서버에서 포트 목록을 먼저 가져와 localStorage 갱신
 window.syncPortsFromServerOnBoot = async function () {
     const groupSelect = document.getElementById('drone-group-select');
-    const group = groupSelect ? groupSelect.value : 'sejong';
+    const group = groupSelect ? groupSelect.value : 'sedong';
     try {
         const res = await fetch(`/api/gcs/ports/${encodeURIComponent(group)}`);
         if (!res.ok) return;
