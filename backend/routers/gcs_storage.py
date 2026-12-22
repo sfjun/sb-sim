@@ -8,7 +8,9 @@ from pydantic import BaseModel
 
 router = APIRouter(prefix="/api/gcs", tags=["GCS Storage"])
 
-DATA_DIR = os.path.join(os.getcwd(), "data")
+# routers/gcs_storage.py 상단 (9~16번째 줄 교체)
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DATA_DIR = os.path.join(BASE_DIR, "data")
 LOGS_DIR = os.path.join(DATA_DIR, "flight_logs")
 DB_PATH = os.path.join(DATA_DIR, "gcs_system.db")
 SEED_PORTS_PATH = os.path.join(DATA_DIR, "default_ports.json")
