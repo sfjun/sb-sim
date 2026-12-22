@@ -129,31 +129,6 @@
         "headingDeg": 114.55530744520568,
         "pitchDeg": -25.196690336156742
       }
-    },
-    {
-      "id": "port_1797901734787",
-      "name": "#6라인",
-      "portName": "#6라인",
-      "isHomeCard": false,
-      "lon": 126.7601442915264,
-      "lat": 37.40510375275,
-      "roofBase": 6,
-      "alt": 16,
-      "camHeight": 19,
-      "camPitch": 11,
-      "heading_deg": 207,
-      "exactCam": {
-        "lon": 126.76038921960833,
-        "lat": 37.40548288546409,
-        "alt": 24.502564876247767,
-        "headingDeg": 203.85999989852039,
-        "pitchDeg": -10.72999878922551
-      },
-      "cam_lon": 126.7603892,
-      "cam_lat": 37.4054829,
-      "cam_alt": 24.5,
-      "cam_heading_deg": 203.86,
-      "cam_pitch_deg": -10.73
     }
   ]
 }
