@@ -5290,8 +5290,9 @@ window.updateSitlToggleButtonsUI = function () {
         // F - H - F 라인 패드
         scene.add(makeBox(0, 0, 2.0, 0xfacc15));     // H
         scene.add(makeBox(-7.5, 0, 2.0, 0xf97316));  // F 좌
-        scene.add(makeBox(7.5, 0, 2.0, 0xf97316));   // F 우
+        // scene.add(makeBox(7.5, 0, 2.0, 0xf97316));   // F 우
 
+        
         // 주요 포인트 (A, B, C, D, E)
         [
             { x: 0, y: 7.5, c: 0xfacc15 },
@@ -5363,6 +5364,7 @@ window.updateSitlToggleButtonsUI = function () {
             new THREE.LineDashedMaterial({ color: 0x38bdf8, dashSize: 0.6, gapSize: 0.4 })
         );
         scene.add(dropLine);
+       
 
         facilityThree.renderer = renderer;
         facilityThree.scene = scene;
@@ -5371,6 +5373,32 @@ window.updateSitlToggleButtonsUI = function () {
         facilityThree.shadowDot = shadowDot;
         facilityThree.dropLine = dropLine;
         facilityThree.initialized = true;
+
+        // [추가] 비상착륙경로 (좌측 F(-7.5, 0) <-> H(0, 0)) & 측풍비행경로 (H(0, 0) <-> D(7.5, 7.5)) 흰색 점선 연결
+        var whiteDashMat = new THREE.LineDashedMaterial({
+            color: 0xffffff,
+            dashSize: 0.6,
+            gapSize: 0.4,
+            transparent: true,
+            opacity: 0.85
+        });
+
+        var fhGeom = new THREE.BufferGeometry().setFromPoints([
+            new THREE.Vector3(-7.5, 0, 0.03),
+            new THREE.Vector3(0, 0, 0.03)
+        ]);
+        var fhLine = new THREE.Line(fhGeom, whiteDashMat);
+        fhLine.computeLineDistances();
+        facilityThree.scene.add(fhLine);
+
+        var hdGeom = new THREE.BufferGeometry().setFromPoints([
+            new THREE.Vector3(0, 0, 0.03),
+            new THREE.Vector3(7.5, 7.5, 0.03)
+        ]);
+        var hdLine = new THREE.Line(hdGeom, whiteDashMat);
+        hdLine.computeLineDistances();
+        facilityThree.scene.add(hdLine);
+
         return true;
     }
 
@@ -5459,7 +5487,6 @@ window.updateSitlToggleButtonsUI = function () {
         var keyPoints = [
             { x: 0, y: 0, name: "H" },
             { x: -7.5, y: 0, name: "F" },
-            { x: 7.5, y: 0, name: "F" },
             { x: 0, y: 7.5, name: "A" },
             { x: -7.5, y: 7.5, name: "B" },
             { x: 0, y: 15.0, name: "C" },
@@ -5530,7 +5557,6 @@ window.updateSitlToggleButtonsUI = function () {
             [
                 { x: 0, y: -2.0, t: "H", c: "#facc15" },
                 { x: -7.5, y: -2.0, t: "F", c: "#fb923c" },
-                { x: 7.5, y: -2.0, t: "F", c: "#fb923c" },
                 { x: -1.5, y: 7.5, t: "A", c: "#facc15" },
                 { x: -9.2, y: 7.5, t: "B", c: "#ffffff" },
                 { x: -1.5, y: 15.6, t: "C", c: "#fb923c" },
@@ -5919,7 +5945,7 @@ window.updateSitlToggleButtonsUI = function () {
         if (typeof Cesium === "undefined" || typeof ws3d === "undefined" || !ws3d || !ws3d.viewer) {
             return;
         }
-        
+
         injectHudOlToggleBtn();
 
         if (window.hudViewMode === "2D") {
@@ -6147,6 +6173,7 @@ window.initPortCameraBoundsAndZoomLimit = function () {
                 };
 
                 applyLockedView();
+                if (typeof window.restoreSavedPortCameraView === "function") window.restoreSavedPortCameraView(true);
                 requestAnimationFrame(applyLockedView);
                 setTimeout(applyLockedView, 80);
                 setTimeout(applyLockedView, 200);

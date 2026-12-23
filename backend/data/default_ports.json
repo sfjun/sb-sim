@@ -53,7 +53,7 @@
   ],
   "sedong": [
     {
-      "id": "home_unique_slot",
+      "id": "home_unique_slot_sedong",
       "name": "새동 드론 비행장",
       "portName": "새동 드론 비행장",
       "isHomeCard": true,
@@ -87,20 +87,20 @@
       "roofBase": 6,
       "alt": 16,
       "camHeight": 5,
-      "camPitch": 4,
-      "heading_deg": 203.5,
+      "camPitch": 2,
+      "heading_deg": 204,
       "exactCam": {
-        "lon": 126.75999329513441,
-        "lat": 37.40609160389233,
-        "alt": 11.065332931724276,
-        "headingDeg": 198.17722294178418,
-        "pitchDeg": 3.531587791171679
+        "lon": 126.75995175228277,
+        "lat": 37.406000305258466,
+        "alt": 8.472452898478682,
+        "headingDeg": 198.60637007960503,
+        "pitchDeg": 1.8629825849341284
       },
-      "cam_lon": 126.7599933,
-      "cam_lat": 37.4060916,
-      "cam_alt": 11.07,
-      "cam_heading_deg": 198.18,
-      "cam_pitch_deg": 3.53
+      "cam_lon": 126.7599518,
+      "cam_lat": 37.4060003,
+      "cam_alt": 8.47,
+      "cam_heading_deg": 198.61,
+      "cam_pitch_deg": 1.86
     },
     {
       "id": "port_1796971953720",

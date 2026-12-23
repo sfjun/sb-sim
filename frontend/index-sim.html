@@ -191,6 +191,85 @@
             flex: 1 !important;
             width: auto !important;
         }
+
+        /* =========================================================================
+        가상 조종기 (#virtual-gamepad) 스타일
+        ========================================================================= */
+        #virtual-gamepad {
+            width: 376px !important;
+            box-sizing: border-box !important;
+        }
+        #virtual-gamepad .gamepad-body {
+            display: flex !important;
+            align-items: center !important;
+            justify-content: space-between !important;
+            gap: 4px !important;
+            padding: 8px 8px !important;
+            box-sizing: border-box !important;
+        }
+        #virtual-gamepad .pad-group {
+            display: flex !important;
+            flex-direction: column !important;
+            align-items: center !important;
+            flex-shrink: 0 !important;
+        }
+        #virtual-gamepad .pad-label {
+            font-size: 10.5px !important;
+            white-space: nowrap !important;
+            margin-bottom: 4px !important;
+        }
+        #virtual-gamepad .pad-center-controls {
+            width: 82px !important;
+            min-width: 82px !important;
+            flex-shrink: 0 !important;
+            display: flex !important;
+            flex-direction: column !important;
+            gap: 5px !important;
+        }
+        #virtual-gamepad .pad-center-controls button {
+            width: 100% !important;
+            padding: 5px 2px !important;
+            font-size: 11px !important;
+            white-space: nowrap !important;
+        }
+        #virtual-gamepad .d-pad {
+            display: grid !important;
+            grid-template-columns: 20px 76px 20px !important;
+            grid-template-rows: 20px 76px 20px !important;
+            gap: 2px !important;
+            align-items: center !important;
+            justify-items: center !important;
+        }
+        #virtual-gamepad .pad-btn {
+            width: 20px !important;
+            height: 20px !important;
+            min-width: 20px !important;
+            min-height: 20px !important;
+            padding: 0 !important;
+            font-size: 9px !important;
+            line-height: 20px !important;
+            border-radius: 4px !important;
+        }
+        #virtual-gamepad .joy-container-mini {
+            width: 76px !important;
+            height: 76px !important;
+            border-radius: 50% !important;
+            border: 2px solid #38bdf8 !important;
+            background: radial-gradient(circle, rgba(30,41,59,0.95) 0%, rgba(15,23,42,0.98) 100%) !important;
+            box-shadow: inset 0 0 10px rgba(56,189,248,0.28) !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            position: relative !important;
+        }
+        #virtual-gamepad .joy-stick-mini {
+            width: 30px !important;
+            height: 30px !important;
+            border-radius: 50% !important;
+            background: radial-gradient(circle at 35% 35%, #60a5fa, #1d4ed8) !important;
+            border: 2px solid #bfdbfe !important;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.65) !important;
+        }
     </style>
 </head>
 
@@ -440,20 +519,7 @@
                     </label>
                 </div>
             </div> <!-- ◀ 테두리 박스 닫는 태그 -->
-                
-
-            <!-- 2번째 줄: 시점 관점 (한 줄 고정, 라디오 버튼 통일) -->
-            <div style="grid-column:1 / -1; display:flex; align-items:center; justify-content:space-between; gap:8px; padding-top:5px; margin-top:3px; font-size:12px; color:#e2e8f0; white-space:nowrap;">
-                <span style="font-weight:800; color:#94a3b8;">관점:</span>
-                <label style="display:inline-flex; align-items:center; gap:3px; cursor:pointer; margin:0;">
-                    <input type="radio" name="gcs_viewpoint_mode" id="radio-view-operator" value="OPERATOR" checked style="accent-color:#38bdf8; cursor:pointer; margin:0;">
-                    <span>조종자</span>
-                </label>
-                <label style="display:inline-flex; align-items:center; gap:3px; cursor:pointer; margin:0;">
-                    <input type="radio" name="gcs_viewpoint_mode" id="radio-view-fpv" value="FPV" style="accent-color:#38bdf8; cursor:pointer; margin:0;">
-                    <span>1인칭 관점</span>
-                </label>
-            </div>
+                        
 
             <!-- 3. 스크롤 통합 영역: 비행노드 리스트 -> 여유 여백 -> 경로 최적화 & 인라인 옵션 -> HUD & 다운로드 -->
             <div class="gcs-scroll-body">
@@ -1028,6 +1094,98 @@
         </div>
     </div>
 </div>
+
+
+<!-- 가상 조종기 (Virtual Gamepad & FlySky 물리 조종기 패널) -->
+<div id="virtual-gamepad" class="virtual-gamepad collapsed" style="display:none;">
+    <div class="gamepad-header" id="gamepad-drag-header">
+        <span class="gamepad-title">🎮 가상 조종기</span>
+        <div class="gamepad-header-actions">
+            <button type="button" class="gamepad-btn" id="btn-pad-reset" title="원위치로 복귀">↺</button>
+            <button type="button" class="gamepad-btn" id="btn-pad-collapse" title="펼치기/접기">+</button>
+        </div>
+    </div>
+
+    <div class="hw-gamepad-bar" style="display:none; flex-direction:column; gap:5px; padding:6px 10px; background:rgba(2,6,23,0.94); border-bottom:1px solid #1e293b; font-size:11px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:5px;">
+            <span id="hw-gamepad-status-line" style="color:#94a3b8; max-width:115px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="연결된 USB 조종기">⚪ 미연결</span>
+            <select id="select-hw-controller" title="조종기 메이커 / 프로필 선택" style="flex:1; background:#1e293b; color:#38bdf8; border:1px solid #334155; border-radius:4px; padding:2px 5px; font-size:10.5px; font-weight:700; cursor:pointer;">
+                <option value="OFF" selected>🕹️ 물리조종: OFF</option>
+                <option value="AUTO">🔌 자동 인식 (USB)</option>
+                <option value="FLYSKY_STD">📡 FlySky / 표준 RC</option>
+                <option value="GAMEPAD">🎮 표준 게임패드</option>
+                <option value="CUSTOM">⚙️ 커스텀 조종기</option>
+            </select>
+            <button type="button" id="btn-calibrate-gamepad" title="새 조종기 스틱 축 자동 감지" style="background:#334155; color:#facc15; border:1px solid #475569; border-radius:4px; padding:2px 6px; font-size:10px; font-weight:700; cursor:pointer; white-space:nowrap;">⚙️축설정</button>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+            <div style="display:flex; align-items:center; gap:4px; flex:1;">
+                <span style="color:#94a3b8; font-size:10px; white-space:nowrap;">조작:</span>
+                <select id="select-stick-mode" title="조종기 스틱 배열(Mode 1 / Mode 2)" style="width:100%; background:#0f172a; color:#e2e8f0; border:1px solid #334155; border-radius:4px; padding:2px 4px; font-size:10.5px; font-weight:700; cursor:pointer;">
+                    <option value="MODE2" selected>Mode 2 (좌:고도)</option>
+                    <option value="MODE1">Mode 1 (좌:전진)</option>
+                </select>
+            </div>
+            <div style="display:flex; align-items:center; gap:4px; flex:1;">
+                <span style="color:#94a3b8; font-size:10px; white-space:nowrap;">비행:</span>
+                <select id="select-flight-mode" title="비행 모드 전환 (GPS / ATTI / STABILIZE)" style="width:100%; background:#0f172a; color:#34d399; border:1px solid #334155; border-radius:4px; padding:2px 4px; font-size:10.5px; font-weight:700; cursor:pointer;">
+                    <option value="GPS" selected>🛰️ GPS (위치유지)</option>
+                    <option value="ATTI">⚖️ ATTI (자세제어)</option>
+                    <option value="STABILIZE">🕹️ STAB (수동)</option>
+                </select>
+            </div>
+        </div>
+    </div>
+
+    <div class="gamepad-body">
+        <div class="pad-container">
+            <div class="pad-label">고도 / 회전 (WASD)</div>
+            <div class="d-pad">
+                <div></div>
+                <button type="button" class="pad-btn" data-cmd="RC_THROTTLE_UP" title="상승 (W)">▲</button>
+                <div></div>
+
+                <button type="button" class="pad-btn" data-cmd="RC_YAW_LEFT" title="좌회전 (A)">◀</button>
+                <div class="joy-container-mini" id="joy-left" title="드래그: 고도/회전">
+                    <div class="joy-stick-mini"></div>
+                </div>
+                <button type="button" class="pad-btn" data-cmd="RC_YAW_RIGHT" title="우회전 (D)">▶</button>
+
+                <div></div>
+                <button type="button" class="pad-btn" data-cmd="RC_THROTTLE_DOWN" title="하강 (S)">▼</button>
+                <div></div>
+            </div>
+        </div>
+
+        <div class="pad-center-controls">
+            <button type="button" class="btn-green" data-action="ARM_TOGGLE">🟢 시동</button>
+            <button type="button" class="btn-red" data-action="RC_STOP">정지</button>
+            <button type="button" class="btn-orange" data-action="RTH">복귀(RTH)</button>
+            <button type="button" class="btn-blue" data-action="LAND">착륙</button>
+            <button type="button" class="btn-kill" data-action="EMERGENCY_KILL">🚨 비상정지</button>
+        </div>
+
+        <div class="pad-container">
+            <div class="pad-label">전후 / 좌우 (방향키)</div>
+            <div class="d-pad">
+                <div></div>
+                <button type="button" class="pad-btn" data-cmd="RC_PITCH_DOWN" title="전진 (↑)">▲</button>
+                <div></div>
+
+                <button type="button" class="pad-btn" data-cmd="RC_ROLL_LEFT" title="좌측 이동 (←)">◀</button>
+                <div class="joy-container-mini" id="joy-right" title="드래그: 전후/좌우">
+                    <div class="joy-stick-mini"></div>
+                </div>
+                <button type="button" class="pad-btn" data-cmd="RC_ROLL_RIGHT" title="우측 이동 (→)">▶</button>
+
+                <div></div>
+                <button type="button" class="pad-btn" data-cmd="RC_PITCH_UP" title="후진 (↓)">▼</button>
+                <div></div>
+            </div>
+        </div>
+    </div>
+</div>
+
 
 <!-- 분리된 모듈 JS -->
 <script src="/static/legacy_js/map_3d.js"></script>
