@@ -2162,13 +2162,13 @@ window.switchGcsMainWindowAndHud = function (forceSwap) {
         mapHost.appendChild(hudContainer);
     }
 
-    // 사이즈 절대 고정 (340 x 255 / 접힘 시 340 x 38)
+        // 사이즈 절대 고정 (340 x 255 / 접힘 시 340 x 38)
     var targetW = 340;
     var openH = 255;
     var bodyH = openH - 38; // 217px 명시적 픽셀 높이 부여 (0px 방지)
     var isCollapsed = Boolean(window.isGcsHudCollapsed);
     var targetHeight = isCollapsed ? "38px" : (openH + "px");
-    var defaultTopPx = window.isThirdPanelExpanded ? 14 : 42;
+    var defaultTopPx = 52; // ◀ 수정 1: 확대(패드화면) 여부와 무관하게 기상 바 아래(52px) 고정
 
     // 드래그하기 전까지는 항상 right: 14px, left: auto 유지 -> 큰화면 전환 시 우측 상단 자동 이동
     var posStyle = (window.gcsHudUserDragged && window.gcsHudSavedPos)
@@ -2188,7 +2188,7 @@ window.switchGcsMainWindowAndHud = function (forceSwap) {
         "transform: none !important",
         "padding: 0 !important",
         "margin: 0 !important",
-        "z-index: 80 !important",
+        "z-index: 1050 !important", // ◀ 수정 2: 기상 바(1010)보다 높게 설정해 제목줄 가림 방지
         "display: flex !important",
         "visibility: visible !important",
         "opacity: 1 !important",
@@ -2201,6 +2201,7 @@ window.switchGcsMainWindowAndHud = function (forceSwap) {
         "pointer-events: auto !important",
         "box-sizing: border-box !important"
     ].join(";");
+
     if (hudHeaderBar) {
         if (hudHeaderBar.parentElement !== hudContainer) {
             hudContainer.insertBefore(hudHeaderBar, hudContainer.firstChild);
@@ -5374,6 +5375,10 @@ window.updateSitlToggleButtonsUI = function () {
     }
 
     window.syncThreeFacilityView = function () {
+        if (typeof Cesium === "undefined" || typeof ws3d === "undefined" || !ws3d || !ws3d.viewer) {
+            return;
+        }
+        
         if (window.hudViewMode !== "FACILITY") return;
         if (!initThreeFacilityCanvas()) return;
 
@@ -5911,7 +5916,12 @@ window.updateSitlToggleButtonsUI = function () {
     window.getActiveHudViewElement = getActiveHudViewElement;
 
     setInterval(function () {
+        if (typeof Cesium === "undefined" || typeof ws3d === "undefined" || !ws3d || !ws3d.viewer) {
+            return;
+        }
+        
         injectHudOlToggleBtn();
+
         if (window.hudViewMode === "2D") {
             window.syncOl2dMapWithDrone();
         } else if (window.hudViewMode === "FACILITY") {

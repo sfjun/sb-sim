@@ -1,16 +1,20 @@
 // =========================================================================
-// weather.js - 실시간 기상 정보 조회 및 상단 바 업데이트 모듈
+// weather.js - 실시간 기상 정보 및 드론 방위각 연동 상대 풍향계 모듈
 // =========================================================================
 
 (function () {
-    let lastWeatherLat = 37.5665;
-    let lastWeatherLon = 126.9780;
+    let lastWeatherLat = 37.4059;
+    let lastWeatherLon = 126.7603;
+    let lastFetchedLat = null;
+    let lastFetchedLon = null;
+    let currentWindFromDeg = null; // 기상청 기준 '바람이 불어오는 방위각(0~360)'
+    let weatherMoveDebounceTimer = null;
 
     function getDirectionText(degree) {
         if (degree === null || degree === undefined) return '';
         const directions = ['북', '북동', '동', '남동', '남', '남서', '서', '북서', '북'];
         const index = Math.round((degree % 360) / 45);
-        return `(${directions[index]})`;
+        return directions[index];
     }
 
     function getWeatherConditionText(weatherCode, ptyCode) {
@@ -19,7 +23,6 @@
             if (ptyCode === 2 || ptyCode === 6) return '비/눈 🌨️';
             if (ptyCode === 3 || ptyCode === 7) return '눈 ❄️';
         }
-
         if (weatherCode !== undefined && weatherCode !== null) {
             if (weatherCode === 0) return '맑음 ☀️';
             if (weatherCode === 1 || weatherCode === 2) return '구름조금 🌤️';
@@ -32,60 +35,232 @@
         return '--';
     }
 
-    async function fetchWeatherData(lat = lastWeatherLat, lon = lastWeatherLon) {
-        lastWeatherLat = lat;
-        lastWeatherLon = lon;
+        // 1) 드론/포트 유무 및 현재 화면 거리 판별 후 기준 방위각 반환
+    function getActiveDroneHeadingDeg() {
+        const viewer = (typeof ws3d !== 'undefined' && ws3d && ws3d.viewer) ? ws3d.viewer : null;
+
+        // 1순위: 실제 자율/수동 비행 중인 드론 기체가 활성화된 경우
+        if (window.GcsApp && window.GcsApp.state && window.GcsApp.state.dronePos) {
+            const dHdg = parseFloat(window.GcsApp.state.dronePos.heading ?? window.GcsApp.state.dronePos.yaw);
+            if (!isNaN(dHdg)) return ((dHdg % 360) + 360) % 360;
+        }
+
+        // 2순위: 현재 카메라 화면이 배치된 포트(반경 500m 이내)를 보고 있을 때만 포트 방위각 사용
+        const list = (window.GcsApp && window.GcsApp.state && window.GcsApp.state.waypointList) || window.waypointList || [];
+        const homeNode = list.find(n => n && String(n.id).toLowerCase() === 'home');
+        const hasDroneEntity = Boolean(viewer && viewer.entities && viewer.entities.getById('GCS_HOME_GROUND_DRONE_MODEL'));
+
+        if (homeNode && hasDroneEntity && viewer && viewer.camera) {
+            const hLat = parseFloat(homeNode.lat);
+            const hLon = parseFloat(homeNode.lon);
+            const camCarto = viewer.camera.positionCartographic;
+            if (!isNaN(hLat) && !isNaN(hLon) && camCarto) {
+                const cLat = Cesium.Math.toDegrees(camCarto.latitude);
+                const cLon = Cesium.Math.toDegrees(camCarto.longitude);
+                const distM = Math.hypot((cLon - hLon) * 88000, (cLat - hLat) * 111320);
+                if (distM < 500) {
+                    const hHdg = parseFloat(homeNode.fixedCourseHeading ?? homeNode.heading_deg);
+                    if (!isNaN(hHdg)) return ((hHdg % 360) + 360) % 360;
+                }
+            }
+        }
+
+        // 3순위: 서울특별시청 등 다른 지역 탐색·회전 중일 때 -> 화면 12시 정면(카메라 시선 방위각) 실시간 반영
+        if (viewer && viewer.camera) {
+            return ((Cesium.Math.toDegrees(viewer.camera.heading) % 360) + 360) % 360;
+        }
+        return 0;
+    }
+
+    // 드론 방위각 대비 바람이 불어가는 상대 각도 및 직관 배지 갱신
+    function updateRelativeWindGauge() {
+        if (currentWindFromDeg === null || isNaN(currentWindFromDeg)) return;
+
+        const arrowEl = document.getElementById('w-wind-arrow');
+        const relBadgeEl = document.getElementById('w-rel-wind');
+        if (!arrowEl && !relBadgeEl) return;
+
+        const droneHdg = getActiveDroneHeadingDeg();
+        // 바람이 불어오는 각도(currentWindFromDeg) -> 실제로 바람이 밀어가는 방향(+180°)
+        const windBlowToDeg = (currentWindFromDeg + 180) % 360;
+        // 드론 기수(12시=0°) 기준 상대 진행 각도 (0°: 뒤에서 앞으로 밀어줌, 180°: 정면에서 불어옴)
+        const relBlowAngle = ((windBlowToDeg - droneHdg) % 360 + 360) % 360;
+
+        if (arrowEl) {
+            arrowEl.style.transform = `rotate(${relBlowAngle.toFixed(1)}deg)`;
+        }
+
+        if (relBadgeEl) {
+            // 바람이 불어오는 상대 각도(0°: 정면 맞바람, 90°: 우측풍, 180°: 뒷바람, 270°: 좌측풍)
+            const relFromAngle = ((currentWindFromDeg - droneHdg) % 360 + 360) % 360;
+            let label = '정풍';
+            let color = '#38bdf8';
+            let bg = 'rgba(56, 189, 248, 0.18)';
+
+            if (relFromAngle >= 315 || relFromAngle < 45) {
+                label = '정풍 ↓';
+                color = '#34d399';
+                bg = 'rgba(16, 185, 129, 0.2)';
+            } else if (relFromAngle >= 45 && relFromAngle < 135) {
+                label = '우측풍 ←';
+                color = '#fb923c';
+                bg = 'rgba(249, 115, 22, 0.22)';
+            } else if (relFromAngle >= 135 && relFromAngle < 225) {
+                label = '배풍 ↑';
+                color = '#facc15';
+                bg = 'rgba(250, 204, 21, 0.2)';
+            } else {
+                label = '좌측풍 →';
+                color = '#fb923c';
+                bg = 'rgba(249, 115, 22, 0.22)';
+            }
+
+            relBadgeEl.textContent = label;
+            relBadgeEl.style.color = color;
+            relBadgeEl.style.background = bg;
+            const arrowPath = arrowEl ? arrowEl.querySelector('path') : null;
+            if (arrowPath) arrowPath.setAttribute('fill', color);
+        }
+    }
+
+    function getCurrentMapOrPortCoords() {
+        const viewer = (typeof ws3d !== 'undefined' && ws3d && ws3d.viewer) ? ws3d.viewer : null;
+        const list = (window.GcsApp && window.GcsApp.state && window.GcsApp.state.waypointList) || window.waypointList || [];
+        const homeNode = list.find(n => n && String(n.id).toLowerCase() === 'home');
+        const hasDroneEntity = Boolean(viewer && viewer.entities && viewer.entities.getById('GCS_HOME_GROUND_DRONE_MODEL'));
+
+        // 포트가 실제로 배치되어 있고 카메라가 해당 포트 반경(500m) 내에 있을 때만 포트 좌표 사용
+        if (homeNode && hasDroneEntity && viewer && viewer.camera) {
+            const hLat = parseFloat(homeNode.lat);
+            const hLon = parseFloat(homeNode.lon);
+            const camCarto = viewer.camera.positionCartographic;
+            if (!isNaN(hLat) && !isNaN(hLon) && camCarto) {
+                const cLat = Cesium.Math.toDegrees(camCarto.latitude);
+                const cLon = Cesium.Math.toDegrees(camCarto.longitude);
+                const distM = Math.hypot((cLon - hLon) * 88000, (cLat - hLat) * 111320);
+                if (distM < 500) {
+                    return { lat: hLat, lon: hLon };
+                }
+            }
+        }
+
+        // 그 외(장소 검색 후 다른 지역으로 이동한 경우) -> 현재 화면 중앙 지면 좌표 반환
+        if (viewer && viewer.scene) {
+            const canvas = viewer.scene.canvas;
+            if (canvas && canvas.clientWidth > 0 && canvas.clientHeight > 0) {
+                const centerPx = new Cesium.Cartesian2(canvas.clientWidth / 2, canvas.clientHeight / 2);
+                const ray = viewer.camera.getPickRay(centerPx);
+                const hit = ray ? viewer.scene.globe.pick(ray, viewer.scene) : null;
+                if (hit) {
+                    const c = Cesium.Cartographic.fromCartesian(hit);
+                    return {
+                        lat: Cesium.Math.toDegrees(c.latitude),
+                        lon: Cesium.Math.toDegrees(c.longitude)
+                    };
+                }
+            }
+            const camCarto = viewer.camera.positionCartographic;
+            if (camCarto) {
+                return {
+                    lat: Cesium.Math.toDegrees(camCarto.latitude),
+                    lon: Cesium.Math.toDegrees(camCarto.longitude)
+                };
+            }
+        }
+        return { lat: lastWeatherLat, lon: lastWeatherLon };
+    }
+
+    async function fetchWeatherData(lat, lon, force = false) {
+        let targetLat = parseFloat(lat);
+        let targetLon = parseFloat(lon);
+
+        if (isNaN(targetLat) || isNaN(targetLon)) {
+            const cur = getCurrentMapOrPortCoords();
+            targetLat = cur.lat;
+            targetLon = cur.lon;
+        }
+
+        lastWeatherLat = targetLat;
+        lastWeatherLon = targetLon;
+
+        if (!force && lastFetchedLat !== null && lastFetchedLon !== null) {
+            const distM = Math.hypot((targetLon - lastFetchedLon) * 88000, (targetLat - lastFetchedLat) * 111320);
+            if (distM < 500) return;
+        }
+
+        lastFetchedLat = targetLat;
+        lastFetchedLon = targetLon;
 
         try {
-            const response = await fetch(`/api/weather?lat=${lat}&lon=${lon}`);
+            const response = await fetch(`/api/weather?lat=${targetLat.toFixed(6)}&lon=${targetLon.toFixed(6)}`);
             if (!response.ok) throw new Error("서버 응답 오류");
             const data = await response.json();
 
             const speedEl = document.getElementById('w-speed');
             const dirEl = document.getElementById('w-dir');
             const condEl = document.getElementById('w-cond');
-            const visEl = document.getElementById('w-vis');
-            const statusEl = document.getElementById('w-status');
 
-            if (speedEl) {
-                speedEl.innerText = data.wind_speed !== null ? `${data.wind_speed} m/s` : '-- m/s';
+            if (speedEl) speedEl.innerText = data.wind_speed !== null ? `${data.wind_speed} m/s` : '-- m/s';
+            if (data.wind_direction !== null && data.wind_direction !== undefined) {
+                currentWindFromDeg = parseFloat(data.wind_direction);
+                if (dirEl) dirEl.innerText = `${Math.round(currentWindFromDeg)}°(${getDirectionText(currentWindFromDeg)})`;
+                updateRelativeWindGauge();
+            } else if (dirEl) {
+                dirEl.innerText = '--°';
             }
-            if (dirEl) {
-                dirEl.innerText = data.wind_direction !== null
-                    ? `${data.wind_direction}° ${getDirectionText(data.wind_direction)}`
-                    : '-- °';
-            }
-            if (condEl) {
-                condEl.innerText = getWeatherConditionText(data.weather_code, data.precipitation_type);
-            }
-            if (visEl) {
-                visEl.innerText = data.visibility_km !== undefined && data.visibility_km !== null
-                    ? `${data.visibility_km} km`
-                    : '-- km';
-            }
-
-            if (statusEl && data.risk) {
-                statusEl.innerText = data.risk.level;
-                statusEl.title = data.risk.action;
-
-                if (data.risk.level === 'HIGH') {
-                    statusEl.style.color = '#ef4444';
-                } else if (data.risk.level === 'CAUTION') {
-                    statusEl.style.color = '#facc15';
-                } else {
-                    statusEl.style.color = '#10b981';
-                }
-            }
+            if (condEl) condEl.innerText = getWeatherConditionText(data.weather_code, data.precipitation_type);
         } catch (error) {
             console.error("기상 정보를 가져오는데 실패했습니다:", error);
         }
     }
 
-    // 지도 검색/이동 시 외부(map_3d.js 등)에서 바로 호출할 수 있도록 전역 노출
-    window.fetchWeatherData = fetchWeatherData;
+    function bindWeatherLocationSync() {
+        const lineSelect = document.getElementById('drone-line-select');
+        if (lineSelect && !lineSelect.dataset.weatherBound) {
+            lineSelect.dataset.weatherBound = 'true';
+            lineSelect.addEventListener('change', () => {
+                setTimeout(() => {
+                    const cur = getCurrentMapOrPortCoords();
+                    fetchWeatherData(cur.lat, cur.lon, true);
+                    updateRelativeWindGauge();
+                }, 150);
+            });
+        }
 
+        const waitViewer = setInterval(() => {
+            if (typeof ws3d === 'undefined' || !ws3d || !ws3d.viewer || !ws3d.viewer.camera) return;
+            clearInterval(waitViewer);
+
+            if (!ws3d.viewer.camera._isWeatherSyncBound) {
+                ws3d.viewer.camera._isWeatherSyncBound = true;
+                ws3d.viewer.camera.moveEnd.addEventListener(() => {
+                    clearTimeout(weatherMoveDebounceTimer);
+                    weatherMoveDebounceTimer = setTimeout(() => {
+                        if (typeof ws3d === 'undefined' || !ws3d || !ws3d.viewer) return;
+                        const canvas = ws3d.viewer.scene.canvas;
+                        const centerPx = new Cesium.Cartesian2(canvas.clientWidth / 2, canvas.clientHeight / 2);
+                        const ray = ws3d.viewer.camera.getPickRay(centerPx);
+                        const hit = ray ? ws3d.viewer.scene.globe.pick(ray, ws3d.viewer.scene) : null;
+                        if (hit) {
+                            const c = Cesium.Cartographic.fromCartesian(hit);
+                            fetchWeatherData(Cesium.Math.toDegrees(c.latitude), Cesium.Math.toDegrees(c.longitude), false);
+                        }
+                    }, 600);
+                });
+            }
+            const initCur = getCurrentMapOrPortCoords();
+            fetchWeatherData(initCur.lat, initCur.lon, true);
+        }, 300);
+        // 비행 중 드론 방위각(Yaw) 회전에 맞춰 상대 풍향계 화살표 실시간 동기화
+        setInterval(updateRelativeWindGauge, 200);
+    }
+
+    window.fetchWeatherData = function (lat, lon) {
+        return fetchWeatherData(lat, lon, true);
+    };
     document.addEventListener("DOMContentLoaded", () => {
-        fetchWeatherData();
-        setInterval(() => fetchWeatherData(), 600000);
+        bindWeatherLocationSync();
+        fetchWeatherData(undefined, undefined, true);
+        setInterval(() => fetchWeatherData(undefined, undefined, true), 600000);
     });
 })();
