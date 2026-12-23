@@ -2540,7 +2540,7 @@ window.svToggleConnection = async function () {
             const res = await fetch('/api/web/connection/connect', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ port: portVal, baud: 115200 })
+                body: JSON.stringify({ port: portVal, baud: 57600 })
             });
             const data = await res.json();
 

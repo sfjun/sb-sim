@@ -258,7 +258,19 @@
         <select id="drone-group-select" onchange="fetchAndApplyPortsFromServer(this.value)"
             style="background: #0f172a; color: #f8fafc; border: 1px solid #334155; padding: 8px 14px; border-radius: 6px; font-size: 14px; font-weight: bold; min-width: 150px; cursor: pointer; outline: none;">
             <option value="sedong" selected>새동드론</option>
-        </select>            
+        </select>   
+        
+        <!-- [이동] 상단 바 비행 로그 파일 선택 드롭다운 + 새로고침 -->
+        <div style="display:flex; align-items:center; gap:5px; margin-left:10px;">
+            <select id="fl-file-select"
+                style="width:260px; max-width:30vw; height:30px; margin:0; background:#020617; color:#38bdf8; border:1px solid #334155; border-radius:4px; padding:0 8px; font-size:12px; font-weight:600; outline:none; box-sizing:border-box;">
+                <option value="">저장된 로그 없음</option>
+            </select>
+            <button type="button" onclick="window.FlightLogUI.refreshList()" title="비행 로그 목록 새로고침"
+                style="flex:0 0 30px; width:30px; min-width:30px; height:30px; margin:0; padding:0; display:flex; align-items:center; justify-content:center; background:#334155; color:#f8fafc; border:1px solid #475569; border-radius:4px; font-size:12px; cursor:pointer; box-sizing:border-box;">
+                🔄
+            </button>
+        </div>
     </div>
 
     <div id="weather-info"
@@ -290,8 +302,7 @@
 <div class="content">
 
     <!-- 왼쪽 패널 마브연결-->
-    <div class="panel left">
-        <h3>DRONE / FLIGHT STATUS</h3>
+    <div class="panel left" style="overflow-y: auto; max-height: 100%; box-sizing: border-box;">        <h3>DRONE / FLIGHT STATUS</h3>
 
         <div style="font-family: inherit; font-weight: bold; display: grid; grid-template-columns: 110px 1fr; row-gap: 10px; align-items: center;">
             <span style="background: #1e293b; color: #cbd5e1; text-align: center; padding: 4px 0; border-radius: 4px; font-size: 12px; letter-spacing: 0.5px;">MODE</span>
@@ -315,17 +326,17 @@
             <span id="telemetry-sys-status" style="color: #FFC107; font-weight: bold; padding-left: 10px;">CAUTION</span>
         </div>
 
-        <hr style="margin: 15px 0; border: none; border-top: 2px solid #1e293b;" />
+        <hr style="margin: 8px 0; border: none; border-top: 2px solid #1e293b;" />
 
         <div class="left-section-box" style="background: #0f172a; border: 1px solid #1e293b; border-radius: 5px; padding: 10px;">
             <h3 style="color: #94a3b8; font-size: 12px; margin: 0 0 5px 0; font-weight: bold;">LATEST EVENT LOG</h3>
             <div id="single-event-log"
-                style="color: #94a3b8; font-size: 14px; display: -webkit-box; -line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; text-overflow: ellipsis; word-break: keep-all; line-height: 1.5; height: 63px;">
+                style="color: #94a3b8; font-size: 14px; display: -webkit-box; -line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; text-overflow: ellipsis; word-break: keep-all; line-height: 1.5; height: 44px;">
                 시스템 대기 중...
             </div>
         </div>
 
-        <hr style="border-color:#1e293b; width:100%; margin:15px 0;">
+        <hr style="border-color:#1e293b; width:100%; margin:8px 0;">
 
         <h3>COMMAND CONTROL</h3>
 
@@ -336,7 +347,45 @@
             <button id="btn-disconnect" class="btn-gray" onclick="disconnectWebSocket()" disabled>연결 해제</button>
         </div>
 
-        <hr style="border-color:#1e293b; width:100%; margin: 15px 0;">
+        <hr style="border-color:#1e293b; width:100%; margin: 8px 0;">
+
+        <!-- [신규] 비행 로그(.jsonl) 녹화 · 다운로드 · 리플레이 패널 -->
+        <h3 style="margin: 12px 0 6px 0;">FLIGHT LOG &amp; REPLAY</h3>
+        <div style="display:flex; flex-direction:column; gap:8px; background:#0f172a; border:1px solid #1e293b; border-radius:6px; padding:10px; box-sizing:border-box;">
+            <!-- 0. 교육생 이름 / 전화번호 뒷자리 입력 -->
+            <input type="text" id="fl-prefix-input" placeholder="교육생 이름 또는 번호 뒷자리 (예: 홍길동_1234)"
+                style="width:100%; height:30px; margin:0; padding:0 8px; background:#020617; color:#f8fafc; border:1px solid #334155; border-radius:5px; font-size:11.5px; outline:none; box-sizing:border-box;">
+            <!-- 1. 녹화 시작/중지 -->
+            <button type="button" id="btn-fl-record" onclick="window.FlightLogUI.toggleRecord()"
+                style="width:100%; height:34px; margin:0; padding:0 10px; display:flex; align-items:center; justify-content:center; gap:6px; background:#1e293b; color:#fca5a5; border:1px solid #ef4444; border-radius:5px; font-size:12px; font-weight:700; cursor:pointer; box-sizing:border-box;">
+                🔴 비행 로그 녹화 시작
+            </button>
+
+            <!-- 2. 다운로드 버튼 -->
+            <button type="button" onclick="window.FlightLogUI.downloadSelected()"
+                style="width:100%; height:32px; margin:0; padding:0 10px; display:flex; align-items:center; justify-content:center; gap:6px; background:#1e293b; color:#e2e8f0; border:1px solid #475569; border-radius:5px; font-size:12px; font-weight:700; cursor:pointer; box-sizing:border-box;">
+                📥 선택 로그 다운로드 (.jsonl)
+            </button>
+
+            <!-- 3. 배속 + 재생 + 중지 (높이/여백 통일) -->
+            <div style="display:flex; align-items:center; gap:6px; width:100%;">
+                <select id="fl-speed-select"
+                    style="flex:0 0 64px; width:64px; height:32px; margin:0; background:#020617; color:#facc15; border:1px solid #334155; border-radius:5px; padding:0 6px; font-size:12px; font-weight:700; text-align:center; outline:none; box-sizing:border-box;">
+                    <option value="0.5">0.5x</option>
+                    <option value="1" selected>1x</option>
+                    <option value="2">2x</option>
+                    <option value="4">4x</option>
+                </select>
+                <button type="button" onclick="window.FlightLogUI.startReplay()"
+                    style="flex:1 1 0; width:auto; height:32px; margin:0; padding:0; display:flex; align-items:center; justify-content:center; gap:4px; background:#059669; color:#fff; border:1px solid #10b981; border-radius:5px; font-size:12px; font-weight:700; cursor:pointer; box-sizing:border-box;">
+                    ▶️ 재생
+                </button>
+                <button type="button" onclick="window.FlightLogUI.stopReplay()"
+                    style="flex:1 1 0; width:auto; height:32px; margin:0; padding:0; display:flex; align-items:center; justify-content:center; gap:4px; background:#334155; color:#f8fafc; border:1px solid #475569; border-radius:5px; font-size:12px; font-weight:700; cursor:pointer; box-sizing:border-box;">
+                    ⏹ 중지
+                </button>
+            </div>
+        </div>
     </div>
 
     <!-- 중앙 패널 -->
@@ -976,7 +1025,8 @@
 <script src="/static/legacy_js/gamepad.js"></script>
 <script src="/static/legacy_js/weather.js"></script>
 <script src="/static/legacy_js/layout_manager.js"></script>
-<script src="/static/legacy_js/sim-manager.js"></script>      
+<script src="/static/legacy_js/sim-manager.js"></script>  
+<script src="/static/legacy_js/flight_log.js"></script>    
 </script>
 <!-- 사이드바 열기/닫기 및 경로 최적화 통합 함수 -->
 <script>
