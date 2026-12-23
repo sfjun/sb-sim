@@ -13,7 +13,9 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA_DIR = os.path.join(BASE_DIR, "data")
 LOGS_DIR = os.path.join(DATA_DIR, "flight_logs")
 DB_PATH = os.path.join(DATA_DIR, "gcs_system.db")
+
 SEED_PORTS_PATH = os.path.join(DATA_DIR, "default_ports.json")
+SEED_GROUPS_PATH = os.path.join(DATA_DIR, "default_groups.json")
 
 os.makedirs(LOGS_DIR, exist_ok=True)
 
@@ -117,6 +119,19 @@ def init_db():
                 updated_at TEXT NOT NULL
             )
         """)
+        
+        # 4. 드론 비행장(그룹) 목록 테이블
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS drone_groups (
+                group_id TEXT PRIMARY KEY,
+                group_name TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            )
+        """)
+        conn.execute(
+            "INSERT OR IGNORE INTO drone_groups (group_id, group_name, created_at) VALUES (?, ?, ?)",
+            ("sedong", "새동드론", datetime.now().isoformat())
+        )
 
     # DB 테이블 생성 직후 비어 있으면 시드 파일 자동 주입
     seed_ports_from_file_if_empty()
@@ -143,11 +158,15 @@ def save_ports(group_id: str, port_list: List[Dict[str, Any]]):
     with get_db() as conn:
         conn.execute("DELETE FROM ports WHERE group_id = ?", (group_id,))
         for item in port_list:
-            p_id = str(item.get("id", f"port_{datetime.now().timestamp()}"))
+            raw_id = str(item.get("id", f"port_{datetime.now().timestamp()}"))
+            is_home = 1 if (item.get("isHomeCard") is True or raw_id == "home_unique_slot") else 0
+            # 그룹별 홈카드 ID 충돌 방지 (예: home_unique_slot_nangok)
+            p_id = f"home_unique_slot_{group_id}" if (is_home == 1 and raw_id == "home_unique_slot") else raw_id
+            item["id"] = p_id
+
             p_name = str(item.get("name", "미지정"))
-            is_home = 1 if (item.get("isHomeCard") is True or p_id == "home_unique_slot") else 0
             conn.execute(
-                "INSERT INTO ports (id, group_id, name, is_home_card, payload_json, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+                "INSERT OR REPLACE INTO ports (id, group_id, name, is_home_card, payload_json, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
                 (p_id, group_id, p_name, is_home, json.dumps(item, ensure_ascii=False), now_str)
             )
 
@@ -252,3 +271,64 @@ def save_gamepad_config(config: Dict[str, Any]):
             (json.dumps(config, ensure_ascii=False), now_str)
         )
     return {"status": "ok"}
+
+
+def export_groups_to_seed_file():
+    try:
+        with get_db() as conn:
+            rows = conn.execute("SELECT group_id, group_name FROM drone_groups ORDER BY rowid ASC").fetchall()
+        data = [{"group_id": r["group_id"], "group_name": r["group_name"]} for r in rows]
+        with open(SEED_GROUPS_PATH, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False, indent=2)
+    except Exception as e:
+        print(f"[GCS Seed] 그룹 시드 내보내기 경고: {e}")
+
+def seed_groups_from_file():
+    if not os.path.exists(SEED_GROUPS_PATH):
+        return
+    try:
+        with open(SEED_GROUPS_PATH, "r", encoding="utf-8") as f:
+            items = json.load(f)
+        if not isinstance(items, list):
+            return
+        with get_db() as conn:
+            for item in items:
+                gid = str(item.get("group_id", "")).strip()
+                gname = str(item.get("group_name", "")).strip()
+                if gid and gname:
+                    conn.execute(
+                        "INSERT OR IGNORE INTO drone_groups (group_id, group_name, created_at) VALUES (?, ?, ?)",
+                        (gid, gname, datetime.now().isoformat())
+                    )
+    except Exception as e:
+        print(f"[GCS Seed] 그룹 시드 로드 오류: {e}")
+
+class DroneGroupPayload(BaseModel):
+    group_id: str
+    group_name: str
+
+@router.get("/groups")
+def list_drone_groups():
+    seed_groups_from_file()
+    with get_db() as conn:
+        rows = conn.execute("SELECT group_id, group_name FROM drone_groups ORDER BY rowid ASC").fetchall()
+    return [dict(r) for r in rows]
+
+@router.post("/groups")
+def create_drone_group(data: DroneGroupPayload):
+    gid = data.group_id.strip().lower()
+    gname = data.group_name.strip()
+    if not gid or not gname:
+        raise HTTPException(status_code=400, detail="비행장 이름과 그룹 ID를 모두 입력해 주세요.")
+
+    with get_db() as conn:
+        exists = conn.execute("SELECT 1 FROM drone_groups WHERE group_id = ?", (gid,)).fetchone()
+        if exists:
+            raise HTTPException(status_code=409, detail=f"이미 존재하는 그룹 ID({gid})입니다.")
+        conn.execute(
+            "INSERT INTO drone_groups (group_id, group_name, created_at) VALUES (?, ?, ?)",
+            (gid, gname, datetime.now().isoformat())
+        )
+
+    export_groups_to_seed_file()
+    return {"status": "ok", "group_id": gid, "group_name": gname}

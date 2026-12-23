@@ -541,6 +541,7 @@
         }
     }
 
+
     function ensureDroneEntityForManualFlight() {
         if (typeof ws3d === "undefined" || !ws3d || !ws3d.viewer) return false;
         const viewer = ws3d.viewer;
@@ -642,28 +643,55 @@
                 manualPose.lat = parseFloat(destNode.lat);
                 manualPose.alt = parseFloat(destNode.alt) || 150.0;
                 manualPose.heading = viewer.camera.heading || 0.0;
-            } else {
-                // 현재 H 패드 바닥에 서 있는 대기 드론(GCS_HOME_GROUND_DRONE_MODEL)의 정확한 3D 좌표 그대로 승계
-                const groundDrone = viewer.entities.getById("GCS_HOME_GROUND_DRONE_MODEL");
-                const groundPos = groundDrone && groundDrone.position
-                    ? groundDrone.position.getValue(viewer.clock.currentTime)
-                    : null;
+            // } else {
+            //     // 현재 H 패드 바닥에 서 있는 대기 드론(GCS_HOME_GROUND_DRONE_MODEL)의 정확한 3D 좌표 그대로 승계
+            //     const groundDrone = viewer.entities.getById("GCS_HOME_GROUND_DRONE_MODEL");
+            //     const groundPos = groundDrone && groundDrone.position
+            //         ? groundDrone.position.getValue(viewer.clock.currentTime)
+            //         : null;
 
-                if (Cesium.defined(groundPos)) {
-                    const gCarto = Cesium.Cartographic.fromCartesian(groundPos);
-                    const cfg = getDroneModelCfg();
-                    manualPose.lon = Cesium.Math.toDegrees(gCarto.longitude);
-                    manualPose.lat = Cesium.Math.toDegrees(gCarto.latitude);
-                    manualPose.alt = gCarto.height - (cfg.SKID_GROUND_OFFSET_M || 0.0);
+            //     if (Cesium.defined(groundPos)) {
+            //         const gCarto = Cesium.Cartographic.fromCartesian(groundPos);
+            //         const cfg = getDroneModelCfg();
+            //         manualPose.lon = Cesium.Math.toDegrees(gCarto.longitude);
+            //         manualPose.lat = Cesium.Math.toDegrees(gCarto.latitude);
+            //         manualPose.alt = gCarto.height - (cfg.SKID_GROUND_OFFSET_M || 0.0);
+            //     } else {
+            //         const camCarto = viewer.camera.positionCartographic;
+            //         manualPose.lon = homeNode ? parseFloat(homeNode.lon) : Cesium.Math.toDegrees(camCarto.longitude);
+            //         manualPose.lat = homeNode ? parseFloat(homeNode.lat) : Cesium.Math.toDegrees(camCarto.latitude);
+            //         const baseGroundH = getUnifiedGroundHeight(viewer, manualPose.lon, manualPose.lat);
+            //         manualPose.alt = baseGroundH;
+            //     }
+
+            //     // 포트카드에 기록된 기체헤딩 그대로 적용
+            //     const savedCourseHdg = (homeNode && homeNode.fixedCourseHeading !== undefined)
+            //         ? parseFloat(homeNode.fixedCourseHeading)
+            //         : ((homeNode && !isNaN(parseFloat(homeNode.heading_deg)))
+            //             ? parseFloat(homeNode.heading_deg)
+            //             : ((hdgInput && !isNaN(parseFloat(hdgInput.value))) ? parseFloat(hdgInput.value) : Cesium.Math.toDegrees(viewer.camera.heading)));
+
+            //     manualPose.heading = Cesium.Math.toRadians(savedCourseHdg || 0);
+            // }
+
+
+
+            // 수동 조종 전환 시 현재 화면(카메라 위치/각도) 절대 유지
+            
+            
+             } else {
+                // [핵심] 항상 현재 선택된 라인카드(homeNode)의 정확한 좌표·지면고도·방위각 기준으로 드론과 화살표 시작
+                if (homeNode && !isNaN(parseFloat(homeNode.lon)) && !isNaN(parseFloat(homeNode.lat))) {
+                    manualPose.lon = parseFloat(homeNode.lon);
+                    manualPose.lat = parseFloat(homeNode.lat);
+                    manualPose.alt = getUnifiedGroundHeight(viewer, manualPose.lon, manualPose.lat);
                 } else {
                     const camCarto = viewer.camera.positionCartographic;
-                    manualPose.lon = homeNode ? parseFloat(homeNode.lon) : Cesium.Math.toDegrees(camCarto.longitude);
-                    manualPose.lat = homeNode ? parseFloat(homeNode.lat) : Cesium.Math.toDegrees(camCarto.latitude);
-                    const baseGroundH = getUnifiedGroundHeight(viewer, manualPose.lon, manualPose.lat);
-                    manualPose.alt = baseGroundH;
+                    manualPose.lon = Cesium.Math.toDegrees(camCarto.longitude);
+                    manualPose.lat = Cesium.Math.toDegrees(camCarto.latitude);
+                    manualPose.alt = getUnifiedGroundHeight(viewer, manualPose.lon, manualPose.lat);
                 }
 
-                // 포트카드에 기록된 기체헤딩 그대로 적용
                 const savedCourseHdg = (homeNode && homeNode.fixedCourseHeading !== undefined)
                     ? parseFloat(homeNode.fixedCourseHeading)
                     : ((homeNode && !isNaN(parseFloat(homeNode.heading_deg)))
@@ -672,8 +700,8 @@
 
                 manualPose.heading = Cesium.Math.toRadians(savedCourseHdg || 0);
             }
-
-            // 수동 조종 전환 시 현재 화면(카메라 위치/각도) 절대 유지
+            
+            
             const keepCamPos = Cesium.Cartesian3.clone(viewer.camera.position);
             const keepCamOri = {
                 heading: viewer.camera.heading,
@@ -825,7 +853,8 @@
         const rawDt = (now - lastManualFrameMs) / 1000.0;
         lastManualFrameMs = now;
         if (rawDt <= 0) return;
-        const dt = Math.min(rawDt, 0.05);
+        const speedMult = Math.max(1, Number(window._gcsManualSpeedMultiplier) || 1);
+        const dt = Math.min(rawDt, 0.05) * speedMult;
 
         const viewer = ws3d.viewer;
         const cfg = getDroneModelCfg();
@@ -961,6 +990,12 @@
             window.gcsSimulatedDroneEntity.label.text = `(${aglAltStr}m, ${seaAlt})${statusSuffix}m`;
             window.gcsSimulatedDroneEntity.label.fillColor = isLandedState ? Cesium.Color.LIGHTGREEN : Cesium.Color.GOLD;
         }
+
+         // ▼ [추가] 수동조종 좌표 갱신 직후 1인칭(FPV) 카메라 즉시 동기화
+        if (window._gcsViewpointMode === "FPV" && typeof window.applyFpvCameraPose === "function") {
+            window.applyFpvCameraPose();
+        }
+        viewer.scene.requestRender();
     }
 
 
@@ -1226,197 +1261,233 @@
 
 
 
-    function createGamepadDOM() {
-        if (document.getElementById("virtual-gamepad")) return;
+    // function createGamepadDOM() {
+    //     if (document.getElementById("virtual-gamepad")) return;
 
-        if (!document.getElementById("gcs-gamepad-big-stick-style")) {
-            const st = document.createElement("style");
-            st.id = "gcs-gamepad-big-stick-style";
-            st.textContent = `
-                #virtual-gamepad {
-                    width: 376px !important;
-                    box-sizing: border-box !important;
-                }
-                #virtual-gamepad .gamepad-body {
-                    display: flex !important;
-                    align-items: center !important;
-                    justify-content: space-between !important;
-                    gap: 4px !important;
-                    padding: 8px 8px !important;
-                    box-sizing: border-box !important;
-                }
-                #virtual-gamepad .pad-group {
-                    display: flex !important;
-                    flex-direction: column !important;
-                    align-items: center !important;
-                    flex-shrink: 0 !important;
-                }
-                #virtual-gamepad .pad-label {
-                    font-size: 10.5px !important;
-                    white-space: nowrap !important;
-                    margin-bottom: 4px !important;
-                }
-                #virtual-gamepad .pad-center-controls {
-                    width: 82px !important;
-                    min-width: 82px !important;
-                    flex-shrink: 0 !important;
-                    display: flex !important;
-                    flex-direction: column !important;
-                    gap: 5px !important;
-                }
-                #virtual-gamepad .pad-center-controls button {
-                    width: 100% !important;
-                    padding: 5px 2px !important;
-                    font-size: 11px !important;
-                    white-space: nowrap !important;
-                }
-                #virtual-gamepad .d-pad {
-                    display: grid !important;
-                    grid-template-columns: 20px 76px 20px !important;
-                    grid-template-rows: 20px 76px 20px !important;
-                    gap: 2px !important;
-                    align-items: center !important;
-                    justify-items: center !important;
-                }
-                #virtual-gamepad .pad-btn {
-                    width: 20px !important;
-                    height: 20px !important;
-                    min-width: 20px !important;
-                    min-height: 20px !important;
-                    padding: 0 !important;
-                    font-size: 9px !important;
-                    line-height: 20px !important;
-                    border-radius: 4px !important;
-                }
-                #virtual-gamepad .joy-container-mini {
-                    width: 76px !important;
-                    height: 76px !important;
-                    border-radius: 50% !important;
-                    border: 2px solid #38bdf8 !important;
-                    background: radial-gradient(circle, rgba(30,41,59,0.95) 0%, rgba(15,23,42,0.98) 100%) !important;
-                    box-shadow: inset 0 0 10px rgba(56,189,248,0.28) !important;
-                    display: flex !important;
-                    align-items: center !important;
-                    justify-content: center !important;
-                    position: relative !important;
-                }
-                #virtual-gamepad .joy-stick-mini {
-                    width: 30px !important;
-                    height: 30px !important;
-                    border-radius: 50% !important;
-                    background: radial-gradient(circle at 35% 35%, #60a5fa, #1d4ed8) !important;
-                    border: 2px solid #bfdbfe !important;
-                    box-shadow: 0 2px 8px rgba(0,0,0,0.65) !important;
-                }
-            `;
-            document.head.appendChild(st);
-        }
+    //     if (!document.getElementById("gcs-gamepad-big-stick-style")) {
+    //         const st = document.createElement("style");
+    //         st.id = "gcs-gamepad-big-stick-style";
+    //         st.textContent = `
+    //             #virtual-gamepad {
+    //                 width: 376px !important;
+    //                 box-sizing: border-box !important;
+    //             }
+    //             #virtual-gamepad .gamepad-body {
+    //                 display: flex !important;
+    //                 align-items: center !important;
+    //                 justify-content: space-between !important;
+    //                 gap: 4px !important;
+    //                 padding: 8px 8px !important;
+    //                 box-sizing: border-box !important;
+    //             }
+    //             #virtual-gamepad .pad-group {
+    //                 display: flex !important;
+    //                 flex-direction: column !important;
+    //                 align-items: center !important;
+    //                 flex-shrink: 0 !important;
+    //             }
+    //             #virtual-gamepad .pad-label {
+    //                 font-size: 10.5px !important;
+    //                 white-space: nowrap !important;
+    //                 margin-bottom: 4px !important;
+    //             }
+    //             #virtual-gamepad .pad-center-controls {
+    //                 width: 82px !important;
+    //                 min-width: 82px !important;
+    //                 flex-shrink: 0 !important;
+    //                 display: flex !important;
+    //                 flex-direction: column !important;
+    //                 gap: 5px !important;
+    //             }
+    //             #virtual-gamepad .pad-center-controls button {
+    //                 width: 100% !important;
+    //                 padding: 5px 2px !important;
+    //                 font-size: 11px !important;
+    //                 white-space: nowrap !important;
+    //             }
+    //             #virtual-gamepad .d-pad {
+    //                 display: grid !important;
+    //                 grid-template-columns: 20px 76px 20px !important;
+    //                 grid-template-rows: 20px 76px 20px !important;
+    //                 gap: 2px !important;
+    //                 align-items: center !important;
+    //                 justify-items: center !important;
+    //             }
+    //             #virtual-gamepad .pad-btn {
+    //                 width: 20px !important;
+    //                 height: 20px !important;
+    //                 min-width: 20px !important;
+    //                 min-height: 20px !important;
+    //                 padding: 0 !important;
+    //                 font-size: 9px !important;
+    //                 line-height: 20px !important;
+    //                 border-radius: 4px !important;
+    //             }
+    //             #virtual-gamepad .joy-container-mini {
+    //                 width: 76px !important;
+    //                 height: 76px !important;
+    //                 border-radius: 50% !important;
+    //                 border: 2px solid #38bdf8 !important;
+    //                 background: radial-gradient(circle, rgba(30,41,59,0.95) 0%, rgba(15,23,42,0.98) 100%) !important;
+    //                 box-shadow: inset 0 0 10px rgba(56,189,248,0.28) !important;
+    //                 display: flex !important;
+    //                 align-items: center !important;
+    //                 justify-content: center !important;
+    //                 position: relative !important;
+    //             }
+    //             #virtual-gamepad .joy-stick-mini {
+    //                 width: 30px !important;
+    //                 height: 30px !important;
+    //                 border-radius: 50% !important;
+    //                 background: radial-gradient(circle at 35% 35%, #60a5fa, #1d4ed8) !important;
+    //                 border: 2px solid #bfdbfe !important;
+    //                 box-shadow: 0 2px 8px rgba(0,0,0,0.65) !important;
+    //             }
+    //         `;
+    //         document.head.appendChild(st);
+    //     }
 
 
-        const pad = document.createElement("div");
-        pad.id = "virtual-gamepad";
-        pad.className = "virtual-gamepad collapsed";
+    //     const pad = document.createElement("div");
+    //     pad.id = "virtual-gamepad";
+    //     pad.className = "virtual-gamepad collapsed";
+    //     applyDefaultDockPosition(pad);
+
+    //     pad.innerHTML = `
+    //         <div class="gamepad-header" id="gamepad-drag-header">
+    //             <span class="gamepad-title">🎮 가상 조종기</span>
+    //             <div class="gamepad-header-actions">
+    //                 <button type="button" class="gamepad-btn" id="btn-pad-reset" title="원위치로 복귀">↺</button>
+    //                 <button type="button" class="gamepad-btn" id="btn-pad-collapse" title="펼치기/접기">+</button>
+    //             </div>
+    //         </div>
+    //         <div class="hw-gamepad-bar" style="display:flex; flex-direction:column; gap:5px; padding:6px 10px; background:rgba(2,6,23,0.94); border-bottom:1px solid #1e293b; font-size:11px;">
+    //             <div style="display:flex; justify-content:space-between; align-items:center; gap:5px;">
+    //                 <span id="hw-gamepad-status-line" style="color:#94a3b8; max-width:115px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="연결된 USB 조종기">⚪ 미연결</span>
+    //                 <select id="select-hw-controller" title="조종기 메이커 / 프로필 선택" style="flex:1; background:#1e293b; color:#38bdf8; border:1px solid #334155; border-radius:4px; padding:2px 5px; font-size:10.5px; font-weight:700; cursor:pointer;">
+    //                     <option value="OFF" selected>🕹️ 물리조종: OFF</option>
+    //                     <option value="AUTO">🔌 자동 인식 (USB)</option>
+    //                     <option value="FLYSKY_STD">📡 FlySky / 표준 RC</option>
+    //                     <option value="GAMEPAD">🎮 표준 게임패드</option>
+    //                     <option value="CUSTOM">⚙️ 커스텀 조종기</option>
+    //                 </select>
+    //                 <button type="button" id="btn-calibrate-gamepad" title="새 조종기 스틱 축 자동 감지" style="background:#334155; color:#facc15; border:1px solid #475569; border-radius:4px; padding:2px 6px; font-size:10px; font-weight:700; cursor:pointer; white-space:nowrap;">⚙️축설정</button>
+    //             </div>
+    //             <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+    //                 <div style="display:flex; align-items:center; gap:4px; flex:1;">
+    //                     <span style="color:#94a3b8; font-size:10px; white-space:nowrap;">조작:</span>
+    //                     <select id="select-stick-mode" title="조종기 스틱 배열(Mode 1 / Mode 2)" style="width:100%; background:#0f172a; color:#e2e8f0; border:1px solid #334155; border-radius:4px; padding:2px 4px; font-size:10.5px; font-weight:700; cursor:pointer;">
+    //                         <option value="MODE2" selected>Mode 2 (좌:고도)</option>
+    //                         <option value="MODE1">Mode 1 (좌:전진)</option>
+    //                     </select>
+    //                 </div>
+    //                 <div style="display:flex; align-items:center; gap:4px; flex:1;">
+    //                     <span style="color:#94a3b8; font-size:10px; white-space:nowrap;">비행:</span>
+    //                     <select id="select-flight-mode" title="비행 모드 전환 (GPS / ATTI / STABILIZE)" style="width:100%; background:#0f172a; color:#34d399; border:1px solid #334155; border-radius:4px; padding:2px 4px; font-size:10.5px; font-weight:700; cursor:pointer;">
+    //                         <option value="GPS" selected>🛰️ GPS (위치유지)</option>
+    //                         <option value="ATTI">⚖️ ATTI (자세제어)</option>
+    //                         <option value="STABILIZE">🕹️ STAB (수동)</option>
+    //                     </select>
+    //                 </div>
+    //             </div>
+    //         </div>
+
+    //         <div class="gamepad-body">
+    //             <div class="pad-container">
+    //                 <div class="pad-label">고도 / 회전 (WASD)</div>
+    //                 <div class="d-pad">
+    //                     <div></div>
+    //                     <button type="button" class="pad-btn" data-cmd="RC_THROTTLE_UP" title="상승 (W)">▲</button>
+    //                     <div></div>
+
+    //                     <button type="button" class="pad-btn" data-cmd="RC_YAW_LEFT" title="좌회전 (A)">◀</button>
+    //                     <div class="joy-container-mini" id="joy-left" title="드래그: 고도/회전">
+    //                         <div class="joy-stick-mini"></div>
+    //                     </div>
+    //                     <button type="button" class="pad-btn" data-cmd="RC_YAW_RIGHT" title="우회전 (D)">▶</button>
+
+    //                     <div></div>
+    //                     <button type="button" class="pad-btn" data-cmd="RC_THROTTLE_DOWN" title="하강 (S)">▼</button>
+    //                     <div></div>
+    //                 </div>
+    //             </div>
+
+    //             <div class="pad-center-controls">
+    //                 <button type="button" class="btn-green" data-action="ARM_TOGGLE">🟢 시동</button>
+    //                 <button type="button" class="btn-red" data-action="RC_STOP">정지</button>
+    //                 <button type="button" class="btn-orange" data-action="RTH">복귀(RTH)</button>
+    //                 <button type="button" class="btn-blue" data-action="LAND">착륙</button>
+    //                 <button type="button" class="btn-kill" data-action="EMERGENCY_KILL">🚨 비상정지</button>
+    //             </div>
+
+    //             <div class="pad-container">
+    //                 <div class="pad-label">전후 / 좌우 (방향키)</div>
+    //                 <div class="d-pad">
+    //                     <div></div>
+    //                     <button type="button" class="pad-btn" data-cmd="RC_PITCH_DOWN" title="전진 (↑)">▲</button>
+    //                     <div></div>
+
+    //                     <button type="button" class="pad-btn" data-cmd="RC_ROLL_LEFT" title="좌측 이동 (←)">◀</button>
+    //                     <div class="joy-container-mini" id="joy-right" title="드래그: 전후/좌우">
+    //                         <div class="joy-stick-mini"></div>
+    //                     </div>
+    //                     <button type="button" class="pad-btn" data-cmd="RC_ROLL_RIGHT" title="우측 이동 (→)">▶</button>
+
+    //                     <div></div>
+    //                     <button type="button" class="pad-btn" data-cmd="RC_PITCH_UP" title="후진 (↓)">▼</button>
+    //                     <div></div>
+    //                 </div>
+    //             </div>
+    //         </div>
+    //     `;
+
+    //     // createGamepadDOM 하단부:
+    //     // 기존: const rightPanel = document.querySelector(".panel.right") || document.body; rightPanel.appendChild(pad);
+    //     // 변경:
+    //     const mapHost = window._gcsOriginalMapHost || document.getElementById("gcs-map-panel-host") || document.getElementById("vmap")?.parentElement || document.body;
+    //     mapHost.appendChild(pad);
+    //     bindGamepadEvents(pad);
+
+    //     if (!hwPollRafId) {
+    //         hwPollRafId = requestAnimationFrame(pollPhysicalGamepad);
+    //     }
+
+    //     // 상황바 배속 버튼(.c1-spd-btn) 클릭 시 수동조종 반응 속도 배속 실시간 반영
+    //     document.addEventListener("click", function (e) {
+    //         const spdBtn = e.target.closest(".c1-spd-btn");
+    //         if (!spdBtn) return;
+    //         const nextSpd = parseInt(spdBtn.getAttribute("data-spd"), 10) || 1;
+    //         window._gcsManualSpeedMultiplier = nextSpd;
+
+    //         const bar = document.getElementById("gcs_class1_playback_bar");
+    //         if (bar) {
+    //             bar.querySelectorAll(".c1-spd-btn").forEach(b => {
+    //                 const active = parseInt(b.getAttribute("data-spd"), 10) === nextSpd;
+    //                 b.style.background = active ? "#0284c7" : "#1e293b";
+    //                 b.style.borderColor = active ? "#38bdf8" : "#475569";
+    //                 b.style.color = active ? "#ffffff" : "#cbd5e1";
+    //             });
+    //         }
+    //     }, true);
+
+    // }
+
+    // index-sim.html에 정적 선언된 #virtual-gamepad 요소 초기화 및 이벤트 바인딩
+    
+    
+    function initVirtualGamepad() {
+        const pad = document.getElementById("virtual-gamepad");
+        if (!pad || pad.dataset.eventsBound === "true") return;
+        pad.dataset.eventsBound = "true";
+
         applyDefaultDockPosition(pad);
-
-        pad.innerHTML = `
-            <div class="gamepad-header" id="gamepad-drag-header">
-                <span class="gamepad-title">🎮 가상 조종기</span>
-                <div class="gamepad-header-actions">
-                    <button type="button" class="gamepad-btn" id="btn-pad-reset" title="원위치로 복귀">↺</button>
-                    <button type="button" class="gamepad-btn" id="btn-pad-collapse" title="펼치기/접기">+</button>
-                </div>
-            </div>
-            <div class="hw-gamepad-bar" style="display:flex; flex-direction:column; gap:5px; padding:6px 10px; background:rgba(2,6,23,0.94); border-bottom:1px solid #1e293b; font-size:11px;">
-                <div style="display:flex; justify-content:space-between; align-items:center; gap:5px;">
-                    <span id="hw-gamepad-status-line" style="color:#94a3b8; max-width:115px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="연결된 USB 조종기">⚪ 미연결</span>
-                    <select id="select-hw-controller" title="조종기 메이커 / 프로필 선택" style="flex:1; background:#1e293b; color:#38bdf8; border:1px solid #334155; border-radius:4px; padding:2px 5px; font-size:10.5px; font-weight:700; cursor:pointer;">
-                        <option value="OFF" selected>🕹️ 물리조종: OFF</option>
-                        <option value="AUTO">🔌 자동 인식 (USB)</option>
-                        <option value="FLYSKY_STD">📡 FlySky / 표준 RC</option>
-                        <option value="GAMEPAD">🎮 표준 게임패드</option>
-                        <option value="CUSTOM">⚙️ 커스텀 조종기</option>
-                    </select>
-                    <button type="button" id="btn-calibrate-gamepad" title="새 조종기 스틱 축 자동 감지" style="background:#334155; color:#facc15; border:1px solid #475569; border-radius:4px; padding:2px 6px; font-size:10px; font-weight:700; cursor:pointer; white-space:nowrap;">⚙️축설정</button>
-                </div>
-                <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
-                    <div style="display:flex; align-items:center; gap:4px; flex:1;">
-                        <span style="color:#94a3b8; font-size:10px; white-space:nowrap;">조작:</span>
-                        <select id="select-stick-mode" title="조종기 스틱 배열(Mode 1 / Mode 2)" style="width:100%; background:#0f172a; color:#e2e8f0; border:1px solid #334155; border-radius:4px; padding:2px 4px; font-size:10.5px; font-weight:700; cursor:pointer;">
-                            <option value="MODE2" selected>Mode 2 (좌:고도)</option>
-                            <option value="MODE1">Mode 1 (좌:전진)</option>
-                        </select>
-                    </div>
-                    <div style="display:flex; align-items:center; gap:4px; flex:1;">
-                        <span style="color:#94a3b8; font-size:10px; white-space:nowrap;">비행:</span>
-                        <select id="select-flight-mode" title="비행 모드 전환 (GPS / ATTI / STABILIZE)" style="width:100%; background:#0f172a; color:#34d399; border:1px solid #334155; border-radius:4px; padding:2px 4px; font-size:10.5px; font-weight:700; cursor:pointer;">
-                            <option value="GPS" selected>🛰️ GPS (위치유지)</option>
-                            <option value="ATTI">⚖️ ATTI (자세제어)</option>
-                            <option value="STABILIZE">🕹️ STAB (수동)</option>
-                        </select>
-                    </div>
-                </div>
-            </div>
-
-            <div class="gamepad-body">
-                <div class="pad-container">
-                    <div class="pad-label">고도 / 회전 (WASD)</div>
-                    <div class="d-pad">
-                        <div></div>
-                        <button type="button" class="pad-btn" data-cmd="RC_THROTTLE_UP" title="상승 (W)">▲</button>
-                        <div></div>
-
-                        <button type="button" class="pad-btn" data-cmd="RC_YAW_LEFT" title="좌회전 (A)">◀</button>
-                        <div class="joy-container-mini" id="joy-left" title="드래그: 고도/회전">
-                            <div class="joy-stick-mini"></div>
-                        </div>
-                        <button type="button" class="pad-btn" data-cmd="RC_YAW_RIGHT" title="우회전 (D)">▶</button>
-
-                        <div></div>
-                        <button type="button" class="pad-btn" data-cmd="RC_THROTTLE_DOWN" title="하강 (S)">▼</button>
-                        <div></div>
-                    </div>
-                </div>
-
-                <div class="pad-center-controls">
-                    <button type="button" class="btn-green" data-action="ARM_TOGGLE">🟢 시동</button>
-                    <button type="button" class="btn-red" data-action="RC_STOP">정지</button>
-                    <button type="button" class="btn-orange" data-action="RTH">복귀(RTH)</button>
-                    <button type="button" class="btn-blue" data-action="LAND">착륙</button>
-                    <button type="button" class="btn-kill" data-action="EMERGENCY_KILL">🚨 비상정지</button>
-                </div>
-
-                <div class="pad-container">
-                    <div class="pad-label">전후 / 좌우 (방향키)</div>
-                    <div class="d-pad">
-                        <div></div>
-                        <button type="button" class="pad-btn" data-cmd="RC_PITCH_DOWN" title="전진 (↑)">▲</button>
-                        <div></div>
-
-                        <button type="button" class="pad-btn" data-cmd="RC_ROLL_LEFT" title="좌측 이동 (←)">◀</button>
-                        <div class="joy-container-mini" id="joy-right" title="드래그: 전후/좌우">
-                            <div class="joy-stick-mini"></div>
-                        </div>
-                        <button type="button" class="pad-btn" data-cmd="RC_ROLL_RIGHT" title="우측 이동 (→)">▶</button>
-
-                        <div></div>
-                        <button type="button" class="pad-btn" data-cmd="RC_PITCH_UP" title="후진 (↓)">▼</button>
-                        <div></div>
-                    </div>
-                </div>
-            </div>
-        `;
-
-        // createGamepadDOM 하단부:
-        // 기존: const rightPanel = document.querySelector(".panel.right") || document.body; rightPanel.appendChild(pad);
-        // 변경:
-        const mapHost = window._gcsOriginalMapHost || document.getElementById("gcs-map-panel-host") || document.getElementById("vmap")?.parentElement || document.body;
-        mapHost.appendChild(pad);
         bindGamepadEvents(pad);
 
         if (!hwPollRafId) {
             hwPollRafId = requestAnimationFrame(pollPhysicalGamepad);
         }
     }
+
 
     function startJog(cmd) {
         stopJog(false);
@@ -1799,6 +1870,7 @@
         });
         updateArmingLockUI();
     }
+    
     window.resetGamepadManualOverride = function () {
         manualPose.active = false;
         hasTakenOffInSession = false;
@@ -1806,6 +1878,20 @@
         jogState.vx = 0; jogState.vy = 0; jogState.vz = 0; jogState.yaw = 0;
         joyState.vx = 0; joyState.vy = 0; joyState.vz = 0; joyState.yaw = 0;
         hwState.vx = 0; hwState.vy = 0; hwState.vz = 0; hwState.yaw = 0;
+
+        // [핵심] 수동조종 종료·뷰복귀 시 manualPose의 좌표와 헤딩까지 원본 Home 노드로 즉시 초기화
+        const list = (window.GcsApp && window.GcsApp.state && window.GcsApp.state.waypointList) || window.waypointList || [];
+        const homeNode = list.find(n => n && String(n.id).toLowerCase() === "home");
+        if (homeNode) {
+            const lon = parseFloat(homeNode.lon);
+            const lat = parseFloat(homeNode.lat);
+            if (!isNaN(lon)) manualPose.lon = lon;
+            if (!isNaN(lat)) manualPose.lat = lat;
+            manualPose.alt = getUnifiedGroundHeight(typeof ws3d !== "undefined" ? ws3d.viewer : null, manualPose.lon, manualPose.lat);
+
+            const origHdg = parseFloat(homeNode.fixedCourseHeading ?? homeNode.heading_deg) || 0;
+            manualPose.heading = Cesium.Math.toRadians(origHdg);
+        }
     };
 
     // =========================================================================
@@ -1813,12 +1899,9 @@
     // =========================================================================
     // 자율비행 시작 시 가상 조종기 우측 맨 하단 자동 오픈 (수동 호출과 동일한 컴팩트 사이즈)
     window.setVirtualGamepadAutoDisplayMode = function (enable) {
-        let pad = document.getElementById("virtual-gamepad");
-        if (!pad) {
-            createGamepadDOM();
-            pad = document.getElementById("virtual-gamepad");
-        }
+        const pad = document.getElementById("virtual-gamepad");
         if (!pad) return;
+        initVirtualGamepad();
 
         const collapseBtn = pad.querySelector("#btn-pad-collapse");
         const hwBar = pad.querySelector(".hw-gamepad-bar");
@@ -1858,7 +1941,7 @@
         }
     };
 
-    window.renderVirtualGamepadAutoInput = function (fwdNorm, rightNorm, climbNorm, yawNorm, isArmed, flightMode) {
+        window.renderVirtualGamepadAutoInput = function (fwdNorm, rightNorm, climbNorm, yawNorm, isArmed, flightMode) {
         const pad = document.getElementById("virtual-gamepad");
         if (!pad || pad.classList.contains("collapsed")) return;
 
@@ -1918,11 +2001,29 @@
         }
     };
 
+    // 상황바 배속 버튼(.c1-spd-btn) 클릭 시 수동조종 반응 속도 배속 실시간 반영
+    document.addEventListener("click", function (e) {
+        const spdBtn = e.target.closest(".c1-spd-btn");
+        if (!spdBtn) return;
+        const nextSpd = parseInt(spdBtn.getAttribute("data-spd"), 10) || 1;
+        window._gcsManualSpeedMultiplier = nextSpd;
+
+        const bar = document.getElementById("gcs_class1_playback_bar");
+        if (bar) {
+            bar.querySelectorAll(".c1-spd-btn").forEach(b => {
+                const active = parseInt(b.getAttribute("data-spd"), 10) === nextSpd;
+                b.style.background = active ? "#0284c7" : "#1e293b";
+                b.style.borderColor = active ? "#38bdf8" : "#475569";
+                b.style.color = active ? "#ffffff" : "#cbd5e1";
+            });
+        }
+    }, true);
+
     lastCh6ArmSwitchState = null;
-    
+
     if (document.readyState === "loading") {
-        document.addEventListener("DOMContentLoaded", createGamepadDOM);
+        document.addEventListener("DOMContentLoaded", initVirtualGamepad);
     } else {
-        createGamepadDOM();
+        initVirtualGamepad();
     }
 })();

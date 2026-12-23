@@ -1,7 +1,59 @@
 {
+  "nangok": [
+    {
+      "id": "home_unique_slot_nangok",
+      "name": "난곡홈",
+      "portName": "난곡홈",
+      "isHomeCard": true,
+      "lon": 126.91936689430354,
+      "lat": 37.46059508586142,
+      "roofBase": 89,
+      "alt": 99,
+      "camHeight": 49,
+      "camPitch": 67,
+      "heading_deg": 67,
+      "exactCam": {
+        "lon": 126.91928542481652,
+        "lat": 37.460618566463545,
+        "alt": 136.97319089736013,
+        "headingDeg": 64.1636626899325,
+        "pitchDeg": -67.20218744785033
+      },
+      "cam_lon": 126.9192854,
+      "cam_lat": 37.4606186,
+      "cam_alt": 136.97,
+      "cam_heading_deg": 64.16,
+      "cam_pitch_deg": -67.2
+    },
+    {
+      "id": "port_1797923735460",
+      "name": "#1라인",
+      "portName": "#1라인",
+      "isHomeCard": false,
+      "lon": 126.91950672401215,
+      "lat": 37.460647318970075,
+      "roofBase": 88,
+      "alt": 98,
+      "camHeight": 14,
+      "camPitch": 18,
+      "heading_deg": 69,
+      "exactCam": {
+        "lon": 126.9192600857239,
+        "lat": 37.46058814058464,
+        "alt": 102.68917699326991,
+        "headingDeg": 65.1623450146681,
+        "pitchDeg": -18.435976076958255
+      },
+      "cam_lon": 126.9192601,
+      "cam_lat": 37.4605881,
+      "cam_alt": 102.69,
+      "cam_heading_deg": 65.16,
+      "cam_pitch_deg": -18.44
+    }
+  ],
   "sedong": [
     {
-      "id": "home_unique_slot",
+      "id": "home_unique_slot_sedong",
       "name": "새동 드론 비행장",
       "portName": "새동 드론 비행장",
       "isHomeCard": true,
@@ -30,25 +82,25 @@
       "name": "#1라인",
       "portName": "#1라인",
       "isHomeCard": false,
-      "lon": 126.75985571264395,
-      "lat": 37.40584508802126,
+      "lon": 126.75985938,
+      "lat": 37.40584973,
       "roofBase": 6,
       "alt": 16,
-      "camHeight": 19,
-      "camPitch": 11,
-      "heading_deg": 203,
+      "camHeight": 5,
+      "camPitch": 2,
+      "heading_deg": 204,
       "exactCam": {
-        "lon": 126.76004754470891,
-        "lat": 37.4062270234611,
-        "alt": 24.767996025262978,
-        "headingDeg": 203.86109113195798,
-        "pitchDeg": -10.731359101420344
+        "lon": 126.75995175228277,
+        "lat": 37.406000305258466,
+        "alt": 8.472452898478682,
+        "headingDeg": 198.60637007960503,
+        "pitchDeg": 1.8629825849341284
       },
-      "cam_lon": 126.7600475,
-      "cam_lat": 37.406227,
-      "cam_alt": 24.77,
-      "cam_heading_deg": 203.86,
-      "cam_pitch_deg": -10.73
+      "cam_lon": 126.7599518,
+      "cam_lat": 37.4060003,
+      "cam_alt": 8.47,
+      "cam_heading_deg": 198.61,
+      "cam_pitch_deg": 1.86
     },
     {
       "id": "port_1796971953720",
@@ -129,31 +181,6 @@
         "headingDeg": 114.55530744520568,
         "pitchDeg": -25.196690336156742
       }
-    },
-    {
-      "id": "port_1797902051950",
-      "name": "#6라인",
-      "portName": "#6라인",
-      "isHomeCard": false,
-      "lon": 126.75965354593033,
-      "lat": 37.405110022982335,
-      "roofBase": 6,
-      "alt": 16,
-      "camHeight": 6,
-      "camPitch": 24,
-      "heading_deg": 212,
-      "exactCam": {
-        "lon": 126.75976150042399,
-        "lat": 37.40524656445201,
-        "alt": 11.978163450146212,
-        "headingDeg": 209.7729875836151,
-        "pitchDeg": -24.124920754437483
-      },
-      "cam_lon": 126.7597615,
-      "cam_lat": 37.4052466,
-      "cam_alt": 11.98,
-      "cam_heading_deg": 209.77,
-      "cam_pitch_deg": -24.12
     }
   ]
 }
