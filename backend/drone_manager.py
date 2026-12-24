@@ -1,4 +1,7 @@
 # backend/drone_manager.py
+import os
+import json
+from datetime import datetime
 import time
 import threading
 import serial.tools.list_ports
@@ -36,6 +39,13 @@ class DroneManager:
             "hover_is_sampling": False
         }      
         self._hover_throttle_samples = []
+    
+        # [신규] 시뮬레이터 리플레이용 비행 로그(.jsonl) 녹화 상태
+        self.is_recording = False
+        self._log_file = None
+        self._log_start_time = 0.0
+        self._log_file_path = None
+        self._last_record_ts = {}
         
 
     # ==========================================================
@@ -65,7 +75,7 @@ class DroneManager:
     def set_connection_string(self, conn_str):
         self.conn_str = conn_str.strip()
 
-    def connect_fc(self, port: str, baud: int = 115200):
+    def connect_fc(self, port: str, baud: int = 57600):
         """웹 UI에서 선택한 포트와 보드레이트로 즉시 연결(재연결)"""
         if self.running:
             self.stop()
@@ -96,13 +106,19 @@ class DroneManager:
         try:
             if "," in self.conn_str:
                 port, baud = self.conn_str.split(",")
-                self.master = mavutil.mavlink_connection(port.strip(), baud=int(baud.strip()))
+                port, baud = port.strip(), int(baud.strip())
             else:
-                # COM 포트만 단독 입력된 경우 기본 115200 적용
-                if self.conn_str.upper().startswith("COM"):
-                    self.master = mavutil.mavlink_connection(self.conn_str, baud=115200)
-                else:
-                    self.master = mavutil.mavlink_connection(self.conn_str, baud=57600)
+                port = self.conn_str.strip()
+                baud = 57600
+
+            print(f"🔍 [실제 연결 시도] port={port!r}, baud={baud}")
+            self.master = mavutil.mavlink_connection(port, baud=baud)
+
+            self.master.mav.heartbeat_send(
+                mavutil.mavlink.MAV_TYPE_GCS,
+                mavutil.mavlink.MAV_AUTOPILOT_INVALID,
+                0, 0, 0
+            )
 
             hb = self.master.wait_heartbeat(timeout=10)
             if hb is None:
@@ -172,8 +188,11 @@ class DroneManager:
                     flight_mode = mavutil.mode_string_v10(msg)
                     self.vehicle.current_mode = flight_mode
                     self.latest_telemetry["flight_mode"] = flight_mode
-                    self.latest_telemetry["armed"] = bool(self.master.motors_armed())
+                    is_armed = bool(self.master.motors_armed())
+                    self.latest_telemetry["armed"] = is_armed
                     self.callback("MODE", flight_mode)
+                    # 👇 조용히 파일 기록 (1초 간격)
+                    self._record_event("HEARTBEAT", {"mode": flight_mode, "armed": is_armed}, min_interval=1.0)
 
                 elif msg_type == 'PARAM_VALUE':
                     self.vehicle.handle_param_value(msg)
@@ -201,7 +220,11 @@ class DroneManager:
                     raw_text = getattr(msg, "text", "")
                     text = raw_text.decode('utf-8', errors='ignore').strip() if isinstance(raw_text, bytes) else str(raw_text).strip()
                     if text:
-                        self.callback("LOG", f"[FC] {text}")
+                        # 👇 파일에는 모든 STATUSTEXT를 빠짐없이 기록
+                        self._record_event("STATUSTEXT", {"text": text})
+                        # 화면 로그창에는 PreArm 실내 대기 알림을 제외하고 출력
+                        if "PreArm" not in text:
+                            self.callback("LOG", f"[FC] {text}")
                         u_txt = text.upper()
                         if any(k in u_txt for k in ("CALIB", "PLACE", "ACCEL", "COMPASS", "MAG", "GYRO", "LEVEL", "SUCCESS", "FAILED", "SIDE", "NOSE", "BACK")):
                             self.latest_telemetry["calib_status"] = text
@@ -334,11 +357,21 @@ class DroneManager:
                     self.callback("GPS", {
                         "lat": lat, "lon": lon, "alt": alt, "hdg": hdg
                     })
+                    # 👇 조용히 파일 기록 (0.1초 = 10Hz)
+                    self._record_event("GPS", {"lat": lat, "lon": lon, "alt": alt, "hdg": hdg}, min_interval=0.1)
 
                     if not self.home_saved and lat != 0.0 and lon != 0.0:
                         self.home_saved = True
                         self.callback("LOG", "🔧 GPS 수신 완료: 홈 위치 저장을 위해 GUIDED 모드로 전환합니다.")
                         self.master.mav.set_mode_send(self.master.target_system, mavutil.mavlink.MAV_MODE_FLAG_CUSTOM_MODE_ENABLED, 4)
+
+                elif msg_type == 'ATTITUDE':
+                    # 👇 3D 시뮬레이터 자세 재생용 (0.05초 = 20Hz)
+                    self._record_event("ATTITUDE", {
+                        "roll": round(msg.roll, 4),
+                        "pitch": round(msg.pitch, 4),
+                        "yaw": round(msg.yaw, 4)
+                    }, min_interval=0.05)
 
                 elif msg_type == 'SYS_STATUS':
                     if msg.battery_remaining >= 0:
@@ -355,10 +388,18 @@ class DroneManager:
                     curr_a = round(raw_curr / 100.0, 2) if raw_curr >= 0 else 0.0
                     self.latest_telemetry["battery_voltage"] = volt_v
                     self.latest_telemetry["battery_current"] = curr_a
+                    # 👇 조용히 파일 기록 (1초 간격)
+                    self._record_event("SYS_STATUS", {
+                        "battery": msg.battery_remaining,
+                        "voltage": volt_v,
+                        "current": curr_a
+                    }, min_interval=1.0)
                 
                 elif msg_type == 'VFR_HUD':
                     thr_pct = int(getattr(msg, "throttle", 0))
                     self.latest_telemetry["throttle_pct"] = thr_pct
+                    # 👇 조용히 파일 기록 (0.2초 간격)
+                    self._record_event("VFR_HUD", {"throttle": thr_pct}, min_interval=0.2)
 
                     # 기체 시동(Armed) + 상대고도 0.5m 이상 비행 중 + 유효 스로틀(15~85%) 구간 자동 샘플링
                     is_armed = self.latest_telemetry.get("armed", False)
@@ -482,6 +523,9 @@ class DroneManager:
         return self.vehicle.calibrate_sensor(self.connected, calib_type)
 
     def stop(self):
+        if self.is_recording:
+            self.stop_flight_log()
+
         if self.virtual_sitl.running:
             self.virtual_sitl.stop()
             
@@ -657,3 +701,68 @@ class DroneManager:
         self.latest_telemetry["hover_sample_count"] = 0
         self.latest_telemetry["hover_is_sampling"] = False
         return {"status": "reset"}
+
+    # ==========================================================
+    # [신규] 시뮬레이터 리플레이용 비행 로그(.jsonl) 조용한 녹화
+    # ==========================================================
+    def start_flight_log(self, prefix: str = "flight"):
+        """비행 로그 녹화 시작 (logs/교육생이름_YYYYMMDD_HHMMSS.jsonl)"""
+        if self.is_recording:
+            return {"status": "already_recording", "file": self._log_file_path}
+
+        # 파일명에 사용할 수 없는 특수문자만 제거 (한글·영문·숫자·밑줄·하이픈 허용)
+        import re
+        clean_prefix = re.sub(r'[\\/:*?"<>|\s]+', "_", (prefix or "").strip()).strip("_")
+        if not clean_prefix:
+            clean_prefix = "flight"
+
+        os.makedirs("logs", exist_ok=True)
+        ts = datetime.now().strftime("%Y%m%d_%H%M%S")
+        self._log_file_path = os.path.join("logs", f"{clean_prefix}_{ts}.jsonl")
+        self._log_file = open(self._log_file_path, "a", encoding="utf-8")
+        self._log_start_time = time.time()
+        self._last_record_ts = {}
+        self.is_recording = True
+
+        self.callback("LOG", f"🔴 비행 로그 녹화 시작: {os.path.basename(self._log_file_path)}")
+        return {"status": "started", "file": self._log_file_path}
+
+    def stop_flight_log(self):
+        """비행 로그 녹화 중지 및 파일 안전 저장"""
+        if not self.is_recording:
+            return {"status": "not_recording"}
+
+        self.is_recording = False
+        saved_path = self._log_file_path
+        if self._log_file:
+            try:
+                self._log_file.flush()
+                self._log_file.close()
+            except Exception:
+                pass
+            self._log_file = None
+
+        self.callback("LOG", f"⏹ 비행 로그 저장 완료: {os.path.basename(saved_path)}")
+        return {"status": "stopped", "file": saved_path}
+
+    def _record_event(self, event_type: str, data: dict, min_interval: float = 0.0):
+        """UI 출력 없이 .jsonl 파일에만 한 줄씩 기록"""
+        if not self.is_recording or not self._log_file:
+            return
+
+        now = time.time()
+        if min_interval > 0:
+            last_t = self._last_record_ts.get(event_type, 0.0)
+            if now - last_t < min_interval:
+                return
+            self._last_record_ts[event_type] = now
+
+        entry = {
+            "t": round(now - self._log_start_time, 3),
+            "type": event_type,
+            "data": data
+        }
+        try:
+            self._log_file.write(json.dumps(entry, ensure_ascii=False) + "\n")
+        except Exception:
+            pass

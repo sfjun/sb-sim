@@ -1,4 +1,6 @@
 # backend/virtual_sitl.py
+import os
+import json
 import math
 import time
 import threading
@@ -11,6 +13,10 @@ class Virtual3DSitlEngine:
         self.dm = drone_manager
         self.running = False
         self._thread = None
+
+        # [신규] 비행 로그(.jsonl) 리플레이 상태
+        self.replaying = False
+        self._replay_thread = None
 
         self.home_lat = 37.46069
         self.home_lon = 126.91950
@@ -52,6 +58,8 @@ class Virtual3DSitlEngine:
         return default
 
     def start(self):
+        if self.replaying:
+            self.stop_replay()
         if self.running:
             return
         self.running = True
@@ -129,6 +137,149 @@ class Virtual3DSitlEngine:
     def stop(self):
         self.running = False
         self.armed = False
+        if self.replaying:
+            self.stop_replay()
+
+    # ==========================================================
+    # [신규] 비행 로그(.jsonl) 시뮬레이터 리플레이 기능
+    # ==========================================================
+    def start_replay(self, file_path: str, speed: float = 1.0):
+        """저장된 .jsonl 비행 로그를 읽어 시간순·배속으로 프론트엔드에 재생"""
+        if not os.path.isfile(file_path):
+            return {"status": "error", "message": "로그 파일을 찾을 수 없습니다."}
+
+        if self.running:
+            self.running = False
+        if self.replaying:
+            self.stop_replay()
+            time.sleep(0.1)
+
+        safe_speed = max(0.25, min(10.0, float(speed)))
+        self.replaying = True
+        self.dm.connected = True
+        self.dm.latest_telemetry["is_replay"] = True
+
+        self._replay_thread = threading.Thread(
+            target=self._replay_loop,
+            args=(file_path, safe_speed),
+            daemon=True
+        )
+        self._replay_thread.start()
+
+        filename = os.path.basename(file_path)
+        self.dm.callback("STATUS", True)
+        self.dm.callback("LOG", f"▶️ [리플레이 시작] {filename} ({safe_speed}배속)")
+        return {"status": "playing", "file": filename, "speed": safe_speed}
+
+    def stop_replay(self):
+        """진행 중인 비행 로그 리플레이 중지"""
+        if not self.replaying:
+            return
+        self.replaying = False
+        self.dm.latest_telemetry["is_replay"] = False
+        self.dm.callback("LOG", "⏹ [리플레이 중지]")
+
+    def _replay_loop(self, file_path: str, speed: float):
+        try:
+            with open(file_path, "r", encoding="utf-8") as f:
+                entries = []
+                for line in f:
+                    line = line.strip()
+                    if not line:
+                        continue
+                    try:
+                        entries.append(json.loads(line))
+                    except Exception:
+                        continue
+
+            if not entries:
+                self.dm.callback("LOG", "⚠️ [리플레이] 재생할 데이터가 비어 있습니다.")
+                self.replaying = False
+                return
+
+            prev_t = float(entries[0].get("t", 0.0))
+            for entry in entries:
+                if not self.replaying:
+                    break
+
+                cur_t = float(entry.get("t", prev_t))
+                delay = max(0.0, (cur_t - prev_t) / speed)
+                prev_t = cur_t
+
+                if delay > 0:
+                    time.sleep(min(delay, 2.0))
+
+                if not self.replaying:
+                    break
+
+                ev_type = entry.get("type")
+                data = entry.get("data", {})
+
+                if ev_type == "GPS":
+                    lat = float(data.get("lat", self.lat))
+                    lon = float(data.get("lon", self.lon))
+                    alt = float(data.get("alt", 0.0))
+                    hdg = float(data.get("hdg", 0.0))
+
+                    self.lat, self.lon, self.rel_alt, self.heading = lat, lon, alt, hdg
+                    self.dm.vehicle.current_lat = lat
+                    self.dm.vehicle.current_lon = lon
+                    self.dm.vehicle.current_alt = alt
+                    self.dm.latest_telemetry.update({
+                        "lat": round(lat, 7),
+                        "lon": round(lon, 7),
+                        "rel_alt": round(alt, 2),
+                        "heading": round(hdg, 1)
+                    })
+                    self.dm.callback("GPS", {
+                        "lat": lat,
+                        "lon": lon,
+                        "alt": alt,
+                        "rel_alt": alt,
+                        "hdg": hdg
+                    })
+
+                elif ev_type == "HEARTBEAT":
+                    mode = data.get("mode", "UNKNOWN")
+                    armed = bool(data.get("armed", False))
+                    self.mode = mode
+                    self.armed = armed
+                    self.dm.latest_telemetry["flight_mode"] = mode
+                    self.dm.latest_telemetry["armed"] = armed
+                    self.dm.callback("MODE", mode)
+
+                elif ev_type == "SYS_STATUS":
+                    batt = int(data.get("battery", -1))
+                    volt = float(data.get("voltage", 0.0))
+                    curr = float(data.get("current", 0.0))
+                    if batt >= 0:
+                        self.dm.latest_telemetry["battery_remaining"] = batt
+                        self.dm.callback("BATTERY", batt)
+                    self.dm.latest_telemetry["battery_voltage"] = volt
+                    self.dm.latest_telemetry["battery_current"] = curr
+
+                elif ev_type == "VFR_HUD":
+                    self.throttle_pct = int(data.get("throttle", 0))
+                    self.dm.latest_telemetry["throttle_pct"] = self.throttle_pct
+
+                elif ev_type == "ATTITUDE":
+                    self.dm.latest_telemetry["roll"] = data.get("roll", 0.0)
+                    self.dm.latest_telemetry["pitch"] = data.get("pitch", 0.0)
+                    self.dm.latest_telemetry["yaw"] = data.get("yaw", 0.0)
+
+                elif ev_type == "STATUSTEXT":
+                    text = data.get("text", "")
+                    if text:
+                        self.dm.callback("LOG", f"[REPLAY FC] {text}")
+
+            if self.replaying:
+                self.replaying = False
+                self.dm.latest_telemetry["is_replay"] = False
+                self.dm.callback("LOG", "✅ [리플레이 완료] 비행 로그 재생이 끝났습니다.")
+        except Exception as e:
+            self.replaying = False
+            self.dm.latest_telemetry["is_replay"] = False
+            self.dm.callback("LOG", f"❌ [리플레이 오류] {str(e)}")
 
     def set_home(self, lat: float, lon: float, alt: float = 50.0):
         self.home_lat = lat
@@ -420,5 +571,3 @@ class Virtual3DSitlEngine:
                     "rel_alt": self.rel_alt,
                     "hdg": self.heading
                 })
-                
-                        

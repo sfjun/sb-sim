@@ -1,5 +1,4 @@
 # main.py
-# main.py
 import os
 import asyncio
 import json
@@ -31,6 +30,7 @@ from fastapi.responses import JSONResponse
 
 import re
 from fastapi.responses import StreamingResponse
+from fastapi import HTTPException
 
 
 def cleanup_old_logs(log_dir="logs", max_files=50):
@@ -271,7 +271,6 @@ async def api_set_param(req: ParamUpdateReq):
 
 @app.post("/api/web/setup/calibrate/{calib_type}")
 async def api_calibrate(calib_type: str):
-    # calib_type 자리에 'gyro', 'level', 'baro'가 자동으로 들어와 shared_drone이 실행합니다.
     return shared_drone.calibrate_sensor(calib_type)
 
 @app.post("/api/web/setup/sensor-calib/start/{sensor_type}")
@@ -286,13 +285,6 @@ async def api_confirm_accel_pose(pose_id: int):
 async def api_cancel_sensor_calib():
     return shared_drone.cancel_sensor_calibration()
 
-# 2. 백엔드 API 라우터 추가 예시 (FastAPI 기준)
-
-# 기존 /api/web/setup/parameters가 정의된 라우터 파일에
-# 아래 3개의 엔드포인트를 추가합니다.     
-
-# main.py 의 버전 관리 라우터 부분 교체
-# backend/main.py 내 버전 관리 라우터 부분 교체
 from param_manager import ParamManager, DEFAULT_VERSION_TAG
 from config.param_metadata import is_calib_protected
 
@@ -310,64 +302,15 @@ class RollbackRequest(BaseModel):
     autopilot: str
     firmware_version: str
     frame: str
-    serial_id: str          # 내 기체 시리얼 번호
-    source_serial_id: str = "" # 타 기체에서 가져올 경우 원본 기체의 시리얼 번호 (비어있으면 serial_id와 동일)
+    serial_id: str
+    source_serial_id: str = ""
     version: str
     selected_params: Optional[List[str]] = None
-    allow_calib_override: bool = False  # 기본 False -> 캘리브레이션 보호 강제 작동!
+    allow_calib_override: bool = False
 
 class AliasRequest(BaseModel):
     serial_id: str
     alias: str
-
-# @app.get("/api/web/setup/meta")
-# async def get_setup_meta():
-#     """저장된 4단계 메타 프로파일 목록 + 현재 연결 기체 정보 + 공식 메타데이터(설명/범위) 반환"""
-#     drone = shared_drone.vehicle
-#     ap = getattr(drone, "autopilot_type", "ardupilot")
-#     fw = getattr(drone, "firmware_version", "v4.5.0")
-#     frame = getattr(drone, "frame_name", drone.get_vehicle_type_name())
-#     sid = getattr(drone, "serial_id", "SITL_DEFAULT")
-
-#     # 기체 파라미터가 로드되어 있다면 최초 1회 v0.0.0-default 자동 융합 생성
-#     active_params = drone.params if (shared_drone.connected and drone.params) else drone.demo_params
-#     if active_params:
-#         param_mgr.ensure_default_snapshot(ap, fw, frame, sid, active_params)
-
-#     aliases = param_mgr.get_aliases()
-#     official_meta = param_mgr.meta_service.get_metadata(ap, frame)
-
-#     # 공식 XML에 Default 값이 없는 항목은 v0.0.0-default.json 기준값으로 보완
-#     try:
-#         default_snap = param_mgr.load_version(ap, fw, frame, sid, DEFAULT_VERSION_TAG)
-#         snap_params = default_snap.get("parameters", {})
-#         enriched_meta = {}
-#         for k, v_info in snap_params.items():
-#             base_m = dict(official_meta.get(k, {}))
-#             if base_m.get("default") is None and "value" in v_info:
-#                 base_m["default"] = v_info["value"]
-#             enriched_meta[k] = base_m
-#         # XML에만 있는 나머지 항목 유지
-#         for k, m_info in official_meta.items():
-#             if k not in enriched_meta:
-#                 enriched_meta[k] = m_info
-#         official_meta = enriched_meta
-#     except Exception:
-#         pass
-    
-#     current = {
-#         "connected": shared_drone.connected,
-#         "autopilot": ap,
-#         "firmware_version": fw,
-#         "frame": frame,
-#         "serial_id": sid,
-#         "alias": aliases.get(sid, "")
-#     }
-#     return {
-#         "profiles": param_mgr.get_all_meta_profiles(),
-#         "current": current,
-#         "official_meta": official_meta
-#     }
 
 @app.get("/api/web/setup/meta")
 async def get_setup_meta():
@@ -379,7 +322,6 @@ async def get_setup_meta():
     sid = getattr(drone, "serial_id", "SITL_DEFAULT")
     board = detect_fc_hardware_board(shared_drone)
 
-    # 기체 파라미터가 로드되어 있다면 최초 1회 v0.0.0-default 자동 융합 생성
     active_params = drone.params if (shared_drone.connected and drone.params) else drone.demo_params
     if active_params:
         param_mgr.ensure_default_snapshot(ap, fw, frame, sid, active_params)
@@ -387,7 +329,6 @@ async def get_setup_meta():
     aliases = param_mgr.get_aliases()
     official_meta = param_mgr.meta_service.get_metadata(ap, frame)
 
-    # 공식 XML에 Default 값이 없는 항목은 v0.0.0-default.json 기준값으로 보완
     try:
         default_snap = param_mgr.load_version(ap, fw, frame, sid, DEFAULT_VERSION_TAG)
         snap_params = default_snap.get("parameters", {})
@@ -466,7 +407,6 @@ async def save_param_version(req: SnapshotRequest):
             **shared_drone.latest_telemetry
         }
         return param_mgr.save_snapshot(std_json)
-        pass
     except Exception as e:
         traceback.print_exc()
         return JSONResponse(
@@ -480,7 +420,6 @@ async def rollback_param_version(req: RollbackRequest):
     target_sid = req.source_serial_id.strip() or req.serial_id
     std_json = param_mgr.load_version(req.autopilot, req.firmware_version, req.frame, target_sid, req.version)
 
-    # 기본값(v0.0.0-default) 복원이거나 타 기체(target_sid != req.serial_id)에서 가져올 때 보호 필터 강제
     is_cross_machine = (target_sid != req.serial_id)
     is_default_restore = (req.version == DEFAULT_VERSION_TAG or std_json.get("meta", {}).get("is_system_default", False))
     enforce_calib_lock = (is_cross_machine or is_default_restore) and (not req.allow_calib_override)
@@ -509,7 +448,7 @@ class SafeRollbackRequest(BaseModel):
     firmware_version: str
     frame: str
     serial_id: str
-    target_version: str = ""  # 비어있으면 v0.0.0-default를 제외한 가장 최근 저장 버전으로 자동 복구
+    target_version: str = ""
 
 @app.post("/api/web/setup/safe-rollback")
 async def one_click_safe_rollback(req: SafeRollbackRequest):
@@ -519,7 +458,6 @@ async def one_click_safe_rollback(req: SafeRollbackRequest):
 
     chosen_version = req.target_version.strip()
     if not chosen_version:
-        # 시스템 기본값(v0.0.0-default)을 제외한 최신 스냅샷 우선 탐색, 없으면 기본값 사용
         user_vers = [v["version"] for v in versions if not v.get("is_system_default") and v.get("version") != DEFAULT_VERSION_TAG]
         chosen_version = user_vers[0] if user_vers else DEFAULT_VERSION_TAG
 
@@ -605,7 +543,6 @@ async def get_param_diff(
 # ==========================================================
 # [신규] 파라미터 파일 내보내기(Export) / 불러오기(Import)
 # ==========================================================
-
 from fastapi import UploadFile, File, Form
 from fastapi.responses import Response
 
@@ -616,7 +553,7 @@ async def export_param_file(
     frame: str = "Quadcopter",
     serial_id: str = "",
     version: str = "",
-    fmt: str = "param"  # "param" (ArduPilot), "params" (PX4), "json" (표준 JSON)
+    fmt: str = "param"
 ):
     """현재 기체 또는 특정 저장 버전을 .param / .params / .json 파일로 다운로드"""
     drone = shared_drone.vehicle
@@ -624,14 +561,12 @@ async def export_param_file(
 
     try:
         if version.strip():
-            # 저장된 특정 버전(4단계 계층: autopilot / fw / frame / serial_id / version) 내보내기
             std_json = param_mgr.load_version(
                 autopilot, firmware_version, frame, resolved_sid, version.strip()
             )
             params_dict = {k: float(v["value"]) for k, v in std_json.get("parameters", {}).items()}
             tag_name = version.strip()
         else:
-            # 현재 기체(또는 데모) 실시간 파라미터 내보내기
             std_json = drone.export_standard_params(
                 connected=shared_drone.connected,
                 version_tag="current",
@@ -662,18 +597,16 @@ async def export_param_file(
         filename = f"{autopilot}_{safe_frame}_{safe_sid}_{tag_name}.json"
         media_type = "application/json"
     elif fmt == "params":
-        # PX4 .params 포맷 (Vehicle-ID \t Component-ID \t Name \t Value \t Type)
         lines = ["# PX4 Parameters exported by SUNBEE GCS"]
         for k in sorted(params_dict.keys()):
             val = params_dict[k]
-            p_type = 6 if float(val).is_integer() else 9  # 6: INT32, 9: FLOAT
+            p_type = 6 if float(val).is_integer() else 9
             val_str = str(int(val)) if p_type == 6 else f"{val:.6f}".rstrip('0').rstrip('.')
             lines.append(f"1\t1\t{k}\t{val_str}\t{p_type}")
         content = "\n".join(lines) + "\n"
         filename = f"{autopilot}_{safe_frame}_{safe_sid}_{tag_name}.params"
         media_type = "text/plain"
     else:
-        # ArduPilot .param 포맷 (NAME,VALUE)
         lines = ["# ArduPilot Parameters exported by SUNBEE GCS"]
         for k in sorted(params_dict.keys()):
             val = params_dict[k]
@@ -708,7 +641,6 @@ def _build_firmware_download_info(stack: str, frame: str, board: str, version: s
     ver_clean = (version or "4.5.7").strip().lstrip("v")
 
     if stack_l == "px4":
-        # PX4 보드명 매핑
         px4_board_map = {
             "CubeOrangePlus": "cubepilot_cubeorangeplus_default",
             "CubeOrange":     "cubepilot_cubeorange_default",
@@ -721,12 +653,9 @@ def _build_firmware_download_info(stack: str, frame: str, board: str, version: s
         px4_target = px4_board_map.get(board_clean, board_clean.lower())
         tag = f"v{ver_clean}" if "dev" not in ver_clean else "main"
         filename = f"{px4_target}_{ver_clean}.px4"
-        # ✅ 수정 후 (firmware.ardupilot.org 뒤에 / 반드시 포함)
-        url = f"https://firmware.ardupilot.org/{veh_dir}/{rel_folder}/{board_clean}/{bin_name}"
+        url = f"https://github.com/PX4/PX4-Autopilot/releases/download/{tag}/{filename}"
         return url, filename
-        
 
-    # ArduPilot 기종별 경로 및 바이너리 파일명 매핑
     ardu_vehicle_map = {
         "Copter":    ("Copter", "arducopter.apj"),
         "QuadPlane": ("Plane",  "arduplane.apj"),
@@ -737,7 +666,6 @@ def _build_firmware_download_info(stack: str, frame: str, board: str, version: s
     }
     veh_dir, bin_name = ardu_vehicle_map.get(frame_clean, ("Copter", "arducopter.apj"))
 
-    # 채널/버전 경로 결정 (stable-4.5.7 / beta / latest)
     if "dev" in ver_clean:
         rel_folder = "latest"
     elif "beta" in ver_clean or "rc" in ver_clean:
@@ -761,7 +689,6 @@ async def download_official_firmware(
     url, out_filename = _build_firmware_download_info(stack, frame, board, version)
     cached_path = os.path.join(FW_CACHE_DIR, out_filename)
 
-    # 1. 로컬 캐시에 없으면 공식 서버에서 다운로드
     if not os.path.exists(cached_path) or os.path.getsize(cached_path) == 0:
         print(f"⬇️ 공식 펌웨어 다운로드 시도: {url}")
         try:
@@ -794,18 +721,15 @@ async def download_official_firmware(
                     "url": url
                 }
             )
-    # download_official_firmware 함수 내 캐시 저장 직후에 추가
     import shutil
     shutil.copy2(cached_path, os.path.join(FRONTEND_DOWNLOAD_DIR, out_filename))        
 
-    # 2. 브라우저 파일 다운로드 응답 반환
     return FileResponse(
         path=cached_path,
         filename=out_filename,
         media_type="application/octet-stream"
     )
 
-# ✅ 수정 후 (project_root 변수 의존성 제거)
 _BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 FRONTEND_DOWNLOAD_DIR = os.path.join(os.path.dirname(_BASE_DIR), "frontend", "download")
 os.makedirs(FRONTEND_DOWNLOAD_DIR, exist_ok=True)
@@ -828,7 +752,6 @@ async def list_local_firmware_files():
                         "mtime": os.path.getmtime(fpath)
                     }
 
-    # 최신 파일 순 정렬
     sorted_files = sorted(found.values(), key=lambda x: x["mtime"], reverse=True)
     return {"files": sorted_files}
 
@@ -863,7 +786,6 @@ def _find_ardupilot_uploader_script() -> Optional[str]:
         if os.path.isfile(path) and os.path.getsize(path) > 1024:
             return path
 
-    # 로컬에 없으면 공식 ArduPilot uploader.py 1회 자동 다운로드 후 영구 보관
     os.makedirs(tools_dir, exist_ok=True)
     for url in OFFICIAL_UPLOADER_URLS:
         try:
@@ -880,6 +802,7 @@ def _find_ardupilot_uploader_script() -> Optional[str]:
             print(f"⚠️ 업로더 다운로드 실패 ({url}): {e}")
 
     return None
+
 @app.post("/api/web/setup/firmware/flash")
 async def flash_firmware_to_fc(
     stack: str = Form("ardupilot"),
@@ -894,7 +817,6 @@ async def flash_firmware_to_fc(
     target_fw_path = None
     display_name = ""
 
-    # 1. 설치할 펌웨어 파일 확정 (반드시 업로드 또는 다운로드 폴더 선택 파일만 허용)
     if file is not None and file.filename:
         safe_name = os.path.basename(file.filename)
         target_fw_path = os.path.join(FW_CACHE_DIR, f"upload_{safe_name}")
@@ -934,7 +856,6 @@ async def flash_firmware_to_fc(
         try:
             yield emit({"type": "progress", "pct": 5, "stage": "부트로더 준비", "log": f"대상 파일 확인 완료: {display_name}"})
 
-            # 2. 기존 MAVLink 연결이 있으면 부트로더 리부팅 유도 후 포트 해제
             if getattr(shared_drone, "connected", False):
                 yield emit({"type": "progress", "pct": 8, "stage": "FC 부트로더 전환", "log": "기존 MAVLink 연결 해제 및 부트로더 리부팅 요청 중..."})
                 try:
@@ -952,7 +873,6 @@ async def flash_firmware_to_fc(
                 shared_drone.stop()
                 await asyncio.sleep(0.8)
 
-            # 3. unbuffered(-u) 모드로 uploader.py 비동기 실행
             cmd = [sys.executable, "-u", uploader_script]
             if port and port.upper() != "AUTO":
                 cmd.extend(["--port", port])
@@ -976,7 +896,6 @@ async def flash_firmware_to_fc(
                     break
                 buf += chunk
 
-                # \r 또는 \n 단위로 즉시 분리하여 실시간 진행률 파싱
                 while b"\r" in buf or b"\n" in buf:
                     idx_r = buf.find(b"\r")
                     idx_n = buf.find(b"\n")
@@ -988,26 +907,24 @@ async def flash_firmware_to_fc(
                     if not raw_line:
                         continue
 
-                    # Erase / Program / Verify 백분율 파싱
                     m = re.search(r"(Erase|Program|Verify)\s*:\s*\[.*?\]\s*([\d.]+)%", raw_line, re.IGNORECASE)
                     if m:
                         phase = m.group(1).capitalize()
                         sub_pct = float(m.group(2))
 
                         if phase == "Erase":
-                            overall = int(10 + (sub_pct * 0.25))   # 10% -> 35%
+                            overall = int(10 + (sub_pct * 0.25))
                             stage_label = f"1/3 플래시 삭제 (Erase {sub_pct:.0f}%)"
                         elif phase == "Program":
-                            overall = int(35 + (sub_pct * 0.50))   # 35% -> 85%
+                            overall = int(35 + (sub_pct * 0.50))
                             stage_label = f"2/3 펌웨어 기록 (Program {sub_pct:.0f}%)"
                         else:
-                            overall = int(85 + (sub_pct * 0.13))   # 85% -> 98%
+                            overall = int(85 + (sub_pct * 0.13))
                             stage_label = f"3/3 무결성 검증 (Verify {sub_pct:.0f}%)"
 
                         overall = max(last_pct, min(98, overall))
                         last_pct = overall
 
-                        # 콘솔 로그는 10% 단위 또는 100%일 때만 찍어 도배 방지, 진행률 바는 매번 부드럽게 갱신
                         should_log = (int(sub_pct) // 10 != last_log_pct) or (sub_pct >= 99.9)
                         if should_log:
                             last_log_pct = int(sub_pct) // 10
@@ -1072,7 +989,6 @@ async def import_param_file(
                 for k, v in data.items():
                     parsed_params[k] = float(v)
         else:
-            # .param (콤마/공백/탭 구분) 및 .params (5컬럼 탭 구분) 통합 파서
             for line in text.splitlines():
                 line = line.strip()
                 if not line or line.startswith("#") or line.startswith("//"):
@@ -1087,13 +1003,11 @@ async def import_param_file(
                             continue
                 else:
                     parts = line.split()
-                    # PX4 5컬럼 형식: sys_id comp_id PARAM_NAME VALUE TYPE
                     if len(parts) >= 4 and parts[0].isdigit() and parts[1].isdigit():
                         try:
                             parsed_params[parts[2]] = float(parts[3])
                         except ValueError:
                             continue
-                    # 일반 공백/탭 2컬럼 형식: PARAM_NAME VALUE
                     elif len(parts) >= 2:
                         try:
                             parsed_params[parts[0]] = float(parts[1])
@@ -1147,13 +1061,11 @@ async def import_param_file(
         "applied_count": applied_count,
         "saved_version": saved_version
     }
-    
-# ////////////////////////////////////////////////
 
 
 class ConnectReq(BaseModel):
     port: str
-    baud: int = 115200
+    baud: int = 57600
 
 @app.get("/api/web/connection/ports")
 async def api_get_ports():
@@ -1215,7 +1127,6 @@ async def receive_ai_event(event: AIEvent):
     time_str = datetime.now().strftime("%H:%M:%S")
     print(f"🚨 [{time_str}] AI 알림 수신: {event.message} (감지 수: {event.detected_count}명)")
     
-    # 웹소켓으로 프론트엔드 화면에 전달할 패킷 구성 (✨ coordinates 추가 완료!)
     msg = json.dumps({
         "type": "AI_EVENT",
         "data": {
@@ -1223,7 +1134,7 @@ async def receive_ai_event(event: AIEvent):
             "msg": event.message,
             "conf": event.highest_confidence,
             "count": event.detected_count,
-            "coordinates": [c.dict() for c in event.people_coordinates], # ✨ 이 부분이 추가되어야 합니다!
+            "coordinates": [c.dict() for c in event.people_coordinates],
             "time": time_str
         }
     })
@@ -1244,7 +1155,6 @@ async def get_main_index(request: Request):
     client_ip = request.client.host if request.client else "127.0.0.1"
     print(f"👀 접속 감지 - 접속 IP: {client_ip}")
 
-    # FileResponse 경로를 frontend_dir 로 변경
     if client_ip in ["127.0.0.1", "localhost", HOST_IP]:
         return FileResponse(os.path.join(frontend_dir, "index-sim.html"), headers={"Cache-Control": "no-cache"})
     else:
@@ -1252,7 +1162,6 @@ async def get_main_index(request: Request):
 
 @app.get("/car")
 async def get_car_index():
-    # FileResponse 경로를 frontend_dir 로 변경
     return FileResponse(os.path.join(frontend_dir, "car.html"), headers={"Cache-Control": "no-cache"})
 
 @app.get("/api/weather")
@@ -1309,11 +1218,6 @@ async def handle_drone_command(command: str):
         shared_video.start_mobile_ai(stream_url)
     elif command == "VIDEO_RPI":
         shared_video.start()
-
-    # 👇 아래 리스트에 "EMERGENCY_KILL", "GUIDED" 추가!
-    # elif command in ["ARM", "DISARM", "EMERGENCY_KILL", "GUIDED", "TAKEOFF", "LAND", "BRAKE", "RTH"] or command.startswith("RC_") or command.startswith("FLY_TO:") or command.startswith("MISSION:") or command.startswith("JOY_MOVE:"):
-    #     shared_drone.send_command(command)
-    
     elif command in ["ARM", "DISARM", "EMERGENCY_KILL", "GUIDED", "TAKEOFF", "LAND", "BRAKE", "RTH", "RTL", "MISSION_START"] or command.startswith("RC_") or command.startswith("FLY_TO:") or command.startswith("MISSION:") or command.startswith("JOY_MOVE:"):
         shared_drone.send_command(command)    
 
@@ -1346,7 +1250,6 @@ async def car_websocket_endpoint(websocket: WebSocket):
             shared_video.stop()
 
 
-
 # ==========================================
 # [웹 경량 sitl]
 # ==========================================
@@ -1355,11 +1258,62 @@ async def api_sitl_upload_mission(payload: Dict[str, Any]):
     waypoints = payload.get("waypoints", [])
     shared_drone.virtual_sitl.load_mission(waypoints)
     return {"status": "ok", "count": len(waypoints)}
-   
-    
-    
-    
-    
+
+
+# ==========================================
+# [신규] 비행 로그(.jsonl) 녹화 · 목록 · 다운로드 · 리플레이
+# ==========================================
+LOGS_DIR = "logs"
+
+# 1) 비행 로그 녹화 시작
+@app.post("/api/logs/record/start")
+def start_flight_log(prefix: str = "flight"):
+    return shared_drone.start_flight_log(prefix=prefix)
+
+# 2) 비행 로그 녹화 중지 (저장 완료)
+@app.post("/api/logs/record/stop")
+def stop_flight_log():
+    return shared_drone.stop_flight_log()
+
+# 3) 저장된 비행 로그 목록 조회 (교육생 선택용)
+@app.get("/api/logs/list")
+def list_flight_logs():
+    os.makedirs(LOGS_DIR, exist_ok=True)
+    files = []
+    for name in sorted(os.listdir(LOGS_DIR), reverse=True):
+        if name.endswith(".jsonl"):
+            path = os.path.join(LOGS_DIR, name)
+            files.append({
+                "filename": name,
+                "size_kb": round(os.path.getsize(path) / 1024, 1),
+                "modified": int(os.path.getmtime(path))
+            })
+    return {"files": files, "is_recording": shared_drone.is_recording}
+
+# 4) 교육생 휴대용 기기로 .jsonl 파일 다운로드
+@app.get("/api/logs/download/{filename}")
+def download_flight_log(filename: str):
+    safe_name = os.path.basename(filename)
+    path = os.path.join(LOGS_DIR, safe_name)
+    if not os.path.isfile(path):
+        raise HTTPException(status_code=404, detail="로그 파일을 찾을 수 없습니다.")
+    return FileResponse(path, media_type="application/x-ndjson", filename=safe_name)
+
+# 5) 저장된 로그 리플레이 시작 / 중지 (2단계에서 virtual_sitl과 연결)
+@app.post("/api/logs/replay/start")
+def start_log_replay(filename: str, speed: float = 1.0):
+    safe_name = os.path.basename(filename)
+    path = os.path.join(LOGS_DIR, safe_name)
+    if not os.path.isfile(path):
+        raise HTTPException(status_code=404, detail="로그 파일을 찾을 수 없습니다.")
+    return shared_drone.virtual_sitl.start_replay(path, speed=speed)
+
+@app.post("/api/logs/replay/stop")
+def stop_log_replay():
+    shared_drone.virtual_sitl.stop_replay()
+    return {"status": "stopped"}
+
+
 if __name__ == "__main__":
     main_url = f"http://{HOST_IP}:8000"
     car_url = f"http://{HOST_IP}:8000/car"
@@ -1377,8 +1331,4 @@ if __name__ == "__main__":
 
     threading.Timer(1.5, open_main_browser_only).start()
     
-    # 중복 실행 방지를 위해 문자열 대신 app 객체를 직접 전달
     uvicorn.run(app, host="0.0.0.0", port=8000, ws="wsproto")
-    
-    
-        
