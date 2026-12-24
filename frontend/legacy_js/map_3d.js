@@ -2162,18 +2162,23 @@ window.switchGcsMainWindowAndHud = function (forceSwap) {
         mapHost.appendChild(hudContainer);
     }
 
-        // 사이즈 절대 고정 (340 x 255 / 접힘 시 340 x 38)
+    // 사이즈 절대 고정 (340 x 255 / 접힘 시 340 x 38)
     var targetW = 340;
     var openH = 255;
     var bodyH = openH - 38; // 217px 명시적 픽셀 높이 부여 (0px 방지)
     var isCollapsed = Boolean(window.isGcsHudCollapsed);
     var targetHeight = isCollapsed ? "38px" : (openH + "px");
-    var defaultTopPx = 52; // ◀ 수정 1: 확대(패드화면) 여부와 무관하게 기상 바 아래(52px) 고정
+    var defaultTopPx = 12; // ◀ 수정 1: 확대(패드화면) 여부와 무관하게 기상 바 아래(52px) 고정
 
-    // 드래그하기 전까지는 항상 right: 14px, left: auto 유지 -> 큰화면 전환 시 우측 상단 자동 이동
+    // 좌측 패널 열림/접힘에 따라 좌측 상단 위치 자동 계산
+    var leftPanelEl = typeof window.getGcsLeftPanelElement === "function" ? window.getGcsLeftPanelElement() : null;
+    var isLeftVisible = leftPanelEl && getComputedStyle(leftPanelEl).display !== "none" && leftPanelEl.offsetWidth > 80;
+    var defaultLeftPx = isLeftVisible ? Math.round(leftPanelEl.getBoundingClientRect().right + 12) : 14;
+
+    // 드래그하기 전까지는 좌측 상단 유지
     var posStyle = (window.gcsHudUserDragged && window.gcsHudSavedPos)
         ? ("left: " + window.gcsHudSavedPos.left + " !important; top: " + window.gcsHudSavedPos.top + " !important; right: auto !important;")
-        : ("right: 14px !important; left: auto !important; top: " + defaultTopPx + "px !important;");
+        : ("left: " + defaultLeftPx + "px !important; right: auto !important; top: " + defaultTopPx + "px !important;");
 
     hudContainer.style.cssText = [
         "position: absolute !important",
@@ -2303,95 +2308,6 @@ window.switchGcsMainWindowAndHud = function (forceSwap) {
         }
     }, 60);
 };
-
-///9번끝라인/////////////////////////////////////////////////////////
-
-// window.buildVirtualRcPad = function () {
-//     var pad = document.createElement("div");
-//     pad.id = "gcs_virtual_rc_pad";
-//     pad.style.cssText = [
-//         "position:fixed",
-//         "left:50%",
-//         "bottom:12px",
-//         "transform:translateX(-50%)",
-//         "width:360px",
-//         "height:210px",
-//         "background:rgba(15, 23, 42, 0.95)",
-//         "border:1.5px solid #38bdf8",
-//         "border-radius:8px 8px 4px 4px",
-//         "box-shadow:0 8px 25px rgba(0,0,0,0.8)",
-//         "z-index:70",
-//         "display:flex",
-//         "flex-direction:column",
-//         "overflow:hidden",
-//         "transition:bottom 0.22s ease",
-//         "user-select:none"
-//     ].join(";");
-
-//     var header = document.createElement("div");
-//     header.style.cssText = "height:36px; flex-shrink:0; background:#1e293b; border-bottom:1px solid #334155; padding:0 12px; display:flex; align-items:center; justify-content:space-between; cursor:move;";
-//     header.innerHTML = '<span style="color:#38bdf8; font-size:12px; font-weight:bold;">🎮 가상 조종기 (Virtual RC)</span>';
-
-//     var controls = document.createElement("div");
-//     controls.style.cssText = "display:flex; align-items:center; gap:6px;";
-
-//     var dockBtn = document.createElement("button");
-//     dockBtn.id = "gcs_rc_dock_btn";
-//     dockBtn.type = "button";
-//     dockBtn.textContent = "🔽 숨기기";
-//     dockBtn.style.cssText = "padding:3px 8px; font-size:11px; font-weight:bold; color:#e2e8f0; background:#334155; border:1px solid #475569; border-radius:4px; cursor:pointer;";
-//     dockBtn.onclick = function (e) {
-//         e.stopPropagation();
-//         window.toggleVirtualControlPad();
-//     };
-
-//     var closeBtn = document.createElement("button");
-//     closeBtn.type = "button";
-//     closeBtn.textContent = "×";
-//     closeBtn.style.cssText = "padding:0 6px; font-size:15px; font-weight:bold; color:#f87171; background:transparent; border:none; cursor:pointer;";
-//     closeBtn.onclick = function (e) {
-//         e.stopPropagation();
-//         pad.style.setProperty("display", "none", "important");
-//     };
-
-//     controls.appendChild(dockBtn);
-//     controls.appendChild(closeBtn);
-//     header.appendChild(controls);
-
-//     var body = document.createElement("div");
-//     body.style.cssText = "flex:1; height:174px; display:flex; align-items:center; justify-content:space-around; padding:10px; box-sizing:border-box;";
-//     body.innerHTML = [
-//         '<div style="display:flex; flex-direction:column; align-items:center; gap:4px;">',
-//         '  <div style="position:relative; width:108px; height:108px; border-radius:50%; background:#0f172a; border:1.5px solid #475569;">',
-//         '    <button data-rc="up" style="position:absolute; top:4px; left:50%; transform:translateX(-50%); width:32px; height:26px; background:#334155; color:#fff; border:1px solid #64748b; border-radius:4px; cursor:pointer; font-size:11px;">▲</button>',
-//         '    <button data-rc="down" style="position:absolute; bottom:4px; left:50%; transform:translateX(-50%); width:32px; height:26px; background:#334155; color:#fff; border:1px solid #64748b; border-radius:4px; cursor:pointer; font-size:11px;">▼</button>',
-//         '    <button data-rc="yawL" style="position:absolute; left:4px; top:50%; transform:translateY(-50%); width:26px; height:32px; background:#334155; color:#fff; border:1px solid #64748b; border-radius:4px; cursor:pointer; font-size:11px;">↺</button>',
-//         '    <button data-rc="yawR" style="position:absolute; right:4px; top:50%; transform:translateY(-50%); width:26px; height:32px; background:#334155; color:#fff; border:1px solid #64748b; border-radius:4px; cursor:pointer; font-size:11px;">↻</button>',
-//         '  </div>',
-//         '  <span style="font-size:11px; color:#94a3b8;">고도 / 회전</span>',
-//         '</div>',
-//         '<div style="display:flex; flex-direction:column; align-items:center; gap:4px;">',
-//         '  <div style="position:relative; width:108px; height:108px; border-radius:50%; background:#0f172a; border:1.5px solid #475569;">',
-//         '    <button data-rc="fwd" style="position:absolute; top:4px; left:50%; transform:translateX(-50%); width:32px; height:26px; background:#0284c7; color:#fff; border:1px solid #38bdf8; border-radius:4px; cursor:pointer; font-size:11px;">전</button>',
-//         '    <button data-rc="back" style="position:absolute; bottom:4px; left:50%; transform:translateX(-50%); width:32px; height:26px; background:#0284c7; color:#fff; border:1px solid #38bdf8; border-radius:4px; cursor:pointer; font-size:11px;">후</button>',
-//         '    <button data-rc="left" style="position:absolute; left:4px; top:50%; transform:translateY(-50%); width:26px; height:32px; background:#0284c7; color:#fff; border:1px solid #38bdf8; border-radius:4px; cursor:pointer; font-size:11px;">좌</button>',
-//         '    <button data-rc="right" style="position:absolute; right:4px; top:50%; transform:translateY(-50%); width:26px; height:32px; background:#0284c7; color:#fff; border:1px solid #38bdf8; border-radius:4px; cursor:pointer; font-size:11px;">우</button>',
-//         '  </div>',
-//         '  <span style="font-size:11px; color:#94a3b8;">전후 / 좌우</span>',
-//         '</div>'
-//     ].join("");
-
-//     pad.appendChild(header);
-//     pad.appendChild(body);
-//     document.body.appendChild(pad);
-
-//     window.bindVirtualPadEvents(pad, header, body, dockBtn);
-//     return pad;
-// };
-
-
-
-
 
 
 window.startGcsDroneSimulation = function () {
@@ -3805,38 +3721,6 @@ window.gcsInjectMasterLayoutCssShield = function () {
     document.head.appendChild(styleEl);
 };
 
-
-// // 1. HUD 창 X 버튼 닫기 & 복원
-// window.closeGcsHudPanelWithLayoutRestore = function () {
-//     if (window.isGcsLayoutSwapped) {
-//         window.switchGcsMainWindowAndHud(false);
-//     }
-//     var hudContainer = document.getElementById("gcs_internal_hud_container");
-//     if (hudContainer) {
-//         hudContainer.style.setProperty("display", "none", "important");
-//     }
-//     document.querySelectorAll('input[type="checkbox"]').forEach(function (cb) {
-//         var labelTxt = cb.parentElement ? cb.parentElement.innerText : "";
-//         if (labelTxt.indexOf("HUD") !== -1) cb.checked = false;
-//     });
-//     if (typeof window.updateSitlToggleButtonsUI === "function") {
-//         window.updateSitlToggleButtonsUI();
-//     }
-// };
-
-// // 2. HUD 체크박스 토글 (비행 무관 항상 표시)
-// window.toggleGcsHudVisibility = function (isChecked) {
-//     var hudContainer = document.getElementById("gcs_internal_hud_container");
-//     hudContainer.style.setProperty("display", "flex", "important");
-//     if (!hudContainer) return;
-//     if (isChecked) {
-//         hudContainer.style.display = "block";
-//         window.switchGcsMainWindowAndHud(false);
-//     } else {
-//         window.closeGcsHudPanelWithLayoutRestore();
-//     }
-//     window.updateSitlToggleButtonsUI();
-// };
 
 window.isGcsHudCollapsed = false;
 
