@@ -1,0 +1,812 @@
+{"t": 0.001, "type": "ATTITUDE", "data": {"roll": 0.0033, "pitch": 0.0394, "yaw": -2.8827}}
+{"t": 0.001, "type": "GPS", "data": {"lat": 37.4606612, "lon": 126.9194984, "alt": 5.344, "hdg": 194.84}}
+{"t": 0.002, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 0.258, "type": "ATTITUDE", "data": {"roll": 0.0036, "pitch": 0.0371, "yaw": -2.8829}}
+{"t": 0.259, "type": "GPS", "data": {"lat": 37.4606612, "lon": 126.9194988, "alt": 5.423, "hdg": 194.83}}
+{"t": 0.26, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 0.262, "type": "SYS_STATUS", "data": {"battery": 91, "voltage": 15.52, "current": 3.06}}
+{"t": 0.265, "type": "HEARTBEAT", "data": {"mode": "GUIDED", "armed": false}}
+{"t": 0.418, "type": "ATTITUDE", "data": {"roll": 0.0032, "pitch": 0.0381, "yaw": -2.8874}}
+{"t": 0.418, "type": "GPS", "data": {"lat": 37.4606617, "lon": 126.9194994, "alt": 2.458, "hdg": 194.57}}
+{"t": 0.724, "type": "ATTITUDE", "data": {"roll": 0.0037, "pitch": 0.0385, "yaw": -2.8883}}
+{"t": 0.725, "type": "GPS", "data": {"lat": 37.4606619, "lon": 126.9194997, "alt": 5.096, "hdg": 194.52}}
+{"t": 0.726, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 0.883, "type": "ATTITUDE", "data": {"roll": 0.0032, "pitch": 0.0413, "yaw": -2.8904}}
+{"t": 0.884, "type": "GPS", "data": {"lat": 37.4606621, "lon": 126.9195, "alt": 4.928, "hdg": 194.4}}
+{"t": 1.139, "type": "ATTITUDE", "data": {"roll": 0.003, "pitch": 0.042, "yaw": -2.8935}}
+{"t": 1.14, "type": "GPS", "data": {"lat": 37.4606626, "lon": 126.9195005, "alt": 4.166, "hdg": 194.22}}
+{"t": 1.141, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 1.349, "type": "HEARTBEAT", "data": {"mode": "GUIDED", "armed": false}}
+{"t": 1.351, "type": "ATTITUDE", "data": {"roll": 0.0026, "pitch": 0.0478, "yaw": -2.8959}}
+{"t": 1.351, "type": "GPS", "data": {"lat": 37.460663, "lon": 126.9195013, "alt": 6.532, "hdg": 194.08}}
+{"t": 1.352, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 1.76, "type": "ATTITUDE", "data": {"roll": 0.0289, "pitch": 0.0672, "yaw": -2.8211}}
+{"t": 1.76, "type": "GPS", "data": {"lat": 37.4606635, "lon": 126.9195018, "alt": 5.08, "hdg": 198.37}}
+{"t": 1.761, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 1.762, "type": "SYS_STATUS", "data": {"battery": 91, "voltage": 15.57, "current": 3.48}}
+{"t": 1.982, "type": "ATTITUDE", "data": {"roll": 0.0886, "pitch": 0.1059, "yaw": -2.548}}
+{"t": 1.983, "type": "GPS", "data": {"lat": 37.4606636, "lon": 126.9195019, "alt": 5.7, "hdg": 214.01}}
+{"t": 1.983, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 2.138, "type": "ATTITUDE", "data": {"roll": 0.1025, "pitch": 0.057, "yaw": -2.1885}}
+{"t": 2.441, "type": "GPS", "data": {"lat": 37.4606658, "lon": 126.9195007, "alt": 3.62, "hdg": 234.61}}
+{"t": 2.442, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 2.447, "type": "HEARTBEAT", "data": {"mode": "GUIDED", "armed": false}}
+{"t": 2.447, "type": "ATTITUDE", "data": {"roll": 0.0373, "pitch": -0.0532, "yaw": -1.8796}}
+{"t": 2.804, "type": "ATTITUDE", "data": {"roll": 0.0296, "pitch": -0.0243, "yaw": -1.6554}}
+{"t": 2.805, "type": "GPS", "data": {"lat": 37.460671, "lon": 126.9195031, "alt": 5.278, "hdg": 265.16}}
+{"t": 2.805, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 2.807, "type": "SYS_STATUS", "data": {"battery": 91, "voltage": 15.57, "current": 3.51}}
+{"t": 2.962, "type": "ATTITUDE", "data": {"roll": -0.0518, "pitch": -0.0004, "yaw": -1.5412}}
+{"t": 2.963, "type": "GPS", "data": {"lat": 37.4606714, "lon": 126.9195033, "alt": 3.362, "hdg": 271.7}}
+{"t": 3.268, "type": "ATTITUDE", "data": {"roll": -0.0465, "pitch": -0.0048, "yaw": -1.6179}}
+{"t": 3.268, "type": "GPS", "data": {"lat": 37.4606722, "lon": 126.9195037, "alt": 5.194, "hdg": 267.31}}
+{"t": 3.269, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 3.477, "type": "ATTITUDE", "data": {"roll": -0.0346, "pitch": 0.0057, "yaw": -1.8298}}
+{"t": 3.478, "type": "GPS", "data": {"lat": 37.4606758, "lon": 126.9195026, "alt": 5.136, "hdg": 255.17}}
+{"t": 3.478, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 3.683, "type": "ATTITUDE", "data": {"roll": -0.087, "pitch": 0.0644, "yaw": -1.894}}
+{"t": 3.683, "type": "GPS", "data": {"lat": 37.4606763, "lon": 126.919503, "alt": 6.129, "hdg": 251.49}}
+{"t": 3.684, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 3.949, "type": "ATTITUDE", "data": {"roll": -0.0756, "pitch": 0.0455, "yaw": -1.908}}
+{"t": 3.963, "type": "GPS", "data": {"lat": 37.4606745, "lon": 126.9194994, "alt": 4.274, "hdg": 250.68}}
+{"t": 4.0, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 4.407, "type": "ATTITUDE", "data": {"roll": -0.0298, "pitch": 0.0771, "yaw": -1.9695}}
+{"t": 4.408, "type": "GPS", "data": {"lat": 37.4606751, "lon": 126.919496, "alt": 3.541, "hdg": 247.16}}
+{"t": 4.408, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 4.411, "type": "SYS_STATUS", "data": {"battery": 91, "voltage": 15.52, "current": 3.91}}
+{"t": 4.414, "type": "HEARTBEAT", "data": {"mode": "GUIDED", "armed": false}}
+{"t": 4.672, "type": "ATTITUDE", "data": {"roll": -0.0149, "pitch": 0.1038, "yaw": -2.0194}}
+{"t": 4.672, "type": "GPS", "data": {"lat": 37.4606755, "lon": 126.9194934, "alt": 4.556, "hdg": 244.3}}
+{"t": 4.673, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 4.933, "type": "ATTITUDE", "data": {"roll": -0.0156, "pitch": 0.1292, "yaw": -2.1222}}
+{"t": 4.934, "type": "GPS", "data": {"lat": 37.4606751, "lon": 126.91949, "alt": 4.714, "hdg": 238.41}}
+{"t": 4.934, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 5.24, "type": "ATTITUDE", "data": {"roll": -0.0096, "pitch": 0.0737, "yaw": -2.2063}}
+{"t": 5.24, "type": "GPS", "data": {"lat": 37.4606727, "lon": 126.9194884, "alt": 5.191, "hdg": 233.59}}
+{"t": 5.24, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 5.398, "type": "ATTITUDE", "data": {"roll": -0.1026, "pitch": 0.2006, "yaw": -2.3842}}
+{"t": 5.399, "type": "GPS", "data": {"lat": 37.4606705, "lon": 126.9194851, "alt": 4.458, "hdg": 223.4}}
+{"t": 5.603, "type": "ATTITUDE", "data": {"roll": -0.1443, "pitch": 0.4784, "yaw": -2.6623}}
+{"t": 5.604, "type": "GPS", "data": {"lat": 37.4606677, "lon": 126.9194838, "alt": 5.057, "hdg": 207.47}}
+{"t": 5.605, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 5.659, "type": "SYS_STATUS", "data": {"battery": 91, "voltage": 15.57, "current": 3.63}}
+{"t": 6.035, "type": "ATTITUDE", "data": {"roll": -0.1797, "pitch": 0.5867, "yaw": -2.8179}}
+{"t": 6.035, "type": "GPS", "data": {"lat": 37.4606656, "lon": 126.9194831, "alt": 5.465, "hdg": 198.55}}
+{"t": 6.036, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 6.139, "type": "ATTITUDE", "data": {"roll": -0.1991, "pitch": 0.512, "yaw": -2.6653}}
+{"t": 6.139, "type": "GPS", "data": {"lat": 37.4606638, "lon": 126.9194838, "alt": 5.858, "hdg": 207.29}}
+{"t": 6.549, "type": "HEARTBEAT", "data": {"mode": "GUIDED", "armed": false}}
+{"t": 6.55, "type": "ATTITUDE", "data": {"roll": 0.0262, "pitch": 0.2319, "yaw": -2.4848}}
+{"t": 6.55, "type": "GPS", "data": {"lat": 37.4606638, "lon": 126.9194801, "alt": 5.586, "hdg": 217.64}}
+{"t": 6.551, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 6.604, "type": "ATTITUDE", "data": {"roll": 0.1963, "pitch": -0.0225, "yaw": -2.4666}}
+{"t": 6.709, "type": "SYS_STATUS", "data": {"battery": 91, "voltage": 15.53, "current": 1.65}}
+{"t": 6.966, "type": "ATTITUDE", "data": {"roll": 0.1965, "pitch": -0.1997, "yaw": -2.6212}}
+{"t": 6.966, "type": "GPS", "data": {"lat": 37.4606675, "lon": 126.9194767, "alt": 4.572, "hdg": 209.82}}
+{"t": 6.967, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 7.222, "type": "ATTITUDE", "data": {"roll": 0.0127, "pitch": 0.2412, "yaw": -2.7814}}
+{"t": 7.223, "type": "GPS", "data": {"lat": 37.4606667, "lon": 126.9194755, "alt": 3.81, "hdg": 200.64}}
+{"t": 7.224, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 7.431, "type": "ATTITUDE", "data": {"roll": -0.1607, "pitch": 0.5404, "yaw": -3.0804}}
+{"t": 7.431, "type": "GPS", "data": {"lat": 37.460661, "lon": 126.9194757, "alt": 5.436, "hdg": 183.51}}
+{"t": 7.431, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 7.686, "type": "ATTITUDE", "data": {"roll": -0.3083, "pitch": 0.6674, "yaw": 2.9855}}
+{"t": 7.687, "type": "GPS", "data": {"lat": 37.4606601, "lon": 126.9194759, "alt": 4.675, "hdg": 171.05}}
+{"t": 7.688, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 7.79, "type": "SYS_STATUS", "data": {"battery": 91, "voltage": 15.55, "current": 2.52}}
+{"t": 7.999, "type": "ATTITUDE", "data": {"roll": -0.1501, "pitch": 0.4705, "yaw": -3.0635}}
+{"t": 8.0, "type": "GPS", "data": {"lat": 37.4606587, "lon": 126.9194758, "alt": 6.828, "hdg": 184.48}}
+{"t": 8.0, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 8.204, "type": "ATTITUDE", "data": {"roll": 0.1048, "pitch": 0.0552, "yaw": -3.0783}}
+{"t": 8.204, "type": "GPS", "data": {"lat": 37.4606616, "lon": 126.9194727, "alt": 4.314, "hdg": 183.63}}
+{"t": 8.205, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 8.209, "type": "HEARTBEAT", "data": {"mode": "GUIDED", "armed": false}}
+{"t": 8.412, "type": "ATTITUDE", "data": {"roll": 0.1182, "pitch": -0.2114, "yaw": 2.8921}}
+{"t": 8.412, "type": "GPS", "data": {"lat": 37.4606635, "lon": 126.9194725, "alt": 4.087, "hdg": 165.7}}
+{"t": 8.412, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 8.667, "type": "ATTITUDE", "data": {"roll": 0.0602, "pitch": -0.2169, "yaw": 2.5349}}
+{"t": 8.668, "type": "GPS", "data": {"lat": 37.4606657, "lon": 126.9194747, "alt": 5.199, "hdg": 145.23}}
+{"t": 8.669, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 8.974, "type": "SYS_STATUS", "data": {"battery": 91, "voltage": 15.55, "current": 3.33}}
+{"t": 9.029, "type": "ATTITUDE", "data": {"roll": -0.0124, "pitch": -0.1649, "yaw": 2.2079}}
+{"t": 9.181, "type": "GPS", "data": {"lat": 37.4606673, "lon": 126.9194772, "alt": 3.605, "hdg": 126.5}}
+{"t": 9.182, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 9.286, "type": "ATTITUDE", "data": {"roll": 0.0364, "pitch": -0.1173, "yaw": 1.9294}}
+{"t": 9.286, "type": "GPS", "data": {"lat": 37.4606669, "lon": 126.9194794, "alt": 3.786, "hdg": 110.54}}
+{"t": 9.699, "type": "HEARTBEAT", "data": {"mode": "GUIDED", "armed": false}}
+{"t": 9.7, "type": "ATTITUDE", "data": {"roll": 0.1029, "pitch": -0.055, "yaw": 1.6533}}
+{"t": 9.7, "type": "GPS", "data": {"lat": 37.4606653, "lon": 126.919485, "alt": 5.644, "hdg": 94.72}}
+{"t": 9.7, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 9.97, "type": "ATTITUDE", "data": {"roll": 0.1099, "pitch": -0.0885, "yaw": 1.4907}}
+{"t": 9.97, "type": "GPS", "data": {"lat": 37.4606699, "lon": 126.9194938, "alt": 4.785, "hdg": 85.41}}
+{"t": 9.971, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 10.225, "type": "ATTITUDE", "data": {"roll": 0.1178, "pitch": -0.0282, "yaw": 1.4267}}
+{"t": 10.226, "type": "GPS", "data": {"lat": 37.4606691, "lon": 126.9194969, "alt": 5.439, "hdg": 81.74}}
+{"t": 10.226, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 10.328, "type": "SYS_STATUS", "data": {"battery": 91, "voltage": 15.53, "current": 3.23}}
+{"t": 10.331, "type": "STATUSTEXT", "data": {"text": "PreArm: AHRS: GPS HDOP 2.5 (needs 2.5)"}}
+{"t": 10.331, "type": "STATUSTEXT", "data": {"text": "PreArm: Need Alt Estimate"}}
+{"t": 10.535, "type": "ATTITUDE", "data": {"roll": 0.0906, "pitch": 0.0123, "yaw": 1.5023}}
+{"t": 10.536, "type": "GPS", "data": {"lat": 37.4606675, "lon": 126.9195052, "alt": 5.439, "hdg": 86.07}}
+{"t": 10.536, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 10.69, "type": "ATTITUDE", "data": {"roll": 0.0902, "pitch": 0.0109, "yaw": 1.4916}}
+{"t": 10.69, "type": "GPS", "data": {"lat": 37.4606688, "lon": 126.9195069, "alt": 6.058, "hdg": 85.46}}
+{"t": 10.899, "type": "ATTITUDE", "data": {"roll": 0.1135, "pitch": -0.0142, "yaw": 1.4447}}
+{"t": 10.899, "type": "GPS", "data": {"lat": 37.4606694, "lon": 126.9195087, "alt": 4.64, "hdg": 82.77}}
+{"t": 10.9, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 11.205, "type": "ATTITUDE", "data": {"roll": 0.0422, "pitch": 0.0154, "yaw": 1.4505}}
+{"t": 11.206, "type": "GPS", "data": {"lat": 37.4606713, "lon": 126.9195146, "alt": 5.08, "hdg": 83.1}}
+{"t": 11.206, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 11.212, "type": "HEARTBEAT", "data": {"mode": "GUIDED", "armed": false}}
+{"t": 11.416, "type": "ATTITUDE", "data": {"roll": 0.0832, "pitch": 0.027, "yaw": 1.3619}}
+{"t": 11.417, "type": "GPS", "data": {"lat": 37.4606698, "lon": 126.9195262, "alt": 5.009, "hdg": 78.03}}
+{"t": 11.417, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 11.775, "type": "ATTITUDE", "data": {"roll": 0.0475, "pitch": 0.0376, "yaw": 1.3652}}
+{"t": 11.775, "type": "GPS", "data": {"lat": 37.4606724, "lon": 126.9195313, "alt": 4.519, "hdg": 78.22}}
+{"t": 11.776, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 11.778, "type": "SYS_STATUS", "data": {"battery": 91, "voltage": 15.55, "current": 3.83}}
+{"t": 11.995, "type": "ATTITUDE", "data": {"roll": 0.0785, "pitch": 0.0062, "yaw": 1.3665}}
+{"t": 11.996, "type": "GPS", "data": {"lat": 37.4606698, "lon": 126.9195352, "alt": 3.879, "hdg": 78.29}}
+{"t": 11.997, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 12.252, "type": "ATTITUDE", "data": {"roll": 0.1224, "pitch": 0.0341, "yaw": 1.3208}}
+{"t": 12.252, "type": "GPS", "data": {"lat": 37.4606714, "lon": 126.9195369, "alt": 5.152, "hdg": 75.67}}
+{"t": 12.253, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 12.26, "type": "HEARTBEAT", "data": {"mode": "GUIDED", "armed": false}}
+{"t": 12.413, "type": "ATTITUDE", "data": {"roll": 0.0145, "pitch": 0.0549, "yaw": 1.2679}}
+{"t": 12.413, "type": "GPS", "data": {"lat": 37.4606712, "lon": 126.9195441, "alt": 5.468, "hdg": 72.64}}
+{"t": 12.669, "type": "ATTITUDE", "data": {"roll": -0.048, "pitch": 0.0785, "yaw": 1.0513}}
+{"t": 12.67, "type": "GPS", "data": {"lat": 37.4606719, "lon": 126.9195469, "alt": 5.286, "hdg": 60.23}}
+{"t": 12.67, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 12.827, "type": "ATTITUDE", "data": {"roll": -0.0432, "pitch": 0.0132, "yaw": 0.778}}
+{"t": 12.828, "type": "GPS", "data": {"lat": 37.4606744, "lon": 126.9195513, "alt": 5.563, "hdg": 44.57}}
+{"t": 13.236, "type": "ATTITUDE", "data": {"roll": -0.0992, "pitch": -0.0146, "yaw": 0.5382}}
+{"t": 13.236, "type": "GPS", "data": {"lat": 37.4606777, "lon": 126.9195547, "alt": 5.286, "hdg": 30.83}}
+{"t": 13.237, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 13.34, "type": "SYS_STATUS", "data": {"battery": 91, "voltage": 15.54, "current": 2.89}}
+{"t": 13.343, "type": "HEARTBEAT", "data": {"mode": "GUIDED", "armed": false}}
+{"t": 13.445, "type": "ATTITUDE", "data": {"roll": -0.0871, "pitch": 0.0237, "yaw": 0.1816}}
+{"t": 13.446, "type": "GPS", "data": {"lat": 37.460684, "lon": 126.9195569, "alt": 4.664, "hdg": 10.4}}
+{"t": 13.447, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 13.551, "type": "STATUSTEXT", "data": {"text": "EKF3 IMU0 forced reset"}}
+{"t": 13.552, "type": "STATUSTEXT", "data": {"text": "EKF3 IMU0 initialised"}}
+{"t": 13.654, "type": "ATTITUDE", "data": {"roll": -0.0983, "pitch": 0.0108, "yaw": -0.1237}}
+{"t": 13.655, "type": "GPS", "data": {"lat": 37.4606845, "lon": 126.9195583, "alt": 5.76, "hdg": 352.92}}
+{"t": 13.656, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 14.151, "type": "ATTITUDE", "data": {"roll": -0.1244, "pitch": -0.0566, "yaw": -0.4067}}
+{"t": 14.152, "type": "GPS", "data": {"lat": 37.4606863, "lon": 126.9195581, "alt": 5.149, "hdg": 336.7}}
+{"t": 14.152, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 14.208, "type": "ATTITUDE", "data": {"roll": -0.0634, "pitch": -0.0539, "yaw": -0.8332}}
+{"t": 14.416, "type": "ATTITUDE", "data": {"roll": -0.0657, "pitch": 0.0009, "yaw": -1.2434}}
+{"t": 14.417, "type": "GPS", "data": {"lat": 37.460692, "lon": 126.9195487, "alt": 5.096, "hdg": 288.76}}
+{"t": 14.417, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 14.775, "type": "ATTITUDE", "data": {"roll": -0.0402, "pitch": 0.0092, "yaw": -1.6191}}
+{"t": 14.776, "type": "GPS", "data": {"lat": 37.4606926, "lon": 126.9195509, "alt": 4.024, "hdg": 267.24}}
+{"t": 14.776, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 14.779, "type": "SYS_STATUS", "data": {"battery": 91, "voltage": 15.56, "current": 3.48}}
+{"t": 14.985, "type": "ATTITUDE", "data": {"roll": 0.0209, "pitch": 0.0201, "yaw": -1.9734}}
+{"t": 14.986, "type": "GPS", "data": {"lat": 37.4606901, "lon": 126.9195476, "alt": 5.418, "hdg": 246.94}}
+{"t": 14.987, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 15.243, "type": "ATTITUDE", "data": {"roll": 0.0265, "pitch": 0.0771, "yaw": -2.1618}}
+{"t": 15.243, "type": "GPS", "data": {"lat": 37.4606893, "lon": 126.9195452, "alt": 6.543, "hdg": 236.14}}
+{"t": 15.244, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 15.245, "type": "STATUSTEXT", "data": {"text": "EKF3 IMU0 tilt alignment complete"}}
+{"t": 15.248, "type": "STATUSTEXT", "data": {"text": "EKF3 IMU0 MAG0 initial yaw alignment complete"}}
+{"t": 15.452, "type": "HEARTBEAT", "data": {"mode": "GUIDED", "armed": false}}
+{"t": 15.454, "type": "ATTITUDE", "data": {"roll": 0.026, "pitch": 0.1867, "yaw": -2.1729}}
+{"t": 15.454, "type": "GPS", "data": {"lat": 37.4606858, "lon": 126.919539, "alt": 6.066, "hdg": 235.51}}
+{"t": 15.455, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 15.659, "type": "ATTITUDE", "data": {"roll": 0.0212, "pitch": 0.1788, "yaw": -2.2744}}
+{"t": 15.66, "type": "GPS", "data": {"lat": 37.4606807, "lon": 126.9195361, "alt": 5.494, "hdg": 229.69}}
+{"t": 15.66, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 15.993, "type": "ATTITUDE", "data": {"roll": 0.0109, "pitch": 0.134, "yaw": -2.3476}}
+{"t": 15.994, "type": "GPS", "data": {"lat": 37.4606781, "lon": 126.9195326, "alt": 6.322, "hdg": 225.5}}
+{"t": 15.994, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 16.2, "type": "ATTITUDE", "data": {"roll": 0.027, "pitch": 0.1671, "yaw": -2.5014}}
+{"t": 16.201, "type": "GPS", "data": {"lat": 37.4606715, "lon": 126.9195315, "alt": 5.27, "hdg": 216.69}}
+{"t": 16.201, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 16.457, "type": "SYS_STATUS", "data": {"battery": 91, "voltage": 15.52, "current": 3.32}}
+{"t": 16.46, "type": "HEARTBEAT", "data": {"mode": "GUIDED", "armed": false}}
+{"t": 16.461, "type": "ATTITUDE", "data": {"roll": -0.0509, "pitch": 0.1834, "yaw": -2.4937}}
+{"t": 16.461, "type": "GPS", "data": {"lat": 37.4606677, "lon": 126.9195335, "alt": 3.837, "hdg": 217.13}}
+{"t": 16.461, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 16.766, "type": "ATTITUDE", "data": {"roll": -0.0695, "pitch": 0.2337, "yaw": -2.5487}}
+{"t": 16.767, "type": "GPS", "data": {"lat": 37.4606643, "lon": 126.9195295, "alt": 5.254, "hdg": 213.97}}
+{"t": 16.767, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 16.921, "type": "ATTITUDE", "data": {"roll": -0.0789, "pitch": 0.2758, "yaw": -2.5755}}
+{"t": 16.921, "type": "GPS", "data": {"lat": 37.4606627, "lon": 126.9195262, "alt": 4.445, "hdg": 212.44}}
+{"t": 17.226, "type": "ATTITUDE", "data": {"roll": -0.1001, "pitch": 0.2048, "yaw": -2.5291}}
+{"t": 17.226, "type": "GPS", "data": {"lat": 37.4606637, "lon": 126.9195244, "alt": 4.772, "hdg": 215.1}}
+{"t": 17.227, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 17.484, "type": "ATTITUDE", "data": {"roll": -0.0797, "pitch": 0.2445, "yaw": -2.6444}}
+{"t": 17.484, "type": "GPS", "data": {"lat": 37.4606687, "lon": 126.9195167, "alt": 5.31, "hdg": 208.49}}
+{"t": 17.485, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 17.79, "type": "SYS_STATUS", "data": {"battery": 91, "voltage": 15.54, "current": 1.09}}
+{"t": 17.991, "type": "ATTITUDE", "data": {"roll": -0.1765, "pitch": 0.197, "yaw": -2.615}}
+{"t": 17.991, "type": "GPS", "data": {"lat": 37.4606762, "lon": 126.9195065, "alt": 5.979, "hdg": 210.17}}
+{"t": 17.991, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 18.145, "type": "ATTITUDE", "data": {"roll": -0.1532, "pitch": 0.1867, "yaw": -2.6141}}
+{"t": 18.146, "type": "GPS", "data": {"lat": 37.4606796, "lon": 126.9195019, "alt": 6.435, "hdg": 210.23}}
+{"t": 18.557, "type": "HEARTBEAT", "data": {"mode": "GUIDED", "armed": false}}
+{"t": 18.558, "type": "ATTITUDE", "data": {"roll": -0.2242, "pitch": 0.122, "yaw": -2.5338}}
+{"t": 18.559, "type": "GPS", "data": {"lat": 37.4606816, "lon": 126.9194951, "alt": 6.301, "hdg": 214.83}}
+{"t": 18.559, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 18.82, "type": "ATTITUDE", "data": {"roll": -0.2792, "pitch": 0.2933, "yaw": -2.7976}}
+{"t": 18.821, "type": "GPS", "data": {"lat": 37.4606832, "lon": 126.9194887, "alt": 5.146, "hdg": 199.72}}
+{"t": 18.821, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 19.279, "type": "ATTITUDE", "data": {"roll": -0.439, "pitch": 0.2395, "yaw": -2.8227}}
+{"t": 19.279, "type": "GPS", "data": {"lat": 37.4606851, "lon": 126.9194856, "alt": 7.494, "hdg": 198.28}}
+{"t": 19.28, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 19.282, "type": "SYS_STATUS", "data": {"battery": 91, "voltage": 15.54, "current": 3.58}}
+{"t": 19.387, "type": "ATTITUDE", "data": {"roll": -0.3033, "pitch": 0.153, "yaw": -2.8786}}
+{"t": 19.54, "type": "GPS", "data": {"lat": 37.4606869, "lon": 126.9194782, "alt": 6.762, "hdg": 195.07}}
+{"t": 19.541, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 19.697, "type": "ATTITUDE", "data": {"roll": -0.1831, "pitch": -0.0791, "yaw": -2.85}}
+{"t": 19.698, "type": "GPS", "data": {"lat": 37.4606855, "lon": 126.9194758, "alt": 6.575, "hdg": 196.71}}
+{"t": 20.213, "type": "ATTITUDE", "data": {"roll": -0.2823, "pitch": -0.2457, "yaw": -3.0961}}
+{"t": 20.214, "type": "GPS", "data": {"lat": 37.4606856, "lon": 126.9194735, "alt": 5.813, "hdg": 182.61}}
+{"t": 20.214, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 20.221, "type": "HEARTBEAT", "data": {"mode": "GUIDED", "armed": false}}
+{"t": 20.374, "type": "ATTITUDE", "data": {"roll": -0.6312, "pitch": 0.1827, "yaw": 2.2419}}
+{"t": 20.375, "type": "GPS", "data": {"lat": 37.4606857, "lon": 126.9194789, "alt": 6.82, "hdg": 128.45}}
+{"t": 20.681, "type": "ATTITUDE", "data": {"roll": -0.2882, "pitch": 0.0953, "yaw": 1.7294}}
+{"t": 20.682, "type": "GPS", "data": {"lat": 37.4606861, "lon": 126.9194808, "alt": 7.22, "hdg": 99.08}}
+{"t": 20.682, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 20.937, "type": "SYS_STATUS", "data": {"battery": 91, "voltage": 15.55, "current": 3.69}}
+{"t": 21.042, "type": "ATTITUDE", "data": {"roll": 0.267, "pitch": 0.0235, "yaw": 1.1276}}
+{"t": 21.043, "type": "GPS", "data": {"lat": 37.460685, "lon": 126.9194808, "alt": 5.347, "hdg": 64.6}}
+{"t": 21.043, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 21.197, "type": "ATTITUDE", "data": {"roll": 0.4881, "pitch": 0.218, "yaw": 0.7997}}
+{"t": 21.197, "type": "GPS", "data": {"lat": 37.4606877, "lon": 126.9194829, "alt": 6.187, "hdg": 45.81}}
+{"t": 21.507, "type": "HEARTBEAT", "data": {"mode": "GUIDED", "armed": false}}
+{"t": 21.509, "type": "ATTITUDE", "data": {"roll": 0.3809, "pitch": 0.5492, "yaw": 0.6002}}
+{"t": 21.509, "type": "GPS", "data": {"lat": 37.4606901, "lon": 126.9194852, "alt": 6.293, "hdg": 34.38}}
+{"t": 21.509, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 21.612, "type": "ATTITUDE", "data": {"roll": 0.3626, "pitch": 0.6089, "yaw": 0.5405}}
+{"t": 21.613, "type": "GPS", "data": {"lat": 37.4606922, "lon": 126.9194879, "alt": 4.785, "hdg": 30.96}}
+{"t": 22.015, "type": "ATTITUDE", "data": {"roll": 0.3884, "pitch": 0.5923, "yaw": 0.5106}}
+{"t": 22.015, "type": "GPS", "data": {"lat": 37.4606943, "lon": 126.9194919, "alt": 5.821, "hdg": 29.25}}
+{"t": 22.016, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 22.27, "type": "ATTITUDE", "data": {"roll": 0.2583, "pitch": 0.4545, "yaw": 0.4581}}
+{"t": 22.271, "type": "GPS", "data": {"lat": 37.4606948, "lon": 126.9194942, "alt": 5.249, "hdg": 26.24}}
+{"t": 22.271, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 22.273, "type": "SYS_STATUS", "data": {"battery": 91, "voltage": 15.54, "current": 3.68}}
+{"t": 22.432, "type": "ATTITUDE", "data": {"roll": 0.3284, "pitch": 0.3231, "yaw": 0.5955}}
+{"t": 22.432, "type": "GPS", "data": {"lat": 37.4606944, "lon": 126.9194976, "alt": 6.514, "hdg": 34.11}}
+{"t": 22.739, "type": "ATTITUDE", "data": {"roll": 0.1639, "pitch": 0.1109, "yaw": 0.613}}
+{"t": 22.739, "type": "GPS", "data": {"lat": 37.4606946, "lon": 126.9194998, "alt": 6.153, "hdg": 35.12}}
+{"t": 22.739, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 22.947, "type": "ATTITUDE", "data": {"roll": -0.3298, "pitch": -0.1954, "yaw": 0.7722}}
+{"t": 22.947, "type": "GPS", "data": {"lat": 37.4606944, "lon": 126.9195013, "alt": 5.887, "hdg": 44.24}}
+{"t": 22.947, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 23.203, "type": "ATTITUDE", "data": {"roll": -0.8431, "pitch": -0.2507, "yaw": 0.8288}}
+{"t": 23.204, "type": "GPS", "data": {"lat": 37.4606964, "lon": 126.9195038, "alt": 5.905, "hdg": 47.48}}
+{"t": 23.204, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 23.41, "type": "HEARTBEAT", "data": {"mode": "GUIDED", "armed": false}}
+{"t": 23.411, "type": "ATTITUDE", "data": {"roll": -1.0183, "pitch": -0.2444, "yaw": 0.7088}}
+{"t": 23.412, "type": "GPS", "data": {"lat": 37.4606967, "lon": 126.9195074, "alt": 4.379, "hdg": 40.61}}
+{"t": 23.412, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 23.769, "type": "ATTITUDE", "data": {"roll": -0.2839, "pitch": -0.016, "yaw": 0.1394}}
+{"t": 23.769, "type": "GPS", "data": {"lat": 37.4606996, "lon": 126.9195093, "alt": 4.224, "hdg": 7.98}}
+{"t": 23.77, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 23.772, "type": "SYS_STATUS", "data": {"battery": 91, "voltage": 15.56, "current": 3.32}}
+{"t": 23.991, "type": "ATTITUDE", "data": {"roll": 0.6901, "pitch": 0.6443, "yaw": 0.1176}}
+{"t": 23.991, "type": "GPS", "data": {"lat": 37.4607037, "lon": 126.9195084, "alt": 4.05, "hdg": 6.73}}
+{"t": 23.991, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 24.147, "type": "ATTITUDE", "data": {"roll": 1.0322, "pitch": 0.8809, "yaw": 0.2497}}
+{"t": 24.148, "type": "GPS", "data": {"lat": 37.4607078, "lon": 126.9195076, "alt": 4.906, "hdg": 14.3}}
+{"t": 24.462, "type": "ATTITUDE", "data": {"roll": 0.9999, "pitch": 0.9946, "yaw": 0.2564}}
+{"t": 24.817, "type": "GPS", "data": {"lat": 37.4607133, "lon": 126.9195047, "alt": 5.536, "hdg": 14.69}}
+{"t": 24.817, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 24.82, "type": "ATTITUDE", "data": {"roll": 0.6113, "pitch": 0.7263, "yaw": 0.1385}}
+{"t": 24.822, "type": "SYS_STATUS", "data": {"battery": 91, "voltage": 15.55, "current": 4.22}}
+{"t": 24.976, "type": "ATTITUDE", "data": {"roll": 0.2563, "pitch": 0.2901, "yaw": 0.3614}}
+{"t": 24.976, "type": "GPS", "data": {"lat": 37.4607126, "lon": 126.9195057, "alt": 5.117, "hdg": 20.7}}
+{"t": 25.282, "type": "ATTITUDE", "data": {"roll": -0.0422, "pitch": 0.0766, "yaw": 0.6566}}
+{"t": 25.282, "type": "GPS", "data": {"lat": 37.460714, "lon": 126.9195082, "alt": 4.862, "hdg": 37.61}}
+{"t": 25.283, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 25.288, "type": "HEARTBEAT", "data": {"mode": "GUIDED", "armed": false}}
+{"t": 25.441, "type": "ATTITUDE", "data": {"roll": 0.0748, "pitch": 0.144, "yaw": 1.2054}}
+{"t": 25.442, "type": "GPS", "data": {"lat": 37.4607136, "lon": 126.9195159, "alt": 4.477, "hdg": 69.06}}
+{"t": 25.748, "type": "ATTITUDE", "data": {"roll": 0.1992, "pitch": 0.1403, "yaw": 1.9089}}
+{"t": 25.749, "type": "GPS", "data": {"lat": 37.4607127, "lon": 126.919518, "alt": 5.096, "hdg": 109.37}}
+{"t": 25.749, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 25.981, "type": "ATTITUDE", "data": {"roll": 0.1923, "pitch": 0.0699, "yaw": 2.6683}}
+{"t": 25.983, "type": "GPS", "data": {"lat": 37.4607092, "lon": 126.9195191, "alt": 6.527, "hdg": 152.88}}
+{"t": 26.035, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 26.136, "type": "ATTITUDE", "data": {"roll": 0.145, "pitch": 0.098, "yaw": -2.8671}}
+{"t": 26.137, "type": "GPS", "data": {"lat": 37.4607119, "lon": 126.9195191, "alt": 5.291, "hdg": 195.73}}
+{"t": 26.139, "type": "SYS_STATUS", "data": {"battery": 91, "voltage": 15.52, "current": 4.15}}
+{"t": 26.447, "type": "ATTITUDE", "data": {"roll": 0.1194, "pitch": 0.0982, "yaw": -2.098}}
+{"t": 26.448, "type": "GPS", "data": {"lat": 37.4607106, "lon": 126.9195147, "alt": 3.678, "hdg": 239.8}}
+{"t": 26.448, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 26.754, "type": "ATTITUDE", "data": {"roll": 0.0124, "pitch": 0.1984, "yaw": -1.2825}}
+{"t": 26.754, "type": "GPS", "data": {"lat": 37.4607104, "lon": 126.9195127, "alt": 5.115, "hdg": 286.52}}
+{"t": 26.755, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 26.911, "type": "ATTITUDE", "data": {"roll": -0.0535, "pitch": 0.1898, "yaw": -0.4391}}
+{"t": 26.911, "type": "GPS", "data": {"lat": 37.4607109, "lon": 126.9195112, "alt": 4.111, "hdg": 334.84}}
+{"t": 27.217, "type": "ATTITUDE", "data": {"roll": -0.0632, "pitch": 0.2056, "yaw": 0.4199}}
+{"t": 27.218, "type": "GPS", "data": {"lat": 37.4607128, "lon": 126.9195119, "alt": 4.677, "hdg": 24.06}}
+{"t": 27.218, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 27.219, "type": "SYS_STATUS", "data": {"battery": 91, "voltage": 15.53, "current": 4.17}}
+{"t": 27.221, "type": "HEARTBEAT", "data": {"mode": "GUIDED", "armed": false}}
+{"t": 27.424, "type": "ATTITUDE", "data": {"roll": -0.0611, "pitch": 0.1187, "yaw": 1.0763}}
+{"t": 27.425, "type": "GPS", "data": {"lat": 37.4607118, "lon": 126.9195192, "alt": 4.2, "hdg": 61.66}}
+{"t": 27.425, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 27.629, "type": "ATTITUDE", "data": {"roll": -0.0527, "pitch": 0.1176, "yaw": 1.8165}}
+{"t": 27.629, "type": "GPS", "data": {"lat": 37.4607151, "lon": 126.9195209, "alt": 3.9, "hdg": 104.07}}
+{"t": 27.63, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 27.992, "type": "ATTITUDE", "data": {"roll": -0.0383, "pitch": 0.1018, "yaw": 2.4139}}
+{"t": 27.993, "type": "GPS", "data": {"lat": 37.4607172, "lon": 126.9195188, "alt": 5.518, "hdg": 138.3}}
+{"t": 27.993, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 28.25, "type": "ATTITUDE", "data": {"roll": -0.0745, "pitch": 0.0748, "yaw": 3.0208}}
+{"t": 28.251, "type": "GPS", "data": {"lat": 37.4607161, "lon": 126.919516, "alt": 4.819, "hdg": 173.07}}
+{"t": 28.252, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 28.254, "type": "SYS_STATUS", "data": {"battery": 91, "voltage": 15.53, "current": 4.37}}
+{"t": 28.257, "type": "HEARTBEAT", "data": {"mode": "GUIDED", "armed": false}}
+{"t": 28.41, "type": "ATTITUDE", "data": {"roll": -0.1033, "pitch": 0.0801, "yaw": -2.8964}}
+{"t": 28.463, "type": "GPS", "data": {"lat": 37.4607145, "lon": 126.919513, "alt": 6.875, "hdg": 194.05}}
+{"t": 28.718, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 28.723, "type": "ATTITUDE", "data": {"roll": -0.1209, "pitch": 0.1176, "yaw": -2.4648}}
+{"t": 28.723, "type": "GPS", "data": {"lat": 37.4607132, "lon": 126.9195131, "alt": 6.221, "hdg": 218.78}}
+{"t": 28.833, "type": "ATTITUDE", "data": {"roll": -0.02, "pitch": 0.0049, "yaw": -1.6837}}
+{"t": 28.934, "type": "GPS", "data": {"lat": 37.4607119, "lon": 126.9195134, "alt": 3.602, "hdg": 263.54}}
+{"t": 28.986, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 29.241, "type": "ATTITUDE", "data": {"roll": 0.0552, "pitch": 0.073, "yaw": -1.0465}}
+{"t": 29.241, "type": "GPS", "data": {"lat": 37.4607123, "lon": 126.9195139, "alt": 4.021, "hdg": 300.04}}
+{"t": 29.242, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 29.449, "type": "ATTITUDE", "data": {"roll": 0.1756, "pitch": 0.1143, "yaw": -0.6512}}
+{"t": 29.449, "type": "GPS", "data": {"lat": 37.4607113, "lon": 126.919518, "alt": 4.408, "hdg": 322.69}}
+{"t": 29.449, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 29.983, "type": "ATTITUDE", "data": {"roll": 0.1203, "pitch": 0.0518, "yaw": -0.2292}}
+{"t": 29.985, "type": "GPS", "data": {"lat": 37.4607116, "lon": 126.9195194, "alt": 4.053, "hdg": 346.87}}
+{"t": 29.985, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 29.987, "type": "SYS_STATUS", "data": {"battery": 91, "voltage": 15.57, "current": 3.52}}
+{"t": 30.245, "type": "ATTITUDE", "data": {"roll": 0.1318, "pitch": 0.071, "yaw": 0.6713}}
+{"t": 30.245, "type": "GPS", "data": {"lat": 37.4607097, "lon": 126.9195204, "alt": 6.119, "hdg": 38.46}}
+{"t": 30.245, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 30.249, "type": "HEARTBEAT", "data": {"mode": "GUIDED", "armed": false}}
+{"t": 30.403, "type": "ATTITUDE", "data": {"roll": 0.1418, "pitch": 0.0188, "yaw": 1.1086}}
+{"t": 30.403, "type": "GPS", "data": {"lat": 37.4607101, "lon": 126.9195224, "alt": 4.925, "hdg": 63.51}}
+{"t": 30.608, "type": "ATTITUDE", "data": {"roll": 0.0322, "pitch": -0.0911, "yaw": 1.4878}}
+{"t": 30.608, "type": "GPS", "data": {"lat": 37.4607086, "lon": 126.9195232, "alt": 5.618, "hdg": 85.24}}
+{"t": 30.609, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 30.866, "type": "ATTITUDE", "data": {"roll": 0.0034, "pitch": -0.0042, "yaw": 1.7812}}
+{"t": 30.866, "type": "GPS", "data": {"lat": 37.4607059, "lon": 126.9195249, "alt": 6.298, "hdg": 102.05}}
+{"t": 30.866, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 31.172, "type": "ATTITUDE", "data": {"roll": -0.0687, "pitch": -0.0121, "yaw": 2.2178}}
+{"t": 31.173, "type": "GPS", "data": {"lat": 37.4607041, "lon": 126.9195246, "alt": 4.893, "hdg": 127.07}}
+{"t": 31.173, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 31.377, "type": "SYS_STATUS", "data": {"battery": 91, "voltage": 15.52, "current": 3.61}}
+{"t": 31.38, "type": "HEARTBEAT", "data": {"mode": "GUIDED", "armed": false}}
+{"t": 31.381, "type": "ATTITUDE", "data": {"roll": -0.0896, "pitch": -0.0941, "yaw": 2.6823}}
+{"t": 31.381, "type": "GPS", "data": {"lat": 37.4607028, "lon": 126.9195249, "alt": 5.491, "hdg": 153.68}}
+{"t": 31.382, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 31.638, "type": "ATTITUDE", "data": {"roll": -0.1727, "pitch": -0.026, "yaw": 3.0779}}
+{"t": 31.638, "type": "GPS", "data": {"lat": 37.4607033, "lon": 126.9195254, "alt": 6.103, "hdg": 176.35}}
+{"t": 31.639, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 31.99, "type": "ATTITUDE", "data": {"roll": -0.1138, "pitch": -0.155, "yaw": -2.8489}}
+{"t": 31.992, "type": "GPS", "data": {"lat": 37.4607029, "lon": 126.9195253, "alt": 7.6, "hdg": 196.78}}
+{"t": 31.992, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 32.247, "type": "ATTITUDE", "data": {"roll": -0.159, "pitch": -0.0664, "yaw": -2.2301}}
+{"t": 32.248, "type": "GPS", "data": {"lat": 37.4607015, "lon": 126.9195241, "alt": 4.88, "hdg": 232.23}}
+{"t": 32.248, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 32.457, "type": "ATTITUDE", "data": {"roll": -0.1174, "pitch": -0.0926, "yaw": -2.2965}}
+{"t": 32.458, "type": "GPS", "data": {"lat": 37.4607008, "lon": 126.9195235, "alt": 6.021, "hdg": 228.42}}
+{"t": 32.458, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 32.663, "type": "ATTITUDE", "data": {"roll": -0.0086, "pitch": 0.0226, "yaw": -2.4696}}
+{"t": 32.664, "type": "GPS", "data": {"lat": 37.4607, "lon": 126.9195233, "alt": 5.175, "hdg": 218.51}}
+{"t": 32.665, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 32.919, "type": "SYS_STATUS", "data": {"battery": 91, "voltage": 15.52, "current": 3.56}}
+{"t": 33.023, "type": "ATTITUDE", "data": {"roll": 0.0151, "pitch": 0.2573, "yaw": -2.603}}
+{"t": 33.023, "type": "GPS", "data": {"lat": 37.4606997, "lon": 126.9195235, "alt": 4.872, "hdg": 210.86}}
+{"t": 33.024, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 33.178, "type": "ATTITUDE", "data": {"roll": -0.0762, "pitch": 0.1945, "yaw": -2.7092}}
+{"t": 33.179, "type": "GPS", "data": {"lat": 37.4606997, "lon": 126.919524, "alt": 6.764, "hdg": 204.78}}
+{"t": 33.436, "type": "HEARTBEAT", "data": {"mode": "GUIDED", "armed": false}}
+{"t": 33.437, "type": "ATTITUDE", "data": {"roll": -0.0669, "pitch": -0.1043, "yaw": -2.8}}
+{"t": 33.438, "type": "GPS", "data": {"lat": 37.4607026, "lon": 126.9195266, "alt": 5.734, "hdg": 199.58}}
+{"t": 33.438, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 33.592, "type": "ATTITUDE", "data": {"roll": -0.0381, "pitch": -0.3367, "yaw": -2.7908}}
+{"t": 33.593, "type": "GPS", "data": {"lat": 37.4607039, "lon": 126.9195258, "alt": 4.917, "hdg": 200.1}}
+{"t": 33.995, "type": "ATTITUDE", "data": {"roll": 0.013, "pitch": -0.5313, "yaw": -2.7371}}
+{"t": 33.995, "type": "GPS", "data": {"lat": 37.4607023, "lon": 126.9195255, "alt": 3.731, "hdg": 203.18}}
+{"t": 33.995, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 34.2, "type": "ATTITUDE", "data": {"roll": 0.0004, "pitch": -0.4057, "yaw": -2.5479}}
+{"t": 34.201, "type": "GPS", "data": {"lat": 37.4607015, "lon": 126.9195264, "alt": 4.458, "hdg": 214.02}}
+{"t": 34.202, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 34.356, "type": "SYS_STATUS", "data": {"battery": 91, "voltage": 15.53, "current": 3.9}}
+{"t": 34.36, "type": "ATTITUDE", "data": {"roll": -0.0039, "pitch": -0.154, "yaw": -2.3412}}
+{"t": 34.36, "type": "GPS", "data": {"lat": 37.4606971, "lon": 126.9195236, "alt": 3.507, "hdg": 225.86}}
+{"t": 34.667, "type": "ATTITUDE", "data": {"roll": -0.0377, "pitch": 0.0924, "yaw": -2.2053}}
+{"t": 34.668, "type": "GPS", "data": {"lat": 37.460695, "lon": 126.919521, "alt": 5.333, "hdg": 233.65}}
+{"t": 34.668, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 34.825, "type": "ATTITUDE", "data": {"roll": -0.0626, "pitch": 0.2579, "yaw": -2.0442}}
+{"t": 34.977, "type": "GPS", "data": {"lat": 37.460696, "lon": 126.9195204, "alt": 5.976, "hdg": 242.88}}
+{"t": 34.978, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 35.184, "type": "ATTITUDE", "data": {"roll": -0.097, "pitch": 0.2238, "yaw": -1.9669}}
+{"t": 35.185, "type": "GPS", "data": {"lat": 37.4606946, "lon": 126.9195204, "alt": 6.327, "hdg": 247.31}}
+{"t": 35.185, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 35.545, "type": "HEARTBEAT", "data": {"mode": "GUIDED", "armed": false}}
+{"t": 35.546, "type": "ATTITUDE", "data": {"roll": -0.0433, "pitch": 0.0172, "yaw": -1.8879}}
+{"t": 35.546, "type": "GPS", "data": {"lat": 37.4606901, "lon": 126.9195116, "alt": 6.372, "hdg": 251.83}}
+{"t": 35.547, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 35.752, "type": "ATTITUDE", "data": {"roll": -0.0328, "pitch": -0.1461, "yaw": -1.8236}}
+{"t": 35.752, "type": "GPS", "data": {"lat": 37.460689, "lon": 126.9195089, "alt": 5.692, "hdg": 255.52}}
+{"t": 35.753, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 35.755, "type": "SYS_STATUS", "data": {"battery": 91, "voltage": 15.53, "current": 2.07}}
+{"t": 35.996, "type": "ATTITUDE", "data": {"roll": -0.0365, "pitch": -0.3627, "yaw": -1.7609}}
+{"t": 35.996, "type": "GPS", "data": {"lat": 37.4606886, "lon": 126.9195059, "alt": 5.526, "hdg": 259.11}}
+{"t": 35.996, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 36.153, "type": "ATTITUDE", "data": {"roll": -0.0933, "pitch": -0.4099, "yaw": -1.7339}}
+{"t": 36.153, "type": "GPS", "data": {"lat": 37.4606893, "lon": 126.9195031, "alt": 5.086, "hdg": 260.66}}
+{"t": 36.414, "type": "ATTITUDE", "data": {"roll": -0.0326, "pitch": -0.1845, "yaw": -1.752}}
+{"t": 36.414, "type": "GPS", "data": {"lat": 37.460681, "lon": 126.9194996, "alt": 5.252, "hdg": 259.62}}
+{"t": 36.415, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 36.62, "type": "ATTITUDE", "data": {"roll": -0.0648, "pitch": 0.0126, "yaw": -1.7057}}
+{"t": 36.621, "type": "GPS", "data": {"lat": 37.4606792, "lon": 126.9194965, "alt": 6.116, "hdg": 262.28}}
+{"t": 36.621, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 36.93, "type": "ATTITUDE", "data": {"roll": -0.0225, "pitch": 0.1189, "yaw": -1.6686}}
+{"t": 37.082, "type": "GPS", "data": {"lat": 37.4606769, "lon": 126.9194963, "alt": 6.192, "hdg": 264.4}}
+{"t": 37.083, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 37.135, "type": "ATTITUDE", "data": {"roll": -0.0618, "pitch": 0.2454, "yaw": -1.6209}}
+{"t": 37.288, "type": "GPS", "data": {"lat": 37.4606785, "lon": 126.9194972, "alt": 5.571, "hdg": 267.14}}
+{"t": 37.288, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 37.442, "type": "SYS_STATUS", "data": {"battery": 91, "voltage": 15.55, "current": 3.15}}
+{"t": 37.756, "type": "HEARTBEAT", "data": {"mode": "GUIDED", "armed": false}}
+{"t": 37.757, "type": "ATTITUDE", "data": {"roll": -0.0354, "pitch": 0.0648, "yaw": -1.5819}}
+{"t": 37.757, "type": "GPS", "data": {"lat": 37.4606804, "lon": 126.9194933, "alt": 6.669, "hdg": 269.37}}
+{"t": 37.757, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 37.998, "type": "ATTITUDE", "data": {"roll": -0.1364, "pitch": -0.1311, "yaw": -1.4355}}
+{"t": 37.998, "type": "GPS", "data": {"lat": 37.4606845, "lon": 126.9194895, "alt": 4.377, "hdg": 277.76}}
+{"t": 37.999, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 38.306, "type": "ATTITUDE", "data": {"roll": -0.2243, "pitch": -0.1471, "yaw": -1.4711}}
+{"t": 38.306, "type": "GPS", "data": {"lat": 37.460685, "lon": 126.9194908, "alt": 4.68, "hdg": 275.72}}
+{"t": 38.307, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 38.514, "type": "ATTITUDE", "data": {"roll": -0.452, "pitch": -0.0896, "yaw": -1.5099}}
+{"t": 38.514, "type": "GPS", "data": {"lat": 37.4606845, "lon": 126.9194941, "alt": 4.659, "hdg": 273.5}}
+{"t": 38.514, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 38.77, "type": "ATTITUDE", "data": {"roll": -0.459, "pitch": -0.0742, "yaw": -1.6617}}
+{"t": 38.771, "type": "GPS", "data": {"lat": 37.4606832, "lon": 126.919495, "alt": 6.849, "hdg": 264.8}}
+{"t": 38.771, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 38.773, "type": "SYS_STATUS", "data": {"battery": 91, "voltage": 15.51, "current": 0.99}}
+{"t": 38.928, "type": "ATTITUDE", "data": {"roll": -0.4364, "pitch": -0.0531, "yaw": -1.8067}}
+{"t": 38.929, "type": "GPS", "data": {"lat": 37.4606848, "lon": 126.9194951, "alt": 5.976, "hdg": 256.49}}
+{"t": 39.135, "type": "ATTITUDE", "data": {"roll": -0.3451, "pitch": 0.0055, "yaw": -1.951}}
+{"t": 39.136, "type": "GPS", "data": {"lat": 37.4606824, "lon": 126.9194939, "alt": 5.36, "hdg": 248.22}}
+{"t": 39.136, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 39.294, "type": "HEARTBEAT", "data": {"mode": "GUIDED", "armed": false}}
+{"t": 39.396, "type": "ATTITUDE", "data": {"roll": -0.3567, "pitch": 0.0296, "yaw": -1.9917}}
+{"t": 39.397, "type": "GPS", "data": {"lat": 37.4606779, "lon": 126.9194942, "alt": 5.228, "hdg": 245.89}}
+{"t": 39.397, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 39.703, "type": "ATTITUDE", "data": {"roll": -0.353, "pitch": 0.0511, "yaw": -1.9957}}
+{"t": 39.703, "type": "GPS", "data": {"lat": 37.4606767, "lon": 126.9194957, "alt": 7.368, "hdg": 245.66}}
+{"t": 39.703, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 39.925, "type": "SYS_STATUS", "data": {"battery": 90, "voltage": 15.55, "current": 3.33}}
+{"t": 40.001, "type": "ATTITUDE", "data": {"roll": -0.2473, "pitch": 0.0457, "yaw": -2.1261}}
+{"t": 40.002, "type": "GPS", "data": {"lat": 37.4606755, "lon": 126.9194985, "alt": 6.448, "hdg": 238.19}}
+{"t": 40.002, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 40.257, "type": "ATTITUDE", "data": {"roll": -0.1267, "pitch": 0.0205, "yaw": -2.1677}}
+{"t": 40.257, "type": "GPS", "data": {"lat": 37.4606733, "lon": 126.9195008, "alt": 4.846, "hdg": 235.8}}
+{"t": 40.258, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 40.468, "type": "ATTITUDE", "data": {"roll": 0.1568, "pitch": -0.0527, "yaw": -2.2252}}
+{"t": 40.469, "type": "GPS", "data": {"lat": 37.460672, "lon": 126.9195008, "alt": 5.897, "hdg": 232.51}}
+{"t": 40.469, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 40.623, "type": "ATTITUDE", "data": {"roll": 0.4035, "pitch": -0.063, "yaw": -2.2036}}
+{"t": 40.675, "type": "GPS", "data": {"lat": 37.460671, "lon": 126.9194993, "alt": 5.887, "hdg": 233.75}}
+{"t": 40.726, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 40.981, "type": "SYS_STATUS", "data": {"battery": 90, "voltage": 15.52, "current": 4.36}}
+{"t": 40.985, "type": "ATTITUDE", "data": {"roll": 0.4858, "pitch": -0.0102, "yaw": -2.0711}}
+{"t": 40.986, "type": "GPS", "data": {"lat": 37.4606752, "lon": 126.9194978, "alt": 5.702, "hdg": 241.34}}
+{"t": 40.986, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 41.19, "type": "ATTITUDE", "data": {"roll": 0.5466, "pitch": -0.0014, "yaw": -1.9159}}
+{"t": 41.19, "type": "GPS", "data": {"lat": 37.4606802, "lon": 126.9194975, "alt": 7.344, "hdg": 250.23}}
+{"t": 41.191, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 41.5, "type": "STATUSTEXT", "data": {"text": "PreArm: Need Position Estimate"}}
+{"t": 41.501, "type": "HEARTBEAT", "data": {"mode": "GUIDED", "armed": false}}
+{"t": 41.502, "type": "ATTITUDE", "data": {"roll": 0.4877, "pitch": -0.0274, "yaw": -1.7519}}
+{"t": 41.502, "type": "GPS", "data": {"lat": 37.4606788, "lon": 126.9194967, "alt": 4.891, "hdg": 259.63}}
+{"t": 41.503, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 41.758, "type": "ATTITUDE", "data": {"roll": 0.5102, "pitch": -0.0044, "yaw": -1.6743}}
+{"t": 41.758, "type": "GPS", "data": {"lat": 37.4606773, "lon": 126.9194954, "alt": 3.989, "hdg": 264.07}}
+{"t": 41.759, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 41.994, "type": "ATTITUDE", "data": {"roll": 0.5073, "pitch": 0.0093, "yaw": -1.663}}
+{"t": 41.995, "type": "GPS", "data": {"lat": 37.4606758, "lon": 126.9194952, "alt": 5.795, "hdg": 264.72}}
+{"t": 41.996, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 42.152, "type": "ATTITUDE", "data": {"roll": 0.3981, "pitch": 0.0196, "yaw": -1.5775}}
+{"t": 42.152, "type": "GPS", "data": {"lat": 37.460676, "lon": 126.9194977, "alt": 5.281, "hdg": 269.62}}
+{"t": 42.155, "type": "SYS_STATUS", "data": {"battery": 90, "voltage": 15.49, "current": 3.97}}
+{"t": 42.414, "type": "ATTITUDE", "data": {"roll": 0.3567, "pitch": -0.0187, "yaw": -1.5325}}
+{"t": 42.415, "type": "GPS", "data": {"lat": 37.4606797, "lon": 126.9195008, "alt": 5.721, "hdg": 272.2}}
+{"t": 42.416, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 42.822, "type": "ATTITUDE", "data": {"roll": 0.1176, "pitch": -0.0335, "yaw": -1.5957}}
+{"t": 42.823, "type": "GPS", "data": {"lat": 37.4606807, "lon": 126.9195004, "alt": 4.893, "hdg": 268.58}}
+{"t": 42.823, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 42.93, "type": "ATTITUDE", "data": {"roll": -0.1058, "pitch": -0.0037, "yaw": -1.9457}}
+{"t": 42.931, "type": "GPS", "data": {"lat": 37.4606803, "lon": 126.9194977, "alt": 5.341, "hdg": 248.52}}
+{"t": 43.238, "type": "ATTITUDE", "data": {"roll": -0.1347, "pitch": 0.0246, "yaw": -2.4158}}
+{"t": 43.238, "type": "GPS", "data": {"lat": 37.4606796, "lon": 126.9194972, "alt": 5.882, "hdg": 221.59}}
+{"t": 43.239, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 43.241, "type": "SYS_STATUS", "data": {"battery": 90, "voltage": 15.52, "current": 3.52}}
+{"t": 43.243, "type": "HEARTBEAT", "data": {"mode": "GUIDED", "armed": false}}
+{"t": 43.446, "type": "ATTITUDE", "data": {"roll": -0.0628, "pitch": -0.0172, "yaw": -2.7263}}
+{"t": 43.447, "type": "GPS", "data": {"lat": 37.4606721, "lon": 126.9195021, "alt": 5.968, "hdg": 203.8}}
+{"t": 43.448, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 43.601, "type": "ATTITUDE", "data": {"roll": -0.0155, "pitch": -0.0651, "yaw": -2.8706}}
+{"t": 43.897, "type": "GPS", "data": {"lat": 37.4606677, "lon": 126.9195026, "alt": 5.328, "hdg": 195.53}}
+{"t": 43.897, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 44.004, "type": "ATTITUDE", "data": {"roll": 0.0197, "pitch": 0.1307, "yaw": -2.9024}}
+{"t": 44.004, "type": "GPS", "data": {"lat": 37.4606631, "lon": 126.9195023, "alt": 4.184, "hdg": 193.71}}
+{"t": 44.31, "type": "ATTITUDE", "data": {"roll": 0.0182, "pitch": 0.2775, "yaw": -2.9358}}
+{"t": 44.311, "type": "GPS", "data": {"lat": 37.4606539, "lon": 126.9195036, "alt": 5.9, "hdg": 191.8}}
+{"t": 44.312, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 44.315, "type": "SYS_STATUS", "data": {"battery": 90, "voltage": 15.51, "current": 2.07}}
+{"t": 44.318, "type": "HEARTBEAT", "data": {"mode": "GUIDED", "armed": false}}
+{"t": 44.473, "type": "GPS", "data": {"lat": 37.4606542, "lon": 126.9195065, "alt": 5.7, "hdg": 186.08}}
+{"t": 44.728, "type": "ATTITUDE", "data": {"roll": 0.0445, "pitch": 0.362, "yaw": 3.0745}}
+{"t": 44.728, "type": "GPS", "data": {"lat": 37.4606518, "lon": 126.9195102, "alt": 6.029, "hdg": 176.15}}
+{"t": 44.728, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 44.885, "type": "ATTITUDE", "data": {"roll": 0.0113, "pitch": 0.3117, "yaw": 2.9222}}
+{"t": 44.885, "type": "GPS", "data": {"lat": 37.4606515, "lon": 126.9195141, "alt": 6.04, "hdg": 167.42}}
+{"t": 45.19, "type": "ATTITUDE", "data": {"roll": -0.0117, "pitch": 0.0592, "yaw": 2.7879}}
+{"t": 45.191, "type": "GPS", "data": {"lat": 37.4606515, "lon": 126.9195182, "alt": 6.809, "hdg": 159.73}}
+{"t": 45.191, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 45.299, "type": "ATTITUDE", "data": {"roll": 0.0032, "pitch": -0.0753, "yaw": 2.6798}}
+{"t": 45.35, "type": "GPS", "data": {"lat": 37.460653, "lon": 126.9195263, "alt": 4.403, "hdg": 153.54}}
+{"t": 45.807, "type": "ATTITUDE", "data": {"roll": -0.0742, "pitch": -0.285, "yaw": 2.5498}}
+{"t": 45.808, "type": "GPS", "data": {"lat": 37.4606538, "lon": 126.9195296, "alt": 5.038, "hdg": 146.09}}
+{"t": 45.808, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 45.81, "type": "SYS_STATUS", "data": {"battery": 90, "voltage": 15.53, "current": 4.42}}
+{"t": 45.98, "type": "ATTITUDE", "data": {"roll": -0.0269, "pitch": -0.2946, "yaw": 2.5272}}
+{"t": 45.981, "type": "GPS", "data": {"lat": 37.4606553, "lon": 126.9195318, "alt": 5.76, "hdg": 144.79}}
+{"t": 46.237, "type": "ATTITUDE", "data": {"roll": -0.0647, "pitch": -0.1273, "yaw": 2.5447}}
+{"t": 46.238, "type": "GPS", "data": {"lat": 37.4606555, "lon": 126.9195341, "alt": 5.634, "hdg": 145.8}}
+{"t": 46.238, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 46.242, "type": "HEARTBEAT", "data": {"mode": "GUIDED", "armed": false}}
+{"t": 46.446, "type": "ATTITUDE", "data": {"roll": -0.1383, "pitch": -0.0018, "yaw": 2.6413}}
+{"t": 46.446, "type": "GPS", "data": {"lat": 37.460654, "lon": 126.9195314, "alt": 4.153, "hdg": 151.33}}
+{"t": 46.447, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 46.607, "type": "ATTITUDE", "data": {"roll": -0.1141, "pitch": 0.1486, "yaw": 2.761}}
+{"t": 46.809, "type": "GPS", "data": {"lat": 37.4606539, "lon": 126.9195293, "alt": 5.568, "hdg": 158.19}}
+{"t": 46.81, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 46.812, "type": "SYS_STATUS", "data": {"battery": 90, "voltage": 15.52, "current": 2.52}}
+{"t": 46.916, "type": "ATTITUDE", "data": {"roll": -0.0538, "pitch": 0.2493, "yaw": 2.9446}}
+{"t": 47.018, "type": "GPS", "data": {"lat": 37.4606539, "lon": 126.9195248, "alt": 5.439, "hdg": 168.71}}
+{"t": 47.018, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 47.272, "type": "ATTITUDE", "data": {"roll": -0.0574, "pitch": 0.1737, "yaw": 2.9821}}
+{"t": 47.272, "type": "GPS", "data": {"lat": 37.460657, "lon": 126.9195192, "alt": 5.631, "hdg": 170.85}}
+{"t": 47.273, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 47.277, "type": "HEARTBEAT", "data": {"mode": "GUIDED", "armed": false}}
+{"t": 47.43, "type": "ATTITUDE", "data": {"roll": -0.0411, "pitch": 0.0464, "yaw": 3.0394}}
+{"t": 47.431, "type": "GPS", "data": {"lat": 37.4606552, "lon": 126.9195126, "alt": 5.86, "hdg": 174.14}}
+{"t": 47.737, "type": "ATTITUDE", "data": {"roll": 0.0038, "pitch": -0.1122, "yaw": -3.112}}
+{"t": 47.738, "type": "GPS", "data": {"lat": 37.4606533, "lon": 126.91951, "alt": 6.011, "hdg": 181.7}}
+{"t": 47.738, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 48.009, "type": "ATTITUDE", "data": {"roll": 0.0003, "pitch": -0.2919, "yaw": -3.087}}
+{"t": 48.009, "type": "GPS", "data": {"lat": 37.4606511, "lon": 126.9195111, "alt": 5.636, "hdg": 183.13}}
+{"t": 48.009, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 48.163, "type": "ATTITUDE", "data": {"roll": 0.0514, "pitch": -0.4728, "yaw": 3.0668}}
+{"t": 48.163, "type": "GPS", "data": {"lat": 37.4606506, "lon": 126.9195123, "alt": 5.589, "hdg": 175.71}}
+{"t": 48.166, "type": "SYS_STATUS", "data": {"battery": 90, "voltage": 15.53, "current": 2.45}}
+{"t": 48.422, "type": "HEARTBEAT", "data": {"mode": "GUIDED", "armed": false}}
+{"t": 48.423, "type": "ATTITUDE", "data": {"roll": 0.021, "pitch": -0.4383, "yaw": 3.0023}}
+{"t": 48.423, "type": "GPS", "data": {"lat": 37.4606523, "lon": 126.9195168, "alt": 5.721, "hdg": 172.01}}
+{"t": 48.424, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 48.779, "type": "ATTITUDE", "data": {"roll": -0.027, "pitch": -0.2803, "yaw": 2.8839}}
+{"t": 48.781, "type": "GPS", "data": {"lat": 37.4606529, "lon": 126.919519, "alt": 5.17, "hdg": 165.23}}
+{"t": 48.781, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 48.886, "type": "ATTITUDE", "data": {"roll": -0.0641, "pitch": -0.136, "yaw": 2.6993}}
+{"t": 49.038, "type": "GPS", "data": {"lat": 37.4606531, "lon": 126.9195243, "alt": 7.057, "hdg": 154.65}}
+{"t": 49.038, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 49.395, "type": "ATTITUDE", "data": {"roll": 0.0106, "pitch": -0.1068, "yaw": 2.5556}}
+{"t": 49.395, "type": "GPS", "data": {"lat": 37.4606506, "lon": 126.9195308, "alt": 5.903, "hdg": 146.42}}
+{"t": 49.396, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 49.397, "type": "SYS_STATUS", "data": {"battery": 90, "voltage": 15.52, "current": 3.59}}
+{"t": 49.708, "type": "ATTITUDE", "data": {"roll": -0.031, "pitch": -0.0353, "yaw": 2.3033}}
+{"t": 49.708, "type": "GPS", "data": {"lat": 37.4606497, "lon": 126.9195475, "alt": 6.364, "hdg": 131.97}}
+{"t": 49.709, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 50.003, "type": "ATTITUDE", "data": {"roll": -0.0309, "pitch": -0.0516, "yaw": 2.2103}}
+{"t": 50.003, "type": "GPS", "data": {"lat": 37.460649, "lon": 126.9195516, "alt": 4.867, "hdg": 126.63}}
+{"t": 50.003, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 50.16, "type": "ATTITUDE", "data": {"roll": -0.0114, "pitch": -0.0334, "yaw": 1.975}}
+{"t": 50.16, "type": "GPS", "data": {"lat": 37.4606496, "lon": 126.9195537, "alt": 5.797, "hdg": 113.16}}
+{"t": 50.669, "type": "SYS_STATUS", "data": {"battery": 90, "voltage": 15.52, "current": 3.25}}
+{"t": 50.672, "type": "HEARTBEAT", "data": {"mode": "GUIDED", "armed": false}}
+{"t": 50.674, "type": "ATTITUDE", "data": {"roll": -0.0554, "pitch": 0.0202, "yaw": 1.8325}}
+{"t": 50.674, "type": "GPS", "data": {"lat": 37.4606457, "lon": 126.9195596, "alt": 6.472, "hdg": 104.99}}
+{"t": 50.675, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 50.936, "type": "ATTITUDE", "data": {"roll": -0.0778, "pitch": 0.0131, "yaw": 1.442}}
+{"t": 50.937, "type": "GPS", "data": {"lat": 37.4606459, "lon": 126.9195631, "alt": 6.279, "hdg": 82.62}}
+{"t": 50.937, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 51.142, "type": "ATTITUDE", "data": {"roll": -0.1068, "pitch": 0.0019, "yaw": 1.3135}}
+{"t": 51.143, "type": "GPS", "data": {"lat": 37.4606482, "lon": 126.9195642, "alt": 6.422, "hdg": 75.25}}
+{"t": 51.144, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 51.404, "type": "ATTITUDE", "data": {"roll": -0.0911, "pitch": 0.0304, "yaw": 1.0793}}
+{"t": 51.404, "type": "GPS", "data": {"lat": 37.4606514, "lon": 126.9195695, "alt": 5.138, "hdg": 61.84}}
+{"t": 51.404, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 51.76, "type": "ATTITUDE", "data": {"roll": -0.0916, "pitch": 0.0053, "yaw": 0.8457}}
+{"t": 51.761, "type": "GPS", "data": {"lat": 37.4606534, "lon": 126.9195737, "alt": 3.686, "hdg": 48.45}}
+{"t": 51.762, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 51.765, "type": "SYS_STATUS", "data": {"battery": 90, "voltage": 15.55, "current": 4.29}}
+{"t": 51.995, "type": "ATTITUDE", "data": {"roll": -0.1252, "pitch": -0.0179, "yaw": 0.6446}}
+{"t": 52.001, "type": "GPS", "data": {"lat": 37.4606565, "lon": 126.9195788, "alt": 6.235, "hdg": 36.93}}
+{"t": 52.204, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 52.206, "type": "ATTITUDE", "data": {"roll": -0.1392, "pitch": 0.0424, "yaw": 0.398}}
+{"t": 52.206, "type": "GPS", "data": {"lat": 37.4606611, "lon": 126.9195837, "alt": 4.345, "hdg": 22.8}}
+{"t": 52.212, "type": "HEARTBEAT", "data": {"mode": "GUIDED", "armed": false}}
+{"t": 52.365, "type": "ATTITUDE", "data": {"roll": -0.1439, "pitch": -0.0028, "yaw": 0.1208}}
+{"t": 52.417, "type": "GPS", "data": {"lat": 37.4606668, "lon": 126.9195872, "alt": 5.162, "hdg": 6.91}}
+{"t": 52.519, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 52.571, "type": "ATTITUDE", "data": {"roll": -0.1243, "pitch": -0.0372, "yaw": -0.1383}}
+{"t": 52.824, "type": "GPS", "data": {"lat": 37.4606698, "lon": 126.9195875, "alt": 5.945, "hdg": 352.08}}
+{"t": 52.825, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 52.828, "type": "SYS_STATUS", "data": {"battery": 90, "voltage": 15.54, "current": 3.6}}
+{"t": 52.984, "type": "ATTITUDE", "data": {"roll": -0.1328, "pitch": -0.0031, "yaw": -0.4658}}
+{"t": 52.985, "type": "GPS", "data": {"lat": 37.460673, "lon": 126.9195872, "alt": 5.463, "hdg": 333.32}}
+{"t": 53.291, "type": "ATTITUDE", "data": {"roll": -0.1476, "pitch": -0.0195, "yaw": -0.7058}}
+{"t": 53.291, "type": "GPS", "data": {"lat": 37.4606735, "lon": 126.9195843, "alt": 6.063, "hdg": 319.57}}
+{"t": 53.292, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 53.296, "type": "HEARTBEAT", "data": {"mode": "GUIDED", "armed": false}}
+{"t": 53.449, "type": "ATTITUDE", "data": {"roll": -0.1078, "pitch": -0.049, "yaw": -0.9093}}
+{"t": 53.449, "type": "GPS", "data": {"lat": 37.4606759, "lon": 126.9195805, "alt": 4.585, "hdg": 307.91}}
+{"t": 53.706, "type": "ATTITUDE", "data": {"roll": -0.0926, "pitch": -0.0293, "yaw": -1.1578}}
+{"t": 53.706, "type": "GPS", "data": {"lat": 37.4606776, "lon": 126.9195791, "alt": 3.784, "hdg": 293.67}}
+{"t": 53.707, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 54.151, "type": "ATTITUDE", "data": {"roll": -0.0918, "pitch": -0.0285, "yaw": -1.3118}}
+{"t": 54.151, "type": "GPS", "data": {"lat": 37.4606785, "lon": 126.9195788, "alt": 6.54, "hdg": 284.84}}
+{"t": 54.151, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 54.155, "type": "SYS_STATUS", "data": {"battery": 90, "voltage": 15.52, "current": 3.19}}
+{"t": 54.412, "type": "ATTITUDE", "data": {"roll": -0.036, "pitch": -0.0353, "yaw": -1.717}}
+{"t": 54.464, "type": "GPS", "data": {"lat": 37.4606782, "lon": 126.9195725, "alt": 7.486, "hdg": 261.63}}
+{"t": 54.464, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 54.72, "type": "ATTITUDE", "data": {"roll": -0.0555, "pitch": -0.0349, "yaw": -1.9078}}
+{"t": 54.72, "type": "GPS", "data": {"lat": 37.4606763, "lon": 126.9195688, "alt": 4.593, "hdg": 250.7}}
+{"t": 54.721, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 54.93, "type": "ATTITUDE", "data": {"roll": -0.0519, "pitch": -0.0512, "yaw": -2.0449}}
+{"t": 54.931, "type": "GPS", "data": {"lat": 37.4606742, "lon": 126.9195647, "alt": 4.063, "hdg": 242.84}}
+{"t": 54.931, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 55.136, "type": "ATTITUDE", "data": {"roll": -0.0483, "pitch": -0.0783, "yaw": -2.3492}}
+{"t": 55.237, "type": "GPS", "data": {"lat": 37.4606722, "lon": 126.9195632, "alt": 6.988, "hdg": 225.4}}
+{"t": 55.237, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 55.391, "type": "SYS_STATUS", "data": {"battery": 90, "voltage": 15.52, "current": 2.22}}
+{"t": 55.7, "type": "HEARTBEAT", "data": {"mode": "GUIDED", "armed": false}}
+{"t": 55.702, "type": "ATTITUDE", "data": {"roll": -0.0828, "pitch": -0.0527, "yaw": -2.5241}}
+{"t": 55.702, "type": "GPS", "data": {"lat": 37.4606681, "lon": 126.9195634, "alt": 5.647, "hdg": 215.39}}
+{"t": 55.703, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 56.002, "type": "ATTITUDE", "data": {"roll": -0.0304, "pitch": -0.0796, "yaw": -2.9477}}
+{"t": 56.004, "type": "GPS", "data": {"lat": 37.460664, "lon": 126.9195677, "alt": 5.083, "hdg": 191.11}}
+{"t": 56.004, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 56.208, "type": "ATTITUDE", "data": {"roll": -0.0714, "pitch": -0.0615, "yaw": -3.0807}}
+{"t": 56.209, "type": "GPS", "data": {"lat": 37.4606631, "lon": 126.9195717, "alt": 5.299, "hdg": 183.49}}
+{"t": 56.21, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 56.418, "type": "ATTITUDE", "data": {"roll": -0.0566, "pitch": -0.0562, "yaw": 3.0363}}
+{"t": 56.419, "type": "GPS", "data": {"lat": 37.4606618, "lon": 126.9195788, "alt": 6.301, "hdg": 173.96}}
+{"t": 56.419, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 56.726, "type": "ATTITUDE", "data": {"roll": -0.0536, "pitch": -0.1148, "yaw": 2.8103}}
+{"t": 56.726, "type": "GPS", "data": {"lat": 37.4606588, "lon": 126.9195835, "alt": 6.142, "hdg": 161.01}}
+{"t": 56.727, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 56.73, "type": "SYS_STATUS", "data": {"battery": 90, "voltage": 15.52, "current": 3.04}}
+{"t": 56.936, "type": "ATTITUDE", "data": {"roll": -0.0687, "pitch": -0.0593, "yaw": 2.6855}}
+{"t": 56.936, "type": "GPS", "data": {"lat": 37.4606575, "lon": 126.919587, "alt": 5.138, "hdg": 153.86}}
+{"t": 56.937, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 57.143, "type": "ATTITUDE", "data": {"roll": -0.032, "pitch": -0.0627, "yaw": 2.5594}}
+{"t": 57.144, "type": "GPS", "data": {"lat": 37.460656, "lon": 126.919589, "alt": 4.772, "hdg": 146.64}}
+{"t": 57.145, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 57.201, "type": "HEARTBEAT", "data": {"mode": "GUIDED", "armed": false}}
+{"t": 57.505, "type": "ATTITUDE", "data": {"roll": -0.0287, "pitch": -0.1483, "yaw": 2.5352}}
+{"t": 57.505, "type": "GPS", "data": {"lat": 37.4606558, "lon": 126.9195885, "alt": 6.751, "hdg": 145.25}}
+{"t": 57.506, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 57.711, "type": "ATTITUDE", "data": {"roll": -0.0401, "pitch": -0.139, "yaw": 2.7092}}
+{"t": 57.711, "type": "GPS", "data": {"lat": 37.4606599, "lon": 126.9195809, "alt": 6.451, "hdg": 155.22}}
+{"t": 57.712, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 57.863, "type": "SYS_STATUS", "data": {"battery": 90, "voltage": 15.52, "current": 3.62}}
+{"t": 58.009, "type": "ATTITUDE", "data": {"roll": -0.0407, "pitch": -0.1263, "yaw": 2.9445}}
+{"t": 58.009, "type": "GPS", "data": {"lat": 37.4606609, "lon": 126.9195759, "alt": 5.692, "hdg": 168.7}}
+{"t": 58.009, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 58.013, "type": "STATUSTEXT", "data": {"text": "EKF3 IMU0 forced reset"}}
+{"t": 58.014, "type": "STATUSTEXT", "data": {"text": "EKF3 IMU0 initialised"}}
+{"t": 58.167, "type": "ATTITUDE", "data": {"roll": -0.0693, "pitch": -0.3152, "yaw": 0.1959}}
+{"t": 58.168, "type": "GPS", "data": {"lat": 37.4606632, "lon": 126.9195693, "alt": 4.68, "hdg": 11.22}}
+{"t": 58.276, "type": "HEARTBEAT", "data": {"mode": "GUIDED", "armed": false}}
+{"t": 58.377, "type": "ATTITUDE", "data": {"roll": -0.1078, "pitch": -0.2651, "yaw": 0.5675}}
+{"t": 58.479, "type": "GPS", "data": {"lat": 37.4606646, "lon": 126.919566, "alt": 5.839, "hdg": 32.51}}
+{"t": 58.48, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 58.735, "type": "ATTITUDE", "data": {"roll": -0.1373, "pitch": -0.2527, "yaw": 0.7714}}
+{"t": 58.735, "type": "GPS", "data": {"lat": 37.4606652, "lon": 126.9195672, "alt": 6.04, "hdg": 44.19}}
+{"t": 58.736, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 58.942, "type": "ATTITUDE", "data": {"roll": -0.1127, "pitch": -0.2335, "yaw": 0.8413}}
+{"t": 58.943, "type": "GPS", "data": {"lat": 37.4606686, "lon": 126.919567, "alt": 5.744, "hdg": 48.2}}
+{"t": 58.944, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 59.351, "type": "ATTITUDE", "data": {"roll": -0.1077, "pitch": -0.2522, "yaw": 1.015}}
+{"t": 59.351, "type": "GPS", "data": {"lat": 37.4606693, "lon": 126.9195684, "alt": 4.767, "hdg": 58.15}}
+{"t": 59.352, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 59.353, "type": "SYS_STATUS", "data": {"battery": 90, "voltage": 15.53, "current": 2.97}}
+{"t": 59.356, "type": "HEARTBEAT", "data": {"mode": "GUIDED", "armed": false}}
+{"t": 59.459, "type": "ATTITUDE", "data": {"roll": -0.0969, "pitch": -0.186, "yaw": 1.0749}}
+{"t": 59.459, "type": "GPS", "data": {"lat": 37.4606731, "lon": 126.9195707, "alt": 4.335, "hdg": 61.58}}
+{"t": 59.715, "type": "ATTITUDE", "data": {"roll": -0.0606, "pitch": -0.1762, "yaw": 1.0895}}
+{"t": 59.715, "type": "GPS", "data": {"lat": 37.4606742, "lon": 126.9195723, "alt": 4.221, "hdg": 62.42}}
+{"t": 59.716, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 59.717, "type": "STATUSTEXT", "data": {"text": "EKF3 IMU0 tilt alignment complete"}}
+{"t": 59.865, "type": "STATUSTEXT", "data": {"text": "EKF3 IMU0 MAG0 initial yaw alignment complete"}}
+{"t": 60.044, "type": "ATTITUDE", "data": {"roll": -0.0421, "pitch": -0.2572, "yaw": -2.1268}}
+{"t": 60.045, "type": "GPS", "data": {"lat": 37.4606766, "lon": 126.9195726, "alt": 4.891, "hdg": 238.15}}
+{"t": 60.046, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 60.25, "type": "ATTITUDE", "data": {"roll": -0.0912, "pitch": -0.1866, "yaw": -2.0031}}
+{"t": 60.251, "type": "GPS", "data": {"lat": 37.4606762, "lon": 126.9195737, "alt": 5.178, "hdg": 245.24}}
+{"t": 60.251, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 60.455, "type": "SYS_STATUS", "data": {"battery": 90, "voltage": 15.53, "current": 3.18}}
+{"t": 60.458, "type": "HEARTBEAT", "data": {"mode": "GUIDED", "armed": false}}
+{"t": 60.46, "type": "ATTITUDE", "data": {"roll": -0.1117, "pitch": -0.2302, "yaw": -2.0076}}
+{"t": 60.461, "type": "GPS", "data": {"lat": 37.4606788, "lon": 126.919575, "alt": 3.897, "hdg": 244.98}}
+{"t": 60.462, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 60.716, "type": "ATTITUDE", "data": {"roll": -0.1436, "pitch": -0.2094, "yaw": -1.8229}}
+{"t": 60.717, "type": "GPS", "data": {"lat": 37.4606788, "lon": 126.919576, "alt": 5.328, "hdg": 255.56}}
+{"t": 60.717, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 60.925, "type": "ATTITUDE", "data": {"roll": -0.1448, "pitch": -0.1887, "yaw": -1.81}}
+{"t": 60.926, "type": "GPS", "data": {"lat": 37.4606787, "lon": 126.9195755, "alt": 5.436, "hdg": 256.3}}
+{"t": 60.926, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 61.133, "type": "ATTITUDE", "data": {"roll": -0.1189, "pitch": -0.2155, "yaw": -1.7991}}
+{"t": 61.437, "type": "GPS", "data": {"lat": 37.4606801, "lon": 126.9195745, "alt": 5.623, "hdg": 256.93}}
+{"t": 61.437, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 61.446, "type": "ATTITUDE", "data": {"roll": -0.1355, "pitch": -0.1939, "yaw": -1.6571}}
+{"t": 61.55, "type": "ATTITUDE", "data": {"roll": -0.1507, "pitch": -0.2304, "yaw": -1.5248}}
+{"t": 61.653, "type": "SYS_STATUS", "data": {"battery": 90, "voltage": 15.54, "current": 4.37}}
+{"t": 61.944, "type": "ATTITUDE", "data": {"roll": -0.094, "pitch": -0.1698, "yaw": -1.4892}}
+{"t": 62.003, "type": "GPS", "data": {"lat": 37.460684, "lon": 126.9195778, "alt": 4.617, "hdg": 274.68}}
+{"t": 62.004, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 62.261, "type": "ATTITUDE", "data": {"roll": -0.0845, "pitch": -0.1868, "yaw": -1.4218}}
+{"t": 62.262, "type": "GPS", "data": {"lat": 37.4606846, "lon": 126.919578, "alt": 5.354, "hdg": 278.54}}
+{"t": 62.262, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 62.519, "type": "HEARTBEAT", "data": {"mode": "GUIDED", "armed": false}}
+{"t": 62.521, "type": "ATTITUDE", "data": {"roll": -0.0754, "pitch": -0.1164, "yaw": -1.405}}
+{"t": 62.521, "type": "GPS", "data": {"lat": 37.4606865, "lon": 126.9195768, "alt": 6.348, "hdg": 279.51}}
+{"t": 62.522, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 62.727, "type": "SYS_STATUS", "data": {"battery": 90, "voltage": 15.5, "current": 3.01}}
+{"t": 62.883, "type": "ATTITUDE", "data": {"roll": -0.0401, "pitch": -0.0461, "yaw": -1.4646}}
+{"t": 62.884, "type": "GPS", "data": {"lat": 37.4606866, "lon": 126.9195747, "alt": 5.31, "hdg": 276.09}}
+{"t": 62.884, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 63.089, "type": "ATTITUDE", "data": {"roll": -0.1059, "pitch": 0.0504, "yaw": -1.5944}}
+{"t": 63.09, "type": "GPS", "data": {"lat": 37.4606843, "lon": 126.9195724, "alt": 6.137, "hdg": 268.65}}
+{"t": 63.09, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 63.352, "type": "ATTITUDE", "data": {"roll": -0.1156, "pitch": 0.0078, "yaw": -1.7993}}
+{"t": 63.352, "type": "GPS", "data": {"lat": 37.4606885, "lon": 126.9195687, "alt": 6.061, "hdg": 256.91}}
+{"t": 63.353, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 63.76, "type": "ATTITUDE", "data": {"roll": -0.0793, "pitch": 0.1807, "yaw": -2.0565}}
+{"t": 63.761, "type": "GPS", "data": {"lat": 37.4606912, "lon": 126.919569, "alt": 7.117, "hdg": 242.17}}
+{"t": 63.761, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 63.763, "type": "SYS_STATUS", "data": {"battery": 90, "voltage": 15.54, "current": 3.97}}
+{"t": 63.998, "type": "ATTITUDE", "data": {"roll": -0.0316, "pitch": 0.1603, "yaw": -2.2538}}
+{"t": 63.999, "type": "GPS", "data": {"lat": 37.4606933, "lon": 126.9195688, "alt": 4.975, "hdg": 230.87}}
+{"t": 63.999, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 64.105, "type": "ATTITUDE", "data": {"roll": -0.1525, "pitch": 0.1149, "yaw": -2.3946}}
+{"t": 64.207, "type": "GPS", "data": {"lat": 37.460691, "lon": 126.9195662, "alt": 3.821, "hdg": 222.8}}
+{"t": 64.207, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 64.516, "type": "HEARTBEAT", "data": {"mode": "GUIDED", "armed": false}}
+{"t": 64.518, "type": "ATTITUDE", "data": {"roll": -0.1104, "pitch": 0.131, "yaw": -2.5115}}
+{"t": 64.518, "type": "GPS", "data": {"lat": 37.460689, "lon": 126.9195643, "alt": 6.583, "hdg": 216.11}}
+{"t": 64.519, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 64.673, "type": "ATTITUDE", "data": {"roll": -0.1281, "pitch": 0.1313, "yaw": -2.5093}}
+{"t": 64.674, "type": "GPS", "data": {"lat": 37.4606866, "lon": 126.9195636, "alt": 6.691, "hdg": 216.23}}
+{"t": 64.98, "type": "SYS_STATUS", "data": {"battery": 90, "voltage": 15.51, "current": 1.74}}
+{"t": 64.984, "type": "ATTITUDE", "data": {"roll": -0.0547, "pitch": 0.0993, "yaw": -2.625}}
+{"t": 64.984, "type": "GPS", "data": {"lat": 37.460686, "lon": 126.9195628, "alt": 4.693, "hdg": 209.61}}
+{"t": 64.985, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 65.138, "type": "ATTITUDE", "data": {"roll": -0.0519, "pitch": 0.1042, "yaw": -2.7686}}
+{"t": 65.139, "type": "GPS", "data": {"lat": 37.4606856, "lon": 126.9195637, "alt": 7.758, "hdg": 201.38}}
+{"t": 65.549, "type": "HEARTBEAT", "data": {"mode": "GUIDED", "armed": false}}
+{"t": 65.551, "type": "ATTITUDE", "data": {"roll": -0.0802, "pitch": 0.0233, "yaw": -2.9384}}
+{"t": 65.551, "type": "GPS", "data": {"lat": 37.4606836, "lon": 126.9195636, "alt": 5.175, "hdg": 191.65}}
+{"t": 65.552, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 65.705, "type": "ATTITUDE", "data": {"roll": -0.0657, "pitch": 0.0172, "yaw": -3.0213}}
+{"t": 65.706, "type": "GPS", "data": {"lat": 37.4606837, "lon": 126.919563, "alt": 5.813, "hdg": 186.9}}
+{"t": 66.004, "type": "ATTITUDE", "data": {"roll": -0.0324, "pitch": 0.0286, "yaw": -3.0767}}
+{"t": 66.005, "type": "GPS", "data": {"lat": 37.4606817, "lon": 126.9195651, "alt": 4.506, "hdg": 183.72}}
+{"t": 66.005, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 66.06, "type": "ATTITUDE", "data": {"roll": 0.0072, "pitch": 0.0206, "yaw": 3.1062}}
+{"t": 66.265, "type": "SYS_STATUS", "data": {"battery": 90, "voltage": 15.54, "current": 4.26}}
+{"t": 66.471, "type": "ATTITUDE", "data": {"roll": -0.0313, "pitch": -0.0344, "yaw": 2.977}}
+{"t": 66.471, "type": "GPS", "data": {"lat": 37.460674, "lon": 126.9195663, "alt": 6.287, "hdg": 170.57}}
+{"t": 66.472, "type": "VFR_HUD", "data": {"throttle": 0}}
+{"t": 66.728, "type": "ATTITUDE", "data": {"roll": -0.0911, "pitch": -0.0736, "yaw": 2.77}}
+{"t": 66.729, "type": "GPS", "data": {"lat": 37.4606725, "lon": 126.9195646, "alt": 6.261, "hdg": 158.71}}
+{"t": 66.729, "type": "VFR_HUD", "data": {"throttle": 0}}
