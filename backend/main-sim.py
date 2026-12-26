@@ -32,6 +32,8 @@ import re
 from fastapi.responses import StreamingResponse
 from fastapi import HTTPException
 
+from flight_log_db import init_flight_log_db, insert_log_start, update_log_stop, query_flight_logs
+
 
 def cleanup_old_logs(log_dir="logs", max_files=50):
     if not os.path.exists(log_dir):
@@ -1260,58 +1262,213 @@ async def api_sitl_upload_mission(payload: Dict[str, Any]):
     return {"status": "ok", "count": len(waypoints)}
 
 
+# # ==========================================
+# # [신규] 비행 로그(.jsonl) 녹화 · 목록 · 다운로드 · 리플레이
+# # ==========================================
+# LOGS_DIR = "logs"
+
+# # 1) 비행 로그 녹화 시작
+# @app.post("/api/logs/record/start")
+# def start_flight_log(prefix: str = "flight"):
+#     return shared_drone.start_flight_log(prefix=prefix)
+
+# # 2) 비행 로그 녹화 중지 (저장 완료)
+# @app.post("/api/logs/record/stop")
+# def stop_flight_log():
+#     return shared_drone.stop_flight_log()
+
+# # 3) 저장된 비행 로그 목록 조회 (교육생 선택용)
+# @app.get("/api/logs/list")
+# def list_flight_logs():
+#     os.makedirs(LOGS_DIR, exist_ok=True)
+#     files = []
+#     for name in sorted(os.listdir(LOGS_DIR), reverse=True):
+#         if name.endswith(".jsonl"):
+#             path = os.path.join(LOGS_DIR, name)
+#             files.append({
+#                 "filename": name,
+#                 "size_kb": round(os.path.getsize(path) / 1024, 1),
+#                 "modified": int(os.path.getmtime(path))
+#             })
+#     return {"files": files, "is_recording": shared_drone.is_recording}
+
+
+
+# lifespan() 내부 시작 시 DB 초기화 호출 추가
+# init_flight_log_db()
+
 # ==========================================
-# [신규] 비행 로그(.jsonl) 녹화 · 목록 · 다운로드 · 리플레이
+# [개선] DB 기반 비행 로그 녹화 · 조회 · 리플레이 API
 # ==========================================
 LOGS_DIR = "logs"
+active_log_session_id: Optional[str] = None
+active_log_start_ts: float = 0.0
 
-# 1) 비행 로그 녹화 시작
+class LogRecordStartReq(BaseModel):
+    academy: str = "새동드론"
+    line: str = "#1라인"
+    student_name: str = "미입력"
+    phone_last4: str = "0000"
+    custom_filename: str = ""
+    align_lat: float = 0.0
+    align_lon: float = 0.0
+    align_alt: float = 0.0
+    align_heading: float = 0.0
+
 @app.post("/api/logs/record/start")
-def start_flight_log(prefix: str = "flight"):
-    return shared_drone.start_flight_log(prefix=prefix)
+def start_flight_log(req: LogRecordStartReq):
+    global active_log_session_id, active_log_start_ts
+    safe_prefix = f"{req.academy}_{req.line}_{req.student_name}_{req.phone_last4}".replace("#", "")
+    res = shared_drone.start_flight_log(prefix=safe_prefix)
 
-# 2) 비행 로그 녹화 중지 (저장 완료)
+    now = datetime.now()
+    log_id = f"LOG_{now.strftime('%Y%m%d_%H%M%S')}"
+    filename = os.path.basename(res.get("filepath", res.get("filename", f"flight_{now.strftime('%Y%m%d_%H%M%S')}.jsonl")))
+
+    active_log_session_id = log_id
+    active_log_start_ts = time.time()
+
+    meta = insert_log_start({
+        "log_id": log_id,
+        "filename": filename,
+        "academy": req.academy,
+        "line": req.line,
+        "student_name": req.student_name,
+        "phone_last4": req.phone_last4,
+        "align_lat": req.align_lat,
+        "align_lon": req.align_lon,
+        "align_alt": req.align_alt,
+        "align_heading": req.align_heading,
+        "start_time": now.strftime("%Y-%m-%d %H:%M:%S")
+    })
+    return {"status": "recording", "meta": meta, **res}
+
 @app.post("/api/logs/record/stop")
 def stop_flight_log():
-    return shared_drone.stop_flight_log()
+    global active_log_session_id, active_log_start_ts
+    res = shared_drone.stop_flight_log()
+    updated_meta = None
+    if active_log_session_id:
+        duration_sec = max(1, int(round(time.time() - active_log_start_ts)))
+        end_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        updated_meta = update_log_stop(active_log_session_id, end_str, duration_sec)
+        active_log_session_id = None
+    return {"status": "stopped", "meta": updated_meta, **res}
 
-# 3) 저장된 비행 로그 목록 조회 (교육생 선택용)
-@app.get("/api/logs/list")
-def list_flight_logs():
-    os.makedirs(LOGS_DIR, exist_ok=True)
-    files = []
-    for name in sorted(os.listdir(LOGS_DIR), reverse=True):
-        if name.endswith(".jsonl"):
-            path = os.path.join(LOGS_DIR, name)
-            files.append({
-                "filename": name,
-                "size_kb": round(os.path.getsize(path) / 1024, 1),
-                "modified": int(os.path.getmtime(path))
-            })
-    return {"files": files, "is_recording": shared_drone.is_recording}
-
-# 4) 교육생 휴대용 기기로 .jsonl 파일 다운로드
-@app.get("/api/logs/download/{filename}")
-def download_flight_log(filename: str):
+def _find_flight_log_json_path(filename: str) -> str | None:
     safe_name = os.path.basename(filename)
-    path = os.path.join(LOGS_DIR, safe_name)
-    if not os.path.isfile(path):
-        raise HTTPException(status_code=404, detail="로그 파일을 찾을 수 없습니다.")
-    return FileResponse(path, media_type="application/x-ndjson", filename=safe_name)
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    project_root = os.path.dirname(base_dir)
+
+    # 1순위: 자주 쓰이는 경로 즉시 확인
+    quick_paths = [
+        os.path.join(base_dir, "logs", safe_name),
+        os.path.join(project_root, "logs", safe_name),
+        os.path.join(base_dir, "logs", "files", safe_name),
+        os.path.join(project_root, "logs", "files", safe_name),
+    ]
+    for p in quick_paths:
+        if os.path.isfile(p):
+            return p
+
+    # 2순위: 프로젝트 폴더 하위에서 파일명으로 자동 탐색
+    for root, _, files in os.walk(project_root):
+        if safe_name in files:
+            return os.path.join(root, safe_name)
+
+    return None
+
+@app.get("/api/logs/download/{filename}")
+async def download_flight_log_file(filename: str):
+    file_path = _find_flight_log_json_path(filename)
+    if not file_path:
+        raise HTTPException(status_code=404, detail=f"로그 파일을 찾을 수 없습니다: {filename}")
+    return FileResponse(
+        path=file_path,
+        media_type="application/json",
+        filename=os.path.basename(file_path)
+    )
+
+
+@app.get("/api/logs/list")
+def list_flight_logs(academy: str = "", line: str = "", keyword: str = ""):
+    records = query_flight_logs(academy=academy, line=line, keyword=keyword)
+    return {"logs": records, "is_recording": shared_drone.is_recording}
+
+# # 4) 교육생 휴대용 기기로 .jsonl 파일 다운로드
+# @app.get("/api/logs/download/{filename}")
+# def download_flight_log(filename: str):
+#     safe_name = os.path.basename(filename)
+#     path = os.path.join(LOGS_DIR, safe_name)
+#     if not os.path.isfile(path):
+#         raise HTTPException(status_code=404, detail="로그 파일을 찾을 수 없습니다.")
+#     return FileResponse(path, media_type="application/x-ndjson", filename=safe_name)
+
 
 # 5) 저장된 로그 리플레이 시작 / 중지 (2단계에서 virtual_sitl과 연결)
 @app.post("/api/logs/replay/start")
-def start_log_replay(filename: str, speed: float = 1.0):
-    safe_name = os.path.basename(filename)
-    path = os.path.join(LOGS_DIR, safe_name)
-    if not os.path.isfile(path):
-        raise HTTPException(status_code=404, detail="로그 파일을 찾을 수 없습니다.")
-    return shared_drone.virtual_sitl.start_replay(path, speed=speed)
+async def start_flight_log_replay(filename: str, speed: float = 1.0):
+    file_path = _find_flight_log_json_path(filename)
+    if not file_path:
+        raise HTTPException(status_code=404, detail=f"리플레이 파일 없음: {filename}")
+    with open(file_path, "r", encoding="utf-8") as f:
+        data = json.load(f)
+    frames = data if isinstance(data, list) else data.get("frames", [])
+    return JSONResponse({"status": "ok", "filename": filename, "speed": speed, "frames": frames})
 
 @app.post("/api/logs/replay/stop")
 def stop_log_replay():
     shared_drone.virtual_sitl.stop_replay()
     return {"status": "stopped"}
+
+class SaveSimLogReq(BaseModel):
+    log_id: str
+    filename: str
+    academy: str = ""
+    line: str = ""
+    student_name: str = ""
+    phone_last4: str = ""
+    duration_sec: int
+    frames: list
+
+@app.post("/api/logs/record/save-sim")
+def save_simulated_flight_log(req: SaveSimLogReq):
+    os.makedirs(LOGS_DIR, exist_ok=True)
+    # 1. 확장자를 .json으로 통일
+    base_name = os.path.splitext(os.path.basename(req.filename))[0] + ".json"
+    filepath = os.path.join(LOGS_DIR, base_name)
+
+    payload = {
+        "log_id": req.log_id,
+        "academy": req.academy,
+        "line": req.line,
+        "student_name": req.student_name,
+        "phone_last4": req.phone_last4,
+        "duration_sec": req.duration_sec,
+        "frame_count": len(req.frames),
+        "frames": req.frames
+    }
+
+    with open(filepath, "w", encoding="utf-8") as f:
+        json.dump(payload, f, ensure_ascii=False, separators=(",", ":"))
+
+    # 2. DB에도 .json 파일명으로 직접 등록 및 완료 시간 업데이트 (.jsonl 생성 원천 차단)
+    now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    insert_log_start({
+        "log_id": req.log_id,
+        "filename": base_name,
+        "academy": req.academy,
+        "line": req.line,
+        "student_name": req.student_name,
+        "phone_last4": req.phone_last4,
+        "align_lat": 0.0,
+        "align_lon": 0.0,
+        "align_alt": 0.0,
+        "align_heading": 0.0,
+        "start_time": now_str
+    })
+    updated_meta = update_log_stop(req.log_id, now_str, req.duration_sec)
+    return {"status": "saved", "filename": base_name, "meta": updated_meta}
 
 
 if __name__ == "__main__":

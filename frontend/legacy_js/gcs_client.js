@@ -39,6 +39,7 @@ function connectWebSocket() {
     }
 
     const wsPath = window.location.pathname.includes('/car') ? '/ws/car/drone' : '/ws/drone';
+    
     ws = new WebSocket(`ws://${window.location.host}${wsPath}`);
 
     ws.onopen = function () {
@@ -62,6 +63,15 @@ function connectWebSocket() {
     ws.onmessage = function (event) {
         try {
             const msg = JSON.parse(event.data);
+
+            // ▼ 바로 이 위치(메시지 파싱 직후)에 한 줄을 추가하시면 됩니다!
+            // 비행로그 수집을 위해
+            if (window.FlightLogUI) {
+                window.FlightLogUI.onLiveTelemetryReceived(msg.type, msg.data);
+            }
+
+            updateEventLog("🟢 백엔드 웹소켓 연결 완료! 드론 연결을 시도합니다...");
+
 
             if (msg.type === "LOG") {
                 updateEventLog(`[DRONE] ${msg.data}`);

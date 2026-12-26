@@ -1050,13 +1050,20 @@
         }, 100); // 10Hz(100ms) 주기로 부드럽고 즉각적인 속도 갱신
     }
 
+    // sitl_3d_bridge.js 내부 startSitl3dLoop 교체
     function startSitl3dLoop() {
         startUnified3dSpeedTracker();
         if (sitlPollTimer) clearInterval(sitlPollTimer);
 
+        let isFetchingTelemetry = false; // 중복 요청 방지 잠금 플래그
+
         sitlPollTimer = setInterval(async () => {
+            // 1. 브라우저 탭이 숨겨져 있거나 이전 fetch가 아직 응답 대기 중이면 스킵 (소켓 고갈 방지)
+            if (document.hidden || isFetchingTelemetry) return;
+
+            isFetchingTelemetry = true;
             try {
-                const res = await fetch('/api/web/telemetry');
+                const res = await fetch('/api/web/telemetry', { cache: 'no-store' });
                 if (!res.ok) return;
                 const t = await res.json();
                 if (!t.is_virtual_sitl) return;
@@ -1097,8 +1104,12 @@
                 }
 
                 updateCesiumSitlVisuals(t);
-            } catch (_) { }
-        }, 250);
+            } catch (_) {
+                // 네트워크 일시 지연 시 무시
+            } finally {
+                isFetchingTelemetry = false; // 응답 완료 후 잠금 해제
+            }
+        }, 600); // 250ms -> 600ms 로 완화
     }
 
     window.addEventListener('load', () => {

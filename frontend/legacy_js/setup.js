@@ -404,7 +404,124 @@ window.svApplyCapturedRcParams = async function() {
     }
 };
 
+
+// ==========================================================
+// [신규] 공통 조종기 메이커 프로필 & USB HID 축 매핑 관리
+// ==========================================================
+window.GCS_RC_PROFILES = {
+    AUTO: {
+        label: '🔌 자동 인식 (USB HID 표준)',
+        axes: new Array(0, 1, 2, 3, 4, 5, 6, 7),
+        inv:  new Array(false, true, false, false, false, false, false, false)
+    },
+    INTERLINK: {
+        label: '🎮 InterLink DX / Spektrum (TAER/HID)',
+        axes: new Array(1, 2, 0, 4, 3, 5, 6, 7),
+        inv:  new Array(false, true, true, false, false, false, false, false)
+    },
+    FLYSKY: {
+        label: '📡 FlySky (FS-i6X / PL18 - AETR)',
+        axes: new Array(0, 1, 2, 3, 4, 5, 6, 7),
+        inv:  new Array(false, true, false, false, false, false, false, false)
+    },
+    RADIOMASTER: {
+        label: '📻 RadioMaster / Jumper (EdgeTX/OpenTX)',
+        axes: new Array(0, 1, 2, 3, 4, 5, 6, 7),
+        inv:  new Array(false, true, true, false, false, false, false, false)
+    },
+    FRSKY: {
+        label: '🛰️ FrSky (Taranis / Horus - AETR)',
+        axes: new Array(0, 1, 2, 3, 4, 5, 6, 7),
+        inv:  new Array(false, true, true, false, false, false, false, false)
+    },
+    FUTABA: {
+        label: '🎛️ Futaba / JR (TAER 배열)',
+        axes: new Array(1, 2, 0, 3, 4, 5, 6, 7),
+        inv:  new Array(false, true, true, false, false, false, false, false)
+    },
+    SIYI: {
+        label: '🛸 SIYI / JIYI / Herelink',
+        axes: new Array(0, 1, 2, 3, 4, 5, 6, 7),
+        inv:  new Array(false, true, false, false, false, false, false, false)
+    },
+    GAMEPAD: {
+        label: '🕹️ 표준 게임패드 (Xbox / PS)',
+        axes: new Array(2, 3, 1, 0, 4, 5, 6, 7),
+        inv:  new Array(false, true, true, false, false, false, false, false)
+    }
+};
+
+let svRcProfileKey = localStorage.getItem('gcs_rc_profile_key') || 'AUTO';
+let svRcStickMode = localStorage.getItem('gcs_rc_stick_mode') || 'MODE2'; // 'MODE2' | 'MODE1'
+let svRcChannelMap = JSON.parse(localStorage.getItem('gcs_rc_channel_map') || 'null') || {
+    axes: [...window.GCS_RC_PROFILES.AUTO.axes],
+    inv:  [...window.GCS_RC_PROFILES.AUTO.inv]
+};
+
+window.svApplyRcProfilePreset = function(profileKey, stickMode) {
+    if (profileKey) svRcProfileKey = profileKey;
+    if (stickMode) svRcStickMode = stickMode;
+
+    const base = window.GCS_RC_PROFILES[svRcProfileKey] || window.GCS_RC_PROFILES.AUTO;
+    const nextAxes = [...base.axes];
+    const nextInv = [...base.inv];
+
+    // Mode 1 선택 시 Pitch(CH2)와 Throttle(CH3) 물리 축/반전 스왑
+    if (svRcStickMode === 'MODE1') {
+        [nextAxes[1], nextAxes[2]] = [nextAxes[2], nextAxes[1]];
+        [nextInv[1], nextInv[2]] = [nextInv[2], nextInv[1]];
+    }
+
+    svRcChannelMap = { axes: nextAxes, inv: nextInv };
+    svSaveRcMapToStorage();
+
+    // 모달 내 채널별 드롭다운 및 반전 체크박스 UI 즉시 동기화
+    for (let ch = 1; ch <= 8; ch++) {
+        const axSel = document.getElementById(`sv-rc-axis-sel-${ch}`);
+        const invChk = document.getElementById(`sv-rc-inv-chk-${ch}`);
+        if (axSel) axSel.value = String(svRcChannelMap.axes[ch - 1]);
+        if (invChk) invChk.checked = Boolean(svRcChannelMap.inv[ch - 1]);
+    }
+};
+
+window.svUpdateSingleChannelMap = function(ch) {
+    const axSel = document.getElementById(`sv-rc-axis-sel-${ch}`);
+    const invChk = document.getElementById(`sv-rc-inv-chk-${ch}`);
+    if (axSel) svRcChannelMap.axes[ch - 1] = parseInt(axSel.value, 10);
+    if (invChk) svRcChannelMap.inv[ch - 1] = invChk.checked;
+    svSaveRcMapToStorage();
+};
+
+function svSaveRcMapToStorage() {
+    localStorage.setItem('gcs_rc_profile_key', svRcProfileKey);
+    localStorage.setItem('gcs_rc_stick_mode', svRcStickMode);
+    localStorage.setItem('gcs_rc_channel_map', JSON.stringify(svRcChannelMap));
+
+    // gamepad.js가 바로 참조할 수 있도록 전역 및 서버 동기화
+    window.GCS_SHARED_RC_CONFIG = {
+        profileKey: svRcProfileKey,
+        stickMode: svRcStickMode,
+        roll: svRcChannelMap.axes[0],
+        pitch: svRcChannelMap.axes[1],
+        throttle: svRcChannelMap.axes[2],
+        yaw: svRcChannelMap.axes[3],
+        ch5: svRcChannelMap.axes[4],
+        ch6: svRcChannelMap.axes[5],
+        invRoll: svRcChannelMap.inv[0],
+        invPitch: svRcChannelMap.inv[1],
+        invThrottle: svRcChannelMap.inv[2],
+        invYaw: svRcChannelMap.inv[3]
+    };
+}
+
+
 function svStartRcTelemetryLoop() {
+
+    let prevPadAxes = [];
+    let prevPadBtns = [];
+    let lastChangedLabel = '스위치나 스틱을 하나만 움직여 보세요';
+    let lastChangedExpireMs = 0;
+
     if (svRcPollTimer) clearInterval(svRcPollTimer);
 
     for (let ch = 1; ch <= 8; ch++) {
@@ -438,6 +555,7 @@ function svStartRcTelemetryLoop() {
 
     svRcPollTimer = setInterval(async () => {
         let hasFcRc = false;
+        const statusBadge = document.getElementById('sv-rc-conn-badge');
 
         // 1순위: 실제 FC(MAVLink) 수신기 텔레메트리 조회
         try {
@@ -459,7 +577,7 @@ function svStartRcTelemetryLoop() {
             }
         } catch (_) {}
 
-        // 2순위: FC 텔레메트리 RC가 없으면 PC USB 조종기(Web Gamepad API) 축을 PWM(1000~2000us)으로 변환 표시
+        // 2순위: PC USB 조종기(Web Gamepad API) 축 매핑 적용
         if (!hasFcRc && navigator.getGamepads) {
             const pads = navigator.getGamepads();
             let activePad = null;
@@ -469,30 +587,130 @@ function svStartRcTelemetryLoop() {
                     break;
                 }
             }
+
             if (activePad) {
-                for (let ch = 1; ch <= 8; ch++) {
-                    const axisVal = activePad.axes[ch - 1];
-                    if (typeof axisVal === 'number' && !isNaN(axisVal)) {
-                        const pwm = Math.round(1500 + Math.max(-1, Math.min(1, axisVal)) * 500);
-                        updateChannelUi(ch, pwm);
-                    }
+                const nowMs = performance.now();
+                const btnCount = activePad.buttons ? activePad.buttons.length : 0;
+                if (statusBadge) {
+                    statusBadge.textContent = `🟢 USB 인식됨: ${activePad.id.split('(')[0].trim()} (축 ${activePad.axes.length}개 / 버튼 ${btnCount}개)`;
+                    statusBadge.style.color = '#34d399';
                 }
+
+                // 1) 이전 프레임과 비교해 방금 변화한 축(Ax) 또는 버튼(Btn) 감지
+                activePad.axes.slice(0, 8).forEach((v, idx) => {
+                    const prev = prevPadAxes[idx] ?? v;
+                    if (Math.abs(v - prev) > 0.25) {
+                        lastChangedLabel = `🔥 방금 움직인 축: Ax${idx} (${v.toFixed(2)})`;
+                        lastChangedExpireMs = nowMs + 3500;
+                    }
+                    prevPadAxes[idx] = v;
+                });
+
+                if (activePad.buttons) {
+                    activePad.buttons.forEach((b, idx) => {
+                        const isOn = Boolean(b && (b.pressed || b.value > 0.5));
+                        const prevOn = Boolean(prevPadBtns[idx]);
+                        if (isOn !== prevOn) {
+                            lastChangedLabel = `🔥 방금 전환된 스위치: Btn${idx} → ${isOn ? 'ON (켜짐)' : 'OFF (꺼짐)'}`;
+                            lastChangedExpireMs = nowMs + 3500;
+                        }
+                        prevPadBtns[idx] = isOn;
+                    });
+                }
+
+                // 2) 하단 모니터 UI 갱신 (방금 움직인 입력 강조 + 전체 Ax/Btn 상태)
+                const rawMonitor = document.getElementById('sv-rc-raw-axes');
+                if (rawMonitor) {
+                    const isFresh = nowMs < lastChangedExpireMs;
+                    const highlightStyle = isFresh
+                        ? 'background:rgba(250,204,21,0.18); border:1px solid #facc15; color:#fde047; padding:2px 8px; border-radius:4px; font-weight:700; display:inline-block; margin-bottom:4px;'
+                        : 'color:#94a3b8; display:inline-block; margin-bottom:4px;';
+
+                    const axText = activePad.axes.slice(0, 8).map((v, idx) => {
+                        const activeStyle = Math.abs(v) > 0.15 ? 'color:#38bdf8; font-weight:700;' : 'color:#64748b;';
+                        return `<span style="${activeStyle}">Ax${idx}:${v.toFixed(2)}</span>`;
+                    }).join(' | ');
+
+                    const activeBtns = [];
+                    if (activePad.buttons) {
+                        activePad.buttons.forEach((b, idx) => {
+                            if (b && (b.pressed || b.value > 0.5)) {
+                                activeBtns.push(`Btn${idx}`);
+                            }
+                        });
+                    }
+                    const btnSummary = activeBtns.length > 0 ? activeBtns.join(', ') : '없음';
+
+                    rawMonitor.innerHTML = `
+                        <div style="${highlightStyle}">${lastChangedLabel}</div><br>
+                        <span style="color:#64748b;">AXES:</span> ${axText}<br>
+                        <span style="color:#64748b;">현재 ON 상태 버튼:</span> <span style="color:#34d399;">${btnSummary}</span>
+                    `;
+                }
+
+                // 3) 채널별 PWM 계산 (아날로그 축 / 2단 스위치 / 3단 스위치 페어 모두 지원)
+                for (let ch = 1; ch <= 8; ch++) {
+                    const sourceCode = svRcChannelMap.axes[ch - 1] ?? (ch - 1);
+                    const isInv = Boolean(svRcChannelMap.inv[ch - 1]);
+                    let normalized = 0;
+
+                    if (sourceCode >= 200) {
+                        // 3단 스위치 모든 연속 쌍 (200 + b1 -> Btn(b1) & Btn(b1 + 1))
+                        const b1Idx = sourceCode - 200;
+                        const b2Idx = b1Idx + 1;
+                        const b1 = activePad.buttons && activePad.buttons[b1Idx];
+                        const b2 = activePad.buttons && activePad.buttons[b2Idx];
+                        const on1 = Boolean(b1 && (b1.pressed || b1.value > 0.5));
+                        const on2 = Boolean(b2 && (b2.pressed || b2.value > 0.5));
+
+                        if (on1 && !on2) normalized = -1.0;      // 1단 (1000μs)
+                        else if (!on1 && on2) normalized = 1.0;  // 3단 (2000μs)
+                        else normalized = 0.0;                   // 2단 중립 (1500μs)
+                    } else if (sourceCode >= 100) {
+                        // 2단 스위치 (100 + buttonIndex)
+                        const btnObj = activePad.buttons && activePad.buttons[sourceCode - 100];
+                        const isPressed = Boolean(btnObj && (btnObj.pressed || btnObj.value > 0.5));
+                        normalized = isPressed ? 1.0 : -1.0;
+                    } else {
+                        // 아날로그 축 (0~7)
+                        const rawVal = activePad.axes[sourceCode];
+                        if (typeof rawVal === 'number' && !isNaN(rawVal)) {
+                            normalized = Math.max(-1, Math.min(1, rawVal));
+                        }
+                    }
+
+                    const signed = normalized * (isInv ? -1 : 1);
+                    const pwm = Math.round(1500 + signed * 500);
+                    updateChannelUi(ch, pwm);
+                }
+            } else if (statusBadge) {
+                statusBadge.textContent = '🟡 USB 조종기 대기 중 (스틱을 한 번 움직여 깨워주세요)';
+                statusBadge.style.color = '#facc15';
             }
+        } else if (hasFcRc && statusBadge) {
+            statusBadge.textContent = '🟢 FC 수신기(MAVLink) 실시간 수신 중';
+            statusBadge.style.color = '#34d399';
         }
 
         const fsRecEl = document.getElementById('sv-rc-fs-rec');
         if (fsRecEl && svRcCaptured[3]) {
             fsRecEl.textContent = Math.max(900, svRcCaptured[3].min - 15);
         }
-    }, 80);
+    }, 60);
 }
+
 
 
 // [📏 측정/보정] 버튼 클릭 시 열리는 전용 측정 안내 모달
 window.svOpenMeasureModal = function(key) {
-    const upperKey = key.toUpperCase();
-    // ✅ 수정 코드
-    const mType = (svOfficialMeta[key] || {}).measure_type || 'SENSOR';
+    const upperKey = String(key || '').toUpperCase();
+    // svOfficialMeta 미로드 상태에서도 키 이름(RC*, BATT*)으로 정확한 모달 즉시 판별
+    let mType = (svOfficialMeta[key] || {}).measure_type;
+    if (!mType) {
+        if (upperKey.startsWith('RC') || upperKey.startsWith('FS_THR')) mType = 'RC';
+        else if (upperKey.startsWith('BATT')) mType = 'BATTERY';
+        else mType = 'SENSOR';
+    }
     const curVal = svParams[key] !== undefined ? svParams[key] : '-';
 
     const guideMap = {
@@ -550,16 +768,58 @@ window.svOpenMeasureModal = function(key) {
 
     if (mType === 'RC') {
         const chLabels = ['CH1 (Roll)', 'CH2 (Pitch)', 'CH3 (Throttle)', 'CH4 (Yaw)', 'CH5 (Mode)', 'CH6 (Aux1)', 'CH7 (Aux2)', 'CH8 (Aux3)'];
+        const profileOpts = Object.entries(window.GCS_RC_PROFILES).map(([k, p]) =>
+            `<option value="${k}" ${svRcProfileKey === k ? 'selected' : ''}>${p.label}</option>`
+        ).join('');
+
         const rowsHtml = chLabels.map((label, idx) => {
             const ch = idx + 1;
             const initMin = svParams[`RC${ch}_MIN`] ?? 1100;
             const initMax = svParams[`RC${ch}_MAX`] ?? 1900;
             const initTrim = svParams[`RC${ch}_TRIM`] ?? 1500;
+            const curAxis = svRcChannelMap.axes[idx] ?? idx;
+            const curInv = Boolean(svRcChannelMap.inv[idx]);
+
+            // 1) 아날로그 축(0~7)
+            const axGroup = new Array(0, 1, 2, 3, 4, 5, 6, 7).map(ax =>
+                `<option value="${ax}" ${curAxis === ax ? 'selected' : ''}>Ax${ax} (아날로그축)</option>`
+            ).join('');
+
+            // 2) 2단 토글 스위치(100~123 -> Btn0~Btn23)
+            const btnGroup = Array.from({ length: 24 }, (_, bIdx) => {
+                const code = 100 + bIdx;
+                return `<option value="${code}" ${curAxis === code ? 'selected' : ''}>Btn${bIdx} (2단 스위치)</option>`;
+            }).join('');
+
+            // 3) 3단 토글 스위치 모든 연속 쌍 (200~222 -> Btn0/1, Btn1/2, Btn2/3, Btn3/4 ...)
+            const triGroup = Array.from({ length: 23 }, (_, b1) => {
+                const b2 = b1 + 1;
+                const code = 200 + b1;
+                return `<option value="${code}" ${curAxis === code ? 'selected' : ''}>3단: Btn${b1}/${b2}</option>`;
+            }).join('');
+
+            const axisOpts = axGroup + btnGroup + triGroup;
+
+
+            // // 아날로그 축(0~7) + 디지털 스위치 버튼(100~119 -> Btn0~Btn19) 통합 옵션 생성
+            // const axisOpts = new Array(0, 1, 2, 3, 4, 5, 6, 7).map(ax =>
+            //     `<option value="${ax}" ${curAxis === ax ? 'selected' : ''}>Ax${ax} (축)</option>`
+            // ).join('') + Array.from({ length: 20 }, (_, bIdx) => {
+            //     const code = 100 + bIdx; // 100번대는 buttons 인덱스로 처리
+            //     return `<option value="${code}" ${curAxis === code ? 'selected' : ''}>Btn${bIdx} (스위치)</option>`;
+            // }).join('');
+
             return `
-                <div style="display:grid; grid-template-columns:110px 1fr 54px 54px 54px; gap:8px; align-items:center; padding:6px 0; border-bottom:1px solid #1e293b; font-size:12px;">
+                <div style="display:grid; grid-template-columns:105px 62px 42px 1fr 48px 48px 48px; gap:6px; align-items:center; padding:5px 0; border-bottom:1px solid #1e293b; font-size:12px;">
                     <span style="font-weight:600; color:#cbd5e1;">${label}</span>
+                    <select id="sv-rc-axis-sel-${ch}" onchange="svUpdateSingleChannelMap(${ch})" style="background:#020617; color:#38bdf8; border:1px solid #334155; border-radius:4px; padding:2px 3px; font-size:11px; font-family:Consolas,monospace;">
+                        ${axisOpts}
+                    </select>
+                    <label style="display:flex; align-items:center; justify-content:center; gap:2px; font-size:11px; color:#facc15; cursor:pointer;" title="축 방향 반전">
+                        <input type="checkbox" id="sv-rc-inv-chk-${ch}" ${curInv ? 'checked' : ''} onchange="svUpdateSingleChannelMap(${ch})" style="cursor:pointer;">반전
+                    </label>
                     <div style="background:#020617; border:1px solid #334155; border-radius:4px; height:16px; position:relative; overflow:hidden;">
-                        <div id="sv-rc-bar-${ch}" style="height:100%; width:50%; background:linear-gradient(90deg, #0284c7, #38bdf8); transition:width 0.08s linear;"></div>
+                        <div id="sv-rc-bar-${ch}" style="height:100%; width:50%; background:linear-gradient(90deg, #0284c7, #38bdf8); transition:width 0.06s linear;"></div>
                         <span id="sv-rc-cur-${ch}" style="position:absolute; inset:0; text-align:center; font-family:Consolas,monospace; font-size:11px; line-height:16px; color:#fff; font-weight:700;">1500</span>
                     </div>
                     <span id="sv-rc-min-${ch}" style="font-family:Consolas,monospace; text-align:center; color:#34d399;">${initMin}</span>
@@ -570,37 +830,62 @@ window.svOpenMeasureModal = function(key) {
         }).join('');
 
         modal.innerHTML = `
-            <div style="width:620px; max-width:95vw; background:#0f172a; border:1px solid #38bdf8; border-radius:10px; padding:20px 24px; color:#f1f5f9; box-shadow:0 20px 45px rgba(0,0,0,0.85);">
-                <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #1e293b; padding-bottom:12px; margin-bottom:12px;">
+            <div style="width:720px; max-width:96vw; background:#0f172a; border:1px solid #38bdf8; border-radius:10px; padding:18px 22px; color:#f1f5f9; box-shadow:0 20px 45px rgba(0,0,0,0.85);">
+                <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #1e293b; padding-bottom:10px; margin-bottom:10px;">
                     <div>
-                        <div style="font-size:15.5px; font-weight:700; color:#38bdf8;">🎮 조종기(RC) 실시간 PWM 게이지 및 범위 자동 캡처</div>
-                        <div style="font-size:12px; color:#94a3b8; margin-top:2px;">캡처 시작 후 스틱과 스위치를 상하좌우 끝까지 움직여 MIN/MAX를 기록하세요.</div>
+                        <div style="font-size:15.5px; font-weight:700; color:#38bdf8;">🎮 조종기(RC) 메이커 매핑 & 실시간 PWM 캘리브레이션</div>
+                        <div id="sv-rc-conn-badge" style="font-size:12px; color:#facc15; margin-top:2px;">🟡 USB 조종기 상태 확인 중...</div>
                     </div>
                     <button onclick="svCloseMeasureModal()" style="background:none; border:none; color:#94a3b8; font-size:20px; cursor:pointer;">✕</button>
                 </div>
 
-                <div style="display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap;">
-                    <button id="sv-rc-capture-btn" onclick="svToggleRcCapture()" style="background:#0284c7; color:#fff; border:none; border-radius:6px; padding:7px 14px; font-size:12px; font-weight:700; cursor:pointer;">🔴 MIN/MAX 캡처 시작</button>
-                    <button onclick="svCaptureRcTrim()" style="background:#334155; color:#facc15; border:1px solid #475569; border-radius:6px; padding:7px 12px; font-size:12px; font-weight:700; cursor:pointer;">🎯 현재 위치를 TRIM(중립)으로 캡처</button>
+                <!-- 조종기 메이커 & Mode 선택 바 -->
+                <div style="display:grid; grid-template-columns:1.5fr 1fr; gap:8px; background:#1e293b; padding:8px 10px; border-radius:6px; margin-bottom:10px; border:1px solid #334155;">
+                    <div style="display:flex; align-items:center; gap:6px;">
+                        <span style="font-size:11.5px; color:#94a3b8; white-space:nowrap;">조종기 메이커:</span>
+                        <select id="sv-rc-profile-select" onchange="svApplyRcProfilePreset(this.value, null)" style="flex:1; background:#0f172a; color:#38bdf8; border:1px solid #475569; border-radius:5px; padding:4px 6px; font-size:12px; font-weight:700;">
+                            ${profileOpts}
+                        </select>
+                    </div>
+                    <div style="display:flex; align-items:center; gap:6px;">
+                        <span style="font-size:11.5px; color:#94a3b8; white-space:nowrap;">조작 모드:</span>
+                        <select id="sv-rc-mode-select" onchange="svApplyRcProfilePreset(null, this.value)" style="flex:1; background:#0f172a; color:#f8fafc; border:1px solid #475569; border-radius:5px; padding:4px 6px; font-size:12px; font-weight:700;">
+                            <option value="MODE2" ${svRcStickMode === 'MODE2' ? 'selected' : ''}>Mode 2 (좌:고도/회전)</option>
+                            <option value="MODE1" ${svRcStickMode === 'MODE1' ? 'selected' : ''}>Mode 1 (좌:전진/회전)</option>
+                        </select>
+                    </div>
                 </div>
 
-                <div style="display:grid; grid-template-columns:110px 1fr 54px 54px 54px; gap:8px; padding:6px 0; border-bottom:1px solid #334155; font-size:11.5px; font-weight:700; color:#94a3b8;">
+                <div style="display:flex; gap:8px; margin-bottom:10px; flex-wrap:wrap;">
+                    <button id="sv-rc-capture-btn" onclick="svToggleRcCapture()" style="background:#0284c7; color:#fff; border:none; border-radius:6px; padding:6px 12px; font-size:12px; font-weight:700; cursor:pointer;">🔴 MIN/MAX 캡처 시작</button>
+                    <button onclick="svCaptureRcTrim()" style="background:#334155; color:#facc15; border:1px solid #475569; border-radius:6px; padding:6px 12px; font-size:12px; font-weight:700; cursor:pointer;">🎯 현재 위치를 TRIM(중립)으로 캡처</button>
+                </div>
+
+                <div style="display:grid; grid-template-columns:105px 62px 42px 1fr 48px 48px 48px; gap:6px; padding:5px 0; border-bottom:1px solid #334155; font-size:11px; font-weight:700; color:#94a3b8;">
                     <span>채널</span>
+                    <span style="text-align:center;">HID 축</span>
+                    <span style="text-align:center;">방향</span>
                     <span style="text-align:center;">실시간 PWM (800~2200μs)</span>
                     <span style="text-align:center; color:#34d399;">MIN</span>
                     <span style="text-align:center; color:#facc15;">TRIM</span>
                     <span style="text-align:center; color:#f87171;">MAX</span>
                 </div>
-                <div style="margin-bottom:14px;">${rowsHtml}</div>
+                <div style="margin-bottom:10px;">${rowsHtml}</div>
 
-                <div style="background:#1e293b; border:1px solid #334155; border-radius:6px; padding:9px 12px; margin-bottom:16px; display:flex; justify-content:space-between; align-items:center; font-size:12px;">
+                <!-- 실시간 Raw USB 축 모니터 -->
+                <div style="background:#020617; border:1px solid #334155; border-radius:6px; padding:6px 10px; margin-bottom:10px; font-family:Consolas,monospace; font-size:11px;">
+                    <span style="color:#64748b;">RAW USB AXES: </span>
+                    <span id="sv-rc-raw-axes" style="color:#94a3b8;">스틱을 움직이면 원시 축 번호(Ax0~Ax7)가 표시됩니다</span>
+                </div>
+
+                <div style="background:#1e293b; border:1px solid #334155; border-radius:6px; padding:8px 12px; margin-bottom:14px; display:flex; justify-content:space-between; align-items:center; font-size:12px;">
                     <span>🛡️ <b>FS_THR_VALUE</b> 자동 추천값 (RC3_MIN - 15μs):</span>
                     <span id="sv-rc-fs-rec" style="font-family:Consolas,monospace; font-size:14px; font-weight:700; color:#38bdf8;">${Math.max(900, (Number(svParams['RC3_MIN']) || 1000) - 15)}</span>
                 </div>
 
                 <div style="display:flex; justify-content:flex-end; gap:8px;">
-                    <button onclick="svCloseMeasureModal()" style="background:#334155; color:#f1f5f9; border:none; border-radius:6px; padding:8px 16px; font-size:12.5px; font-weight:600; cursor:pointer;">취소</button>
-                    <button onclick="svApplyCapturedRcParams()" style="background:#059669; color:#fff; border:none; border-radius:6px; padding:8px 16px; font-size:12.5px; font-weight:700; cursor:pointer;">💾 측정값 기체에 일괄 적용</button>
+                    <button onclick="svCloseMeasureModal()" style="background:#334155; color:#f1f5f9; border:none; border-radius:6px; padding:7px 15px; font-size:12.5px; font-weight:600; cursor:pointer;">취소</button>
+                    <button onclick="svApplyCapturedRcParams()" style="background:#059669; color:#fff; border:none; border-radius:6px; padding:7px 15px; font-size:12.5px; font-weight:700; cursor:pointer;">💾 측정값 기체에 일괄 적용</button>
                 </div>
             </div>
         `;

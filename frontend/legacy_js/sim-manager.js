@@ -3286,17 +3286,24 @@ window.generateClass1TestCourseWaypoints = function (options) {
     };
 
     function clearManualStepGuideEntities() {
-        window._isManualStepGuideActive = false;
         if (typeof ws3d === "undefined" || !ws3d || !ws3d.viewer) return;
+        const viewer = ws3d.viewer;
+
         manualStepGuideEntities.forEach(ent => {
-            if (ent && ws3d.viewer.entities.contains(ent)) {
-                ws3d.viewer.entities.remove(ent);
+            if (ent && viewer.entities.contains(ent)) {
+                viewer.entities.remove(ent);
             }
         });
         manualStepGuideEntities = [];
+
+        // 잔여 가이드 엔티티(링·선·입체원기둥·볼륨)까지 확실히 정리
+        if (typeof window.clearStage3DGuideLines === "function") {
+            window.clearStage3DGuideLines();
+        }
         window._gcsActiveGuideSegments = [];
     }
 
+    
     function buildManual40StepCourse(baseLon, baseLat, groundH, headingDeg) {
         const flightCfg = window._gcsClass1FlightConfig || { stdAltOffset: 4.0, triangleDir: "3OCLOCK" };
         const STD = parseFloat(flightCfg.stdAltOffset) || 4.0;
@@ -3388,38 +3395,45 @@ window.generateClass1TestCourseWaypoints = function (options) {
         window._refreshManualStep3DGuide = () => renderManualCurrentStepGuide(currentManualStepIdx);
         clearManualStepGuideEntities();
 
+        const uiOpts = typeof window.getGcsGuideLineOptions === "function" ? window.getGcsGuideLineOptions() : { gateRing: true, solid3D: false };
+        if (!uiOpts.gateRing && !uiOpts.solid3D) {
+            if (typeof ws3d !== "undefined" && ws3d?.viewer?.scene) ws3d.viewer.scene.requestRender();
+            return;
+        }
+
         if (typeof ws3d === "undefined" || !ws3d || !ws3d.viewer || manual40Steps.length === 0) return;
 
         const idx = Math.max(1, Math.min(manual40Steps.length, stepIdx));
-        const curStep = manual40Steps[idx - 1];
-        const prevStep = idx > 1 ? manual40Steps[idx - 2] : manual40Steps[0];
+        // 1번(시동 대기) 단계일 때는 1번(지상) -> 2번(이륙 목표고도) 구간을 미리 펼쳐서 시작부터 가이드라인·게이트링이 보이게 함
+        const fromStep = (idx === 1) ? manual40Steps[0] : manual40Steps[idx - 2];
+        const toStep   = (idx === 1 && manual40Steps.length >= 2) ? manual40Steps[1] : manual40Steps[idx - 1];
         const viewer = ws3d.viewer;
 
-        // 1) 이전 단계 지점 -> 현재 목표 단계 지점 3D 입체 가이드(발광 코어 + 지상 커튼 + 통과 게이트 링)
-        const segPts = [prevStep.pos3D, curStep.pos3D];
+        // 1) 시작점 -> 목표점 3D 입체 가이드(발광 코어 + 3D 입체 + 게이트 링) 렌더링
+        const segPts = [fromStep.pos3D, toStep.pos3D];
         if (typeof window.build3DVolumetricGuide === "function") {
-            window.build3DVolumetricGuide(viewer, segPts, curStep.color, manualStepGuideEntities, {
+            window.build3DVolumetricGuide(viewer, segPts, toStep.color, manualStepGuideEntities, {
                 showGates: true,
                 showCurtain: true,
-                gateRadius: 1.5
+                gateRadius: 0.75
             });
         }
-        window._gcsActiveGuideSegments.push({ a: prevStep.pos3D, b: curStep.pos3D });
+        window._gcsActiveGuideSegments.push({ a: fromStep.pos3D, b: toStep.pos3D });
 
         // 2) 현재 목표 포인트 3D 비콘 마커 및 단계 라벨
         const targetEnt = viewer.entities.add({
-            position: curStep.pos3D,
+            position: toStep.pos3D,
             point: {
                 pixelSize: 15,
-                color: curStep.color,
+                color: toStep.color,
                 outlineColor: Cesium.Color.WHITE,
                 outlineWidth: 3.0,
                 disableDepthTestDistance: Number.POSITIVE_INFINITY
             },
             label: {
-                text: `🎯 [${idx}/40] ${curStep.title}`,
+                text: `🎯 [${idx}/40] ${toStep.title}`,
                 font: 'bold 13px "Malgun Gothic", sans-serif',
-                fillColor: curStep.color,
+                fillColor: toStep.color,
                 outlineColor: Cesium.Color.BLACK,
                 outlineWidth: 3.5,
                 style: Cesium.LabelStyle.FILL_AND_OUTLINE,
@@ -3430,12 +3444,12 @@ window.generateClass1TestCourseWaypoints = function (options) {
         manualStepGuideEntities.push(targetEnt);
 
         // 3) 목표 지점 지상 수직 기준선
-        const groundRefPos = Cesium.Cartesian3.fromDegrees(curStep.lon, curStep.lat, evalSession.groundH + 0.05);
+        const groundRefPos = Cesium.Cartesian3.fromDegrees(toStep.lon, toStep.lat, evalSession.groundH + 0.05);
         const pillarEnt = viewer.entities.add({
             polyline: {
-                positions: [groundRefPos, curStep.pos3D],
+                positions: [groundRefPos, toStep.pos3D],
                 width: 2.0,
-                material: new Cesium.PolylineDashMaterialProperty({ color: curStep.color.withAlpha(0.6), dashLength: 8.0 }),
+                material: new Cesium.PolylineDashMaterialProperty({ color: toStep.color.withAlpha(0.6), dashLength: 8.0 }),
                 arcType: Cesium.ArcType.NONE,
                 disableDepthTestDistance: Number.POSITIVE_INFINITY
             }
@@ -3550,6 +3564,52 @@ window.generateClass1TestCourseWaypoints = function (options) {
             btn.style.boxShadow = isMatch ? "0 3px 0 #10b981" : "none";
         });
     }
+
+    // 🎮 수동비행 및 리플레이 공용: 40단계 코스 즉시 생성 + 3D 가이드라인·게이트링 렌더링
+    window.startExplicitClass1ManualMode = function (baseAlt = 4.0, triDir = "CW", initialStep = 1) {
+        window._isClass1AutoFlightActive = false;
+        window._gcsManualBaseAlt = Number(baseAlt) || 4.0;
+        window._gcsManualTriDir = triDir || "CW";
+        window._gcsClass1FlightConfig = {
+            stdAltOffset: window._gcsManualBaseAlt,
+            triangleDir: (triDir === "CCW" || triDir === "9OCLOCK") ? "9OCLOCK" : "3OCLOCK"
+        };
+
+        // Home 노드 좌표 기준으로 40단계 가이드라인 좌표 배열(manual40Steps)을 즉시 빌드
+        const list = (window.GcsApp && window.GcsApp.state && window.GcsApp.state.waypointList) || window.waypointList || [];
+        const homeNode = list.find(n => n && String(n.id).toLowerCase() === "home");
+        if (homeNode) {
+            const bLon = parseFloat(homeNode.lon);
+            const bLat = parseFloat(homeNode.lat);
+            const gH = Math.round(parseFloat(homeNode.roofBase) || 0);
+            let hdg = parseFloat(homeNode.fixedCourseHeading);
+            if (isNaN(hdg)) hdg = parseFloat(homeNode.heading_deg) || 0;
+
+            evalSession.baseLon = bLon;
+            evalSession.baseLat = bLat;
+            evalSession.groundH = gH;
+            evalSession.headingDeg = ((hdg % 360) + 360) % 360;
+
+            manual40Steps = buildManual40StepCourse(bLon, bLat, gH, evalSession.headingDeg);
+        }
+
+        const startIdx = Math.max(1, Math.min(manual40Steps.length || 40, Number(initialStep) || 1));
+        currentManualStepIdx = startIdx;
+        if (evalSession) evalSession.score = 100;
+
+        renderManualCurrentStepGuide(startIdx);
+        syncManualModeToPlaybackBar({ fwd: 0, right: 0 }, 0, false);
+
+        // 리플레이에서도 단계별 3D 가이드라인을 즉시 전환할 수 있도록 전역 헬퍼 노출
+        window.renderReplayStep3DGuide = function (step40) {
+            if (!Array.isArray(manual40Steps) || manual40Steps.length === 0) return;
+            const clamped = Math.max(1, Math.min(manual40Steps.length, Number(step40) || 1));
+            if (currentManualStepIdx !== clamped) {
+                currentManualStepIdx = clamped;
+                renderManualCurrentStepGuide(clamped);
+            }
+        };
+    };
 
     // 3) 착륙(LAND) / 복귀(RTH) 완료 시 단일 드론 원위치 복귀 · 서버 DB 기록 전송
     window.finishManualFlightAndSaveRecord = function (endReason = "MANUAL") {
@@ -3804,17 +3864,53 @@ window._gcsStageGuideEntities = window._gcsStageGuideEntities || [];
 window._gcsActiveGuideSegments = window._gcsActiveGuideSegments || [];
 
 window.getGcsGuideLineOptions = function () {
-    const gateChk = document.getElementById("chk-guide-gate-ring");
-    const solidChk = document.getElementById("chk-guide-3d-solid");
+    const findExactCheckbox = (keyword, exactId) => {
+        const byId = document.getElementById(exactId);
+        if (byId) return byId;
+
+        const inputs = Array.from(document.querySelectorAll('input[type="checkbox"]'));
+        return inputs.find(inp => {
+            // 1) label[for="id"] 확인
+            if (inp.id) {
+                const forLbl = document.querySelector(`label[for="${inp.id}"]`);
+                if (forLbl && forLbl.textContent.trim() === keyword) return true;
+            }
+            // 2) 바로 다음 형제 노드(텍스트/span) 확인
+            let sib = inp.nextSibling;
+            while (sib && sib.nodeType === 3 && !sib.textContent.trim()) sib = sib.nextSibling;
+            if (sib && (sib.textContent || '').trim().startsWith(keyword)) return true;
+
+            // 3) 자기 자신만 감싼 좁은 label 확인 (다른 체크박스가 포함되지 않은 경우만)
+            const wrapLbl = inp.closest('label');
+            if (wrapLbl && wrapLbl.querySelectorAll('input').length === 1 && wrapLbl.textContent.trim().includes(keyword)) {
+                return true;
+            }
+            return false;
+        }) || null;
+    };
+
+    const gateChk = findExactCheckbox('게이트링', 'chk-guide-gate-ring');
+    const solidChk = findExactCheckbox('3D 입체', 'chk-guide-3d-solid');
+
     return {
-        gateRing: gateChk ? gateChk.checked : true,
-        solid3D: solidChk ? solidChk.checked : false
+        gateRing: gateChk ? Boolean(gateChk.checked) : false,
+        solid3D: solidChk ? Boolean(solidChk.checked) : false
     };
 };
 
 document.addEventListener("change", function (e) {
-    if (!e.target) return;
-    if (e.target.id === "chk-guide-gate-ring" || e.target.id === "chk-guide-3d-solid") {
+    const el = e.target;
+    if (!el || el.tagName !== "INPUT" || el.type !== "checkbox") return;
+
+    const lbl = (el.closest("label")?.textContent || el.parentElement?.textContent || "").trim();
+    const isGuideToggle = (
+        el.id === "chk-guide-gate-ring" ||
+        el.id === "chk-guide-3d-solid" ||
+        lbl.includes("게이트링") ||
+        lbl.includes("3D 입체")
+    );
+
+    if (isGuideToggle) {
         window._gcsStage12GuideDrawn = false;
         if (window._isManualStepGuideActive && typeof window._refreshManualStep3DGuide === "function") {
             window._refreshManualStep3DGuide();

@@ -270,45 +270,225 @@
             border: 2px solid #bfdbfe !important;
             box-shadow: 0 2px 8px rgba(0,0,0,0.65) !important;
         }
+
+        /* =========================================================================
+        왼쪽 사이드바 폭 365px 확대 및 내부 콘텐츠 100% 꽉 채우기
+        ========================================================================= */
+
+        /* 1. 왼쪽 사이드바 전체 가로 폭을 365px로 넉넉하게 확장 */
+        #gcs_left_waypoint_sidebar,
+        #gcs_sidebar {
+            width: 365px !important;
+            min-width: 365px !important;
+            max-width: 365px !important;
+            padding: 0 !important;
+            box-sizing: border-box !important;
+        }
+
+        /* 2. 탭 메뉴 바 및 탭 패널이 사이드바 가로 폭(365px)을 100% 채우도록 강제 */
+        #gcs-left-panel-tabs,
+        #gcs-tab-port,
+        #gcs-tab-status,
+        #gcs-tab-port .gcs-scroll-body,
+        #wp_list_container {
+            width: 100% !important;
+            max-width: 100% !important;
+            box-sizing: border-box !important;
+        }
+
+        /* 3. 포트리스트 내부 카드가 밖으로 삐져나가지 않고 100% 안에 딱 맞게 정렬 */
+        #wp_list_container > div {
+            width: 100% !important;
+            min-width: 0 !important;
+            max-width: 100% !important;
+            padding: 8px 6px !important;
+            box-sizing: border-box !important;
+        }
+
+        /* 4. 포트명 입력창 너비를 유동적으로 줄여서 저장/삭제 버튼 공간 완전 확보 */
+        #gcs_port_name_input {
+            flex: 1 1 auto !important;
+            width: 100px !important;
+            min-width: 80px !important;
+        }
+
+        .gcs-home-save-btn,
+        .gcs-home-delete-btn {
+            flex-shrink: 0 !important;
+            padding: 4px 6px !important;
+            font-size: 10.5px !important;
+        }
+
+        /* =========================================================================
+        포트리스트 포트카드 좌우 폭 최대 확장
+        ========================================================================= */
+
+        #wp_list_container {
+            padding: 2px !important;
+            margin-left: 0 !important;
+            margin-right: 0 !important;
+            width: 100% !important;
+        }
+
+        /* 포트리스트 내부에 동적 생성되는 카드 및 래퍼의 좌우 여백 제거 */
+        #wp_list_container > div,
+        #wp_list_container > div > div {
+            margin-left: 0 !important;
+            margin-right: 0 !important;
+            width: 100% !important;
+            max-width: 100% !important;
+            box-sizing: border-box !important;
+        }
+
+        /* 초록색 포트카드 본체 좌우 패딩 최소화 */
+        #wp_list_container > div {
+            padding: 8px 6px !important;
+        }
+
+        /* 기존 SVG 내부 롤링 텍스트 애니메이션 */
+        .sunbee-logo-svg .svg-role-word {
+            opacity: 0;
+            transform: translateY(28px);
+            transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.4s ease;
+        }
+
+        .sunbee-logo-svg .svg-role-word.active {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .sunbee-logo-svg .svg-role-word.exit {
+            opacity: 0;
+            transform: translateY(-28px);
+        }
+        /* =========================================================================
+        SUNBEE 좌측 브랜드 텍스트 5대 모션 애니메이션
+        ========================================================================= */
+        #sunbee-brand-text {
+            transform-box: fill-box;
+            transform-origin: center center;
+        }
+
+        /* [모션 1] 사방에서 날아오기 (Fly-In) */
+        @keyframes sbFlyIn {
+            0%   { opacity: 0; transform: translate(-65px, -28px) scale(0.6); }
+            70%  { opacity: 1; transform: translate(4px, 2px) scale(1.04); }
+            100% { opacity: 1; transform: translate(0, 0) scale(1); }
+        }
+        .sb-anim-fly {
+            animation: sbFlyIn 0.75s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        /* [모션 2] 360도 회전 등장 (Spin & Flip) */
+        @keyframes sbSpinIn {
+            0%   { opacity: 0; transform: rotate(-360deg) scale(0.2); }
+            100% { opacity: 1; transform: rotate(0deg) scale(1); }
+        }
+        .sb-anim-spin {
+            animation: sbSpinIn 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        /* [모션 3] 탄성 바운스 (Elastic Bounce) */
+        @keyframes sbBounceIn {
+            0%   { opacity: 0; transform: translateY(26px) scale(1.25); }
+            50%  { opacity: 1; transform: translateY(-6px) scale(0.95); }
+            75%  { transform: translateY(3px) scale(1.02); }
+            100% { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        .sb-anim-bounce {
+            animation: sbBounceIn 0.75s ease-out forwards;
+        }
+
+        /* [모션 4] 자간 수축 줌인 (Letter-Spacing Zoom) */
+        @keyframes sbSpacingZoom {
+            0%   { opacity: 0; letter-spacing: 14px; transform: scale(1.2); }
+            100% { opacity: 1; letter-spacing: 1.2px; transform: scale(1); }
+        }
+        .sb-anim-spacing {
+            animation: sbSpacingZoom 0.75s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        /* 왼쪽 사이드바 접힘(.collapsed) 상태일 때 너비 0으로 정상 수납 */
+        #gcs_left_waypoint_sidebar.collapsed,
+        #gcs_left_waypoint_sidebar.gcs-sidebar-collapsed {
+            width: 0px !important;
+            min-width: 0px !important;
+            max-width: 0px !important;
+            transform: translateX(-365px) !important;
+        }
     </style>
 </head>
 
 <body>
-<!-- 최상단 탭 바, 로고, 기체접속 -->
+<!-- 첫째줄, 최상단 탭 바, 로고, 기체접속 -->
 <div id="sv-top-tab-bar" style="display: flex; align-items: center; gap: 12px;">
     <div class="sv-brand" style="display: flex; align-items: center; gap: 8px; flex-shrink: 0; white-space: nowrap;">
-        <!-- SunBee Systems - Dark Header SVG (중앙 구분선 좌우 간격 대칭 맞춤) -->
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 282 44" height="32" fill="none" aria-label="SunBee Systems" style="display: block;">
-            <style>
-                @import url('https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&amp;display=swap');
-                .sb-brand {
-                    font-family: 'Chakra Petch', 'Orbitron', 'Rajdhani', sans-serif;
-                    font-weight: 700;
-                    font-size: 31px;
-                    letter-spacing: 0.5px;
-                    fill: #F1F5F9;
-                }
-                .sb-sub {
-                    font-family: 'Chakra Petch', 'Orbitron', 'Rajdhani', sans-serif;
-                    font-weight: 600;
-                    font-size: 20px;
-                    letter-spacing: 3.5px;
-                    fill: #CBD5E1;
-                }
-            </style>
-            <!-- SunBee (x=0 ~ 약 116) -->
-            <text x="0" y="33" class="sb-brand">SunBee</text>
-            
-            <!-- 중앙 수직 구분선 (좌우 동일하게 14px 여백 확보) -->
-            <line x1="130" y1="8" x2="130" y2="36" stroke="#64748B" stroke-width="1.5" stroke-dasharray="2 2"/>
-            
-            <!-- SYSTEMS (x=144 시작) -->
-            <text x="144" y="30" class="sb-sub">SYSTEMS</text>
+        <!-- 기존 SVG 컨테이너의 viewBox, 크기(width/height), 스타일은 그대로 유지하세요 -->
+        <svg class="sunbee-logo-svg" viewBox="0 0 280 42" width="240" height="36" xmlns="http://w3.org">
+            <defs>
+                <!-- 좌측 브랜드 영역 클리핑 (날아오기/회전 시 점선 침범 방지) -->
+                <clipPath id="sunbee-left-clip">
+                    <rect x="0" y="0" width="121" height="42" />
+                </clipPath>
+
+                <!-- 우측 배지 클리핑 -->
+                <clipPath id="sunbee-badge-clip">
+                    <rect x="136" y="6" width="138" height="30" rx="2" />
+                </clipPath>
+
+                <!-- SUNBEE 10색 다이나믹 그라데이션 -->
+                <linearGradient id="sunbee-dynamic-grad" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="120" y2="0">
+                    <stop id="sb-stop-0" offset="0%" stop-color="#38bdf8" />
+                    <stop id="sb-stop-1" offset="50%" stop-color="#ffffff" />
+                    <stop id="sb-stop-2" offset="100%" stop-color="#0284c7" />
+                </linearGradient>
+
+                <!-- 은은한 네온 광채 필터 -->
+                <filter id="sunbee-glow" x="-10%" y="-10%" width="120%" height="120%">
+                    <feGaussianBlur stdDeviation="0.8" result="blur" />
+                    <feMerge>
+                        <feMergeNode in="blur" />
+                        <feMergeNode in="SourceGraphic" />
+                    </feMerge>
+                </filter>
+            </defs>
+
+            <!-- 1. 좌측 다국어/다형 브랜드 텍스트 (SUNBEE / 선비 / 船 飛 / ㅅ ㅓ ㄴ ㅂ ㅣ / SunBee) -->
+            <g clip-path="url(#sunbee-left-clip)">
+                <text id="sunbee-brand-text" x="62" y="29" text-anchor="middle"
+                    fill="url(#sunbee-dynamic-grad)" filter="url(#sunbee-glow)"
+                    font-family="'Consolas', 'Malgun Gothic', sans-serif" font-size="26" font-weight="900" letter-spacing="1.2">
+                    SUNBEE
+                </text>
+            </g>
+
+            <!-- 2. 가운데 세로 점선 -->
+            <line x1="124" y1="7" x2="124" y2="35" stroke="#64748b" stroke-width="2" stroke-dasharray="2,3" />
+
+            <!-- 3. 우측 파란색 배지 -->
+            <rect x="136" y="6" width="138" height="30" rx="2" fill="#0f52ba" />
+
+            <!-- 4. 파란색 배지 내부 교대 회전 텍스트 -->
+            <g clip-path="url(#sunbee-badge-clip)">
+                <text class="svg-role-word active" x="205" y="27" text-anchor="middle" fill="#ffffff"
+                    font-family="'Consolas', 'Courier New', monospace" font-size="18" font-weight="800" letter-spacing="1.8">
+                    SYSTEMS
+                </text>
+                <text class="svg-role-word" x="205" y="27" text-anchor="middle" fill="#ffffff"
+                    font-family="'Consolas', 'Courier New', monospace" font-size="18" font-weight="800" letter-spacing="1.5">
+                    SIMULATOR
+                </text>
+                <text class="svg-role-word" x="205" y="27" text-anchor="middle" fill="#ffffff"
+                    font-family="'Consolas', 'Courier New', monospace" font-size="18" font-weight="800" letter-spacing="2.5">
+                    DRONE/VTOL
+                </text>
+            </g>
         </svg>
     </div>
 
-    <button id="sv-tab-op" class="sv-tab-btn active" onclick="svSwitchTab('op')">관제 (Operation)</button>
-    <button id="sv-tab-set" class="sv-tab-btn" onclick="svSwitchTab('set')">Setting (파라미터 셋업)</button>
+    <button id="sv-tab-op" class="sv-tab-btn active" onclick="svSwitchTab('op')">Simulator</button>
+    <button id="sv-tab-set" class="sv-tab-btn" onclick="svSwitchTab('set')">Tour</button>
+    <button id="sv-tab-set" class="sv-tab-btn" onclick="svSwitchTab('set')">Setup</button>
 
     <!-- 상단 바 통합 기체 연결 컨트롤러 -->
     <div style="margin-left: auto; display: flex; align-items: center; gap: 8px;">
@@ -328,178 +508,15 @@
         <button id="sv-btn-connect-action" class="sv-btn" style="background: #059669; padding: 5px 12px; font-size: 12px;" onclick="svToggleConnection()">기체 연결</button>
     </div>
 </div>
-<!-- 상단 헤더 드론학원 -->
-<div id="fire-control-header" class="header"
-    style="display: flex; justify-content: space-between; align-items: center; width: 100%; margin-bottom: 15px; gap: 20px; flex-wrap: wrap;">
 
-    <div style="display:flex; align-items:center; gap:6px;">
-        <select id="drone-group-select" style="flex:1; height:34px; background:#0f172a; color:#f8fafc; border:1px solid #334155; border-radius:6px; padding:0 8px; font-weight:700;">
-            <option value="sedong" selected>새동드론</option>
-        </select>   
-        
-        <!-- [이동] 상단 바 비행 로그 파일 선택 드롭다운 + 새로고침 -->
-        <div style="display:flex; align-items:center; gap:5px; margin-left:10px;">
-            <select id="fl-file-select"
-                style="width:260px; max-width:30vw; height:30px; margin:0; background:#020617; color:#38bdf8; border:1px solid #334155; border-radius:4px; padding:0 8px; font-size:12px; font-weight:600; outline:none; box-sizing:border-box;">
-                <option value="">저장된 로그 없음</option>
-            </select>
-            <button type="button" onclick="window.FlightLogUI.refreshList()" title="비행 로그 목록 새로고침"
-                style="flex:0 0 30px; width:30px; min-width:30px; height:30px; margin:0; padding:0; display:flex; align-items:center; justify-content:center; background:#334155; color:#f8fafc; border:1px solid #475569; border-radius:4px; font-size:12px; cursor:pointer; box-sizing:border-box;">
-                🔄
-            </button>
-        </div>
-    </div>
+<!-- 셋째줄, 메인 컨텐츠 영역, 마브연결, 맵 -->
+<!-- 셋째 줄 메인 컨테이너: 지도 창이 전체 너비(100%)를 차지하도록 설정 -->
+<div id="gcs-main-workspace" style="display: flex; width: 100%; flex: 1; min-height: 0; position: relative; overflow: hidden;">
+    
+    <!-- 기존 첫 번째 창(DRONE / FLIGHT STATUS 외곽 창)은 삭제하고, 내부 콘텐츠만 아래 탭2로 이동 -->
 
-    <div id="weather-info"
-        style="display: flex; gap: 15px; background: #0f172a; padding: 10px 20px; border: 1px solid #1e293b; border-radius: 8px; font-size: 0.95rem; align-items: center;">
-        <div style="color:#94a3b8; display:flex; align-items:center; gap:5px; text-align:center;">
-            <span>💨 풍속:</span>
-            <span id="w-speed" style="color: #38bdf8; font-weight: bold; font-family: 'Consolas', monospace;">--</span>
-        </div>
-        <div style="color:#94a3b8; display:flex; align-items:center; gap:5px; text-align:center;">
-            <span>🧭 풍향:</span>
-            <span id="w-dir" style="color: #38bdf8; font-weight: bold; font-family: 'Consolas', monospace;">--</span>
-        </div>
-        <div style="color:#94a3b8; display:flex; align-items:center; gap:5px; text-align:center;">
-            <span>⛅ 기상:</span>
-            <span id="w-cond" style="color: #38bdf8; font-weight: bold; font-family: 'Consolas', monospace;">--</span>
-        </div>
-        <div style="color:#94a3b8; display:flex; align-items:center; gap:5px; text-align:center;">
-            <span>👁️ 시정:</span>
-            <span id="w-vis" style="color: #38bdf8; font-weight: bold; font-family: 'Consolas', monospace;">--</span>
-        </div>
-        <div style="color:#94a3b8; display:flex; align-items:center; gap:5px; text-align:center;">
-            <span>🚨 상태:</span>
-            <span id="w-status" style="color: #10b981; font-weight: bold; cursor: help;">대기중</span>
-        </div>
-    </div>
-</div>
-
-<!-- 메인 컨텐츠 영역 3줄, 마브연결, 맵 -->
-<div class="content">
-
-    <!-- 왼쪽 패널 마브연결-->
-    <div class="panel left" style="overflow-y: auto; max-height: 100%; box-sizing: border-box;">        <h3>DRONE / FLIGHT STATUS</h3>
-
-        <div style="font-family: inherit; font-weight: bold; display: grid; grid-template-columns: 110px 1fr; row-gap: 10px; align-items: center;">
-            <span style="background: #1e293b; color: #cbd5e1; text-align: center; padding: 4px 0; border-radius: 4px; font-size: 12px; letter-spacing: 0.5px;">MODE</span>
-            <span id="status-mode" style="color: #38bdf8; padding-left: 10px;">STANDBY</span>
-
-            <span style="background: #1e293b; color: #cbd5e1; text-align: center; padding: 4px 0; border-radius: 4px; font-size: 12px; letter-spacing: 0.5px;">ALTITUDE</span>
-            <div style="padding-left: 10px;">
-                <span id="status-alt-rel" style="color: #38bdf8; font-weight: bold;">0.0 m</span>
-            </div>
-
-            <span style="background: #1e293b; color: #cbd5e1; text-align: center; padding: 4px 0; border-radius: 4px; font-size: 12px; letter-spacing: 0.5px;">GPS</span>
-            <span id="status-gps" style="padding-left: 10px;">대기 중...</span>
-
-            <span style="background: #1e293b; color: #cbd5e1; text-align: center; padding: 4px 0; border-radius: 4px; font-size: 12px; letter-spacing: 0.5px;">GPS SATS</span>
-            <span id="status-sats" style="color: #10b981; font-weight: bold; padding-left: 10px;">대기 중...</span>
-
-            <span style="background: #1e293b; color: #cbd5e1; text-align: center; padding: 4px 0; border-radius: 4px; font-size: 12px; letter-spacing: 0.5px;">BATTERY</span>
-            <span id="status-battery" style="padding-left: 10px;">100%</span>
-
-            <span style="background: #1e293b; color: #cbd5e1; text-align: center; padding: 4px 0; border-radius: 4px; font-size: 12px; letter-spacing: 0.5px;">SYS STATUS</span>
-            <span id="telemetry-sys-status" style="color: #FFC107; font-weight: bold; padding-left: 10px;">CAUTION</span>
-        </div>
-
-        <hr style="margin: 8px 0; border: none; border-top: 2px solid #1e293b;" />
-
-        <div class="left-section-box" style="background: #0f172a; border: 1px solid #1e293b; border-radius: 5px; padding: 10px;">
-            <h3 style="color: #94a3b8; font-size: 12px; margin: 0 0 5px 0; font-weight: bold;">LATEST EVENT LOG</h3>
-            <div id="single-event-log"
-                style="color: #94a3b8; font-size: 14px; display: -webkit-box; -line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; text-overflow: ellipsis; word-break: keep-all; line-height: 1.5; height: 44px;">
-                시스템 대기 중...
-            </div>
-        </div>
-
-        <hr style="border-color:#1e293b; width:100%; margin:8px 0;">
-
-        <h3>COMMAND CONTROL</h3>
-
-        <input type="text" id="ip-input" placeholder="예: udpin:0.0.0.0:14550" value="udpin:0.0.0.0:14550">
-
-        <div style="display:flex; gap:10px; margin-bottom:15px;">
-            <button id="btn-connect" class="btn-blue" onclick="connectWebSocket()">연결 시작</button>
-            <button id="btn-disconnect" class="btn-gray" onclick="disconnectWebSocket()" disabled>연결 해제</button>
-        </div>
-
-        <hr style="border-color:#1e293b; width:100%; margin: 8px 0;">
-
-        <!-- [신규] 비행 로그(.jsonl) 녹화 · 다운로드 · 리플레이 패널 -->
-        <h3 style="margin: 12px 0 6px 0;">FLIGHT LOG &amp; REPLAY</h3>
-        <div style="display:flex; flex-direction:column; gap:8px; background:#0f172a; border:1px solid #1e293b; border-radius:6px; padding:10px; box-sizing:border-box;">
-            <!-- 0. 교육생 이름 / 전화번호 뒷자리 입력 -->
-            <input type="text" id="fl-prefix-input" placeholder="교육생 이름 또는 번호 뒷자리 (예: 홍길동_1234)"
-                style="width:100%; height:30px; margin:0; padding:0 8px; background:#020617; color:#f8fafc; border:1px solid #334155; border-radius:5px; font-size:11.5px; outline:none; box-sizing:border-box;">
-            <!-- 1. 녹화 시작/중지 -->
-            <button type="button" id="btn-fl-record" onclick="window.FlightLogUI.toggleRecord()"
-                style="width:100%; height:34px; margin:0; padding:0 10px; display:flex; align-items:center; justify-content:center; gap:6px; background:#1e293b; color:#fca5a5; border:1px solid #ef4444; border-radius:5px; font-size:12px; font-weight:700; cursor:pointer; box-sizing:border-box;">
-                🔴 비행 로그 녹화 시작
-            </button>
-
-            <!-- 2. 다운로드 버튼 -->
-            <button type="button" onclick="window.FlightLogUI.downloadSelected()"
-                style="width:100%; height:32px; margin:0; padding:0 10px; display:flex; align-items:center; justify-content:center; gap:6px; background:#1e293b; color:#e2e8f0; border:1px solid #475569; border-radius:5px; font-size:12px; font-weight:700; cursor:pointer; box-sizing:border-box;">
-                📥 선택 로그 다운로드 (.jsonl)
-            </button>
-
-            <!-- 3. 배속 + 재생 + 중지 (높이/여백 통일) -->
-            <div style="display:flex; align-items:center; gap:6px; width:100%;">
-                <select id="fl-speed-select"
-                    style="flex:0 0 64px; width:64px; height:32px; margin:0; background:#020617; color:#facc15; border:1px solid #334155; border-radius:5px; padding:0 6px; font-size:12px; font-weight:700; text-align:center; outline:none; box-sizing:border-box;">
-                    <option value="0.5">0.5x</option>
-                    <option value="1" selected>1x</option>
-                    <option value="2">2x</option>
-                    <option value="4">4x</option>
-                </select>
-                <button type="button" onclick="window.FlightLogUI.startReplay()"
-                    style="flex:1 1 0; width:auto; height:32px; margin:0; padding:0; display:flex; align-items:center; justify-content:center; gap:4px; background:#059669; color:#fff; border:1px solid #10b981; border-radius:5px; font-size:12px; font-weight:700; cursor:pointer; box-sizing:border-box;">
-                    ▶️ 재생
-                </button>
-                <button type="button" onclick="window.FlightLogUI.stopReplay()"
-                    style="flex:1 1 0; width:auto; height:32px; margin:0; padding:0; display:flex; align-items:center; justify-content:center; gap:4px; background:#334155; color:#f8fafc; border:1px solid #475569; border-radius:5px; font-size:12px; font-weight:700; cursor:pointer; box-sizing:border-box;">
-                    ⏹ 중지
-                </button>
-            </div>
-        </div>
-    </div>
-
-    <!-- 중앙 패널 -->
-    <!-- 중앙 패널 (숨김 처리) -->
-    <div class="center panel" style="display: none !important;">
-        <div class="tabs">
-            <button class="tab-btn active" onclick="switchVideoTab('RGB', this)">RGB LIVE</button>
-            <button class="tab-btn" onclick="switchVideoTab('THERMAL', this)">THERMAL</button>
-            <button class="tab-btn" onclick="switchVideoTab('AI_OVERLAY', this)">AI OVERLAY</button>
-        </div>
-
-        <div class="video-container"
-            style="position: relative; width: 100%; height: 260px; min-height: 260px; background: #0f172a; flex-shrink: 0;">
-            <canvas id="video-canvas" style="width: 100%; height: 100%;"></canvas>
-            <div id="hud-alert" class="ai-video-overlay">
-                ⚠️ <span id="hud-alert-text">여기에 메시지가 뜹니다</span>
-            </div>
-        </div>
-
-        <div id="view-chat" class="chat-container"
-            style="display: flex; flex-direction: column; flex: 1; min-height: 0; margin-top: 10px;">
-            <div id="chat-log-area"
-                style="flex: 1; overflow-y: auto; padding: 10px; margin-bottom: 4px; border: 1px solid #1e293b; border-radius: 4px; background: #0b141a; min-height: 0;">
-            </div>
-            <div class="chat-input-area" style="display: flex; gap: 5px; margin-bottom: 0; flex-shrink: 0;">
-                <input type="text" id="chat-input" placeholder="관제 메시지 입력..."
-                    onkeypress="if(event.key==='Enter') sendChat()"
-                    style="flex: 1; height: 34px; box-sizing: border-box; padding: 0 10px; margin: 0; background: #0f172a; color: white; border: 1px solid #334155; border-radius: 4px; outline: none; font-size: 13px;">
-                <button onclick="sendChat()"
-                    style="height: 34px; box-sizing: border-box; padding: 0 15px; margin: 0; background: #0284c7; color: white; border: none; cursor: pointer; border-radius: 4px; font-weight: bold; font-size: 13px; line-height: 1;">전송</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- 오른쪽 패널 (브이월드 3D GCS 영역) -->
-    <!-- 세 번째 줄 두 번째 창 (지도 패널 컨테이너) 내부 구조 -->
-    <div id="gcs-map-panel-host" class="panel right" style="position: relative; overflow: hidden; flex: 1; height: 100%;">
+    <!-- 두 번째 창(Map 창): 전체 너비 100% 확장 -->
+    <div id="gcs-map-window" style="position: relative; width: 100%; height: 100%; flex: 1; display: flex;">
         <!-- 비행경로 설정 · 최적화 · 다운로드 전용 사이드바 -->
         <div id="gcs_left_waypoint_sidebar">
             <!-- 서랍식 열기/닫기 손잡이 버튼 -->
@@ -507,8 +524,8 @@
                 ◀
             </button>
 
+            <!-- 기존 '비행포트검색', '#1라인', 체크박스, '포트리스트', '1종실기 자율비행 실시', '비행경로 다운로드' HTML 그대로 배치 -->
             <div class="sidebar-title">🚁비행포트검색</div>
-
             <!-- 1. 장소/주소 통합 검색 -->
             <div class="search-box-container">
                 <div style="display: flex; gap: 4px; width: 100%;">
@@ -516,99 +533,185 @@
                         onkeyup="if(event.keyCode===13) window.executeGcsSearch();">
                     <button type="button" class="search-btn" onclick="window.executeGcsSearch()">검색</button>
                 </div>
-
-                <div id="gcs_search_layer_popup"
-                    style="display: none; position: absolute; left: 285px; top: 0; width: 310px; max-height: 280px; background: rgba(15, 23, 42, 0.98); border: 1px solid #38bdf8; border-radius: 6px; box-shadow: 0 8px 24px rgba(0,0,0,0.75); overflow: hidden; z-index: 9999;">
-                    <div
-                        style="background: #1e293b; padding: 6px 10px; font-size: 11px; font-weight: 700; color: #38bdf8; border-bottom: 1px solid #334155; display: flex; justify-content: space-between; align-items: center;">
-                        <span>🔍 통합 검색 결과 목록</span>
-                        <button type="button" onclick="document.getElementById('gcs_search_layer_popup').style.display='none';"
-                            style="background: none; border: none; color: #94a3b8; cursor: pointer; font-weight: bold; font-size: 13px; padding: 0; margin: 0;">✕</button>
-                    </div>
-                    <ul id="resultDiv"
-                        style="list-style: none; padding: 0; margin: 0; max-height: 240px; overflow-y: auto; font-size: 11px;">
-                        <li style="color: #94a3b8; text-align: center; padding: 15px; font-size: 11px; list-style: none;">
-                            검색 결과가 여기에 표시됩니다.
-                        </li>
-                    </ul>
-                </div>
+               
             </div>
-
             <!-- 검색창(.search-box-container) 닫는 </div> 바로 아래에 추가 -->
             <div style="margin-bottom: 8px; width: 100%;">
-                <select id="drone-line-select"
-                    style="width: 100%; background: #020617; color: #38bdf8; border: 1px solid #334155; padding: 5px 8px; border-radius: 5px; font-size: 11.5px; font-weight: 700; cursor: pointer; outline: none;">
+
+                교육장: <select id="drone-group-select" style="flex:1; height:34px; background:#0f172a; color:#f8fafc; border:1px solid #334155; border-radius:6px; padding:0 8px; font-weight:700;">
+                    <option value="sedong" selected>새동드론</option>
+                </select>
+
+                라인: <select id="drone-line-select"
+                    style="width: auto; background: #020617; color: #38bdf8; border: 1px solid #334155; padding: 5px 8px; border-radius: 5px; font-size: 11.5px; font-weight: 700; cursor: pointer; outline: none;">
                     
                 </select>
             </div>
 
+        <!-- [신규 추가] 2단 탭 메뉴 바 -->
+        <div id="gcs-left-panel-tabs" style="display: flex; border-bottom: 1px solid #334155; background: #0b1120; flex-shrink: 0;">
+            <button type="button" class="gcs-lp-tab-btn active" data-target="gcs-tab-port"
+                style="flex: 1; padding: 10px 6px; font-size: 12.5px; font-weight: 700; color: #38bdf8; background: #1e293b; border: none; border-bottom: 2px solid #38bdf8; cursor: pointer;">
+                🛫 비행포트 · 실기
+            </button>
+            <button type="button" class="gcs-lp-tab-btn" data-target="gcs-tab-status"
+                style="flex: 1; padding: 10px 6px; font-size: 12.5px; font-weight: 700; color: #94a3b8; background: transparent; border: none; border-bottom: 2px solid transparent; cursor: pointer;">
+                📡 드론상태 · 로그
+            </button>
+        </div>
+    
+        <!-- [탭 1] 기존 '비행포트검색 ~ 비행경로 다운로드' 전체 영역 -->
+        <div id="gcs-tab-port" class="gcs-lp-tab-pane" style="flex: 1; overflow-y: auto; padding: 8px 6px; display: block;">
+            
 
-            <!-- 2. 레이어 및 고도 최적화 옵션 -->
-            <div id="gcs-left-layer-toggles" style="display:flex; flex-direction:column; gap:6px; padding:8px 10px; background:rgba(15,23,42,0.75); border:1px solid #334155; border-radius:6px; font-size:12.5px; color:#e2e8f0;">
-                <label style="display:flex; align-items:center; gap:7px; cursor:pointer;">
-                    <input type="checkbox" id="chk-left-virtual-gamepad" onchange="toggleVirtualGamepadPanel(this.checked)">
+            <!-- 기체연결, 마브링크, 기록시작 -->
+            <div class="panel left" style="width: 100%; min-width: 0; border: none; padding: 4px; background: transparent; overflow-y: visible; height: auto; box-sizing: border-box;">       
+                <h3>DRONE / FLIGHT STATUS</h3>
+
+                <div style="font-family: inherit; font-weight: bold; display: grid; grid-template-columns: 110px 1fr; row-gap: 10px; align-items: center;">
+                    <span style="background: #1e293b; color: #cbd5e1; text-align: center; padding: 4px 0; border-radius: 4px; font-size: 12px; letter-spacing: 0.5px;">MODE</span>
+                    <span id="status-mode" style="color: #38bdf8; padding-left: 10px;">STANDBY</span>
+
+                    <span style="background: #1e293b; color: #cbd5e1; text-align: center; padding: 4px 0; border-radius: 4px; font-size: 12px; letter-spacing: 0.5px;">ALTITUDE</span>
+                    <div style="padding-left: 10px;">
+                        <span id="status-alt-rel" style="color: #38bdf8; font-weight: bold;">0.0 m</span>
+                    </div>
+
+                    <span style="background: #1e293b; color: #cbd5e1; text-align: center; padding: 4px 0; border-radius: 4px; font-size: 12px; letter-spacing: 0.5px;">GPS</span>
+                    <span id="status-gps" style="padding-left: 10px;">대기 중...</span>
+
+                    <span style="background: #1e293b; color: #cbd5e1; text-align: center; padding: 4px 0; border-radius: 4px; font-size: 12px; letter-spacing: 0.5px;">GPS SATS</span>
+                    <span id="status-sats" style="color: #10b981; font-weight: bold; padding-left: 10px;">대기 중...</span>
+
+                    <span style="background: #1e293b; color: #cbd5e1; text-align: center; padding: 4px 0; border-radius: 4px; font-size: 12px; letter-spacing: 0.5px;">BATTERY</span>
+                    <span id="status-battery" style="padding-left: 10px;">100%</span>
+
+                    <span style="background: #1e293b; color: #cbd5e1; text-align: center; padding: 4px 0; border-radius: 4px; font-size: 12px; letter-spacing: 0.5px;">SYS STATUS</span>
+                    <span id="telemetry-sys-status" style="color: #FFC107; font-weight: bold; padding-left: 10px;">CAUTION</span>
+                </div>
+
+                <hr style="margin: 8px 0; border: none; border-top: 2px solid #1e293b;" />
+
+                <div class="left-section-box" style="background: #0f172a; border: 1px solid #1e293b; border-radius: 5px; padding: 10px;">
+                    <h3 style="color: #94a3b8; font-size: 12px; margin: 0 0 5px 0; font-weight: bold;">LATEST EVENT LOG</h3>
+                    <div id="single-event-log"
+                        style="color: #94a3b8; font-size: 14px; display: -webkit-box; -line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; text-overflow: ellipsis; word-break: keep-all; line-height: 1.5; height: 44px;">
+                        시스템 대기 중...
+                    </div>
+                </div>
+
+                <hr style="border-color:#1e293b; width:100%; margin:8px 0;">
+
+                <h3>COMMAND CONTROL</h3>
+
+                <input type="text" id="ip-input" placeholder="예: udpin:0.0.0.0:14550" value="udpin:0.0.0.0:14550">
+
+                <div style="display:flex; gap:10px; margin-bottom:15px;">
+                    <button id="btn-connect" class="btn-blue" onclick="connectWebSocket()">연결 시작</button>
+                    <button id="btn-disconnect" class="btn-gray" onclick="disconnectWebSocket()" disabled>연결 해제</button>
+                </div>
+
+                <hr style="border-color:#1e293b; width:100%; margin: 8px 0;">
+
+                <!-- [신규] 비행 로그(.jsonl) 녹화 · 다운로드 · 리플레이 패널 -->
+                <h3 style="margin: 12px 0 6px 0;">FLIGHT LOG RECORD</h3>
+                <div style="display:flex; flex-direction:column; gap:8px; background:#0f172a; border:1px solid #1e293b; border-radius:6px; padding:10px; box-sizing:border-box;">
+                    <!-- 개발/UI 테스트용 미연결 검사 우회 체크박스 -->
+                    <label style="display:flex; align-items:center; gap:6px; font-size:11.5px; color:#facc15; font-weight:700; cursor:pointer; user-select:none;">
+                        <input type="checkbox" id="chk-fl-bypass-connect" style="accent-color:#facc15; cursor:pointer; margin:0;">
+                        <span>🔧 미연결 검사 잠시 해제 (모달 테스트)</span>
+                    </label>
+
+                    <button type="button" id="btn-fl-record" onclick="window.FlightLogUI.toggleRecord()"
+                        style="width:100%; height:36px; margin:0; padding:0 10px; display:flex; align-items:center; justify-content:center; gap:6px; background:#1e293b; color:#fca5a5; border:1px solid #ef4444; border-radius:5px; font-size:12.5px; font-weight:800; cursor:pointer; box-sizing:border-box;">
+                        🔴 비행 로그 녹화 시작
+                    </button>
+                </div>
+
+            </div>
+                       
+        </div>   
+    
+        <!-- [탭 2] 기존 첫 번째 창에 있던 'DRONE / FLIGHT STATUS ~ FLIGHT LOG & REPLAY' 전체 영역 -->
+        <div id="gcs-tab-status" class="gcs-lp-tab-pane" style="flex: 1; overflow-y: auto; padding: 6px; display: none;">
+            
+            
+            <div class="sidebar-title">🚁비행옵션</div>
+            <!-- 4대옵션: 가상조종기 | 시험장 규격, HUD창, 비행상황바 -->
+            <div id="gcs-left-layer-toggles"
+                style="display: grid; grid-template-columns: 1fr 1fr; row-gap: 7px; column-gap: 8px; padding: 8px 10px; background: rgba(15,23,42,0.75); border: 1px solid #334155; border-radius: 6px; font-family: inherit; font-size: 12px; line-height: 1.3; color: #e2e8f0; align-items: center;">
+               
+                <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; margin: 0; white-space: nowrap;">
+                    <input type="checkbox" id="chk-left-virtual-gamepad" onchange="toggleVirtualGamepadPanel(this.checked)"
+                        style="accent-color: #38bdf8; cursor: pointer; margin: 0;">
                     <span>가상조종기</span>
                 </label>
-                <label style="display:flex; align-items:center; gap:7px; cursor:pointer;">
-                    <input type="checkbox" id="chk-exam-course-grid" checked onchange="if(typeof toggleExamCourseGrid==='function') toggleExamCourseGrid(this.checked)">
+                <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; margin: 0; white-space: nowrap;">
+                    <input type="checkbox" id="chk-exam-course-grid" checked onchange="if(typeof toggleExamCourseGrid==='function') toggleExamCourseGrid(this.checked)"
+                        style="accent-color: #38bdf8; cursor: pointer; margin: 0;">
                     <span>시험장 규격표시</span>
                 </label>
-                <label style="display:flex; align-items:center; gap:7px; cursor:pointer;">
-                    <input type="checkbox" id="chk-left-hud-view" onchange="toggleGcsHudVisibility(this.checked)">
+
+                <!-- 2줄: HUD 창(2D/3D뷰) | 비행 상황바 -->
+                <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; margin: 0; white-space: nowrap;">
+                    <input type="checkbox" id="chk-left-hud-view" onchange="toggleGcsHudVisibility(this.checked)"
+                        style="accent-color: #38bdf8; cursor: pointer; margin: 0;">
                     <span>HUD 창(2D/3D뷰)</span>
                 </label>
-                <label style="display:flex; align-items:center; gap:7px; cursor:pointer;">
-                    <input type="checkbox" id="chk-left-flight-status-bar" onchange="toggleClass1PlaybackBar(this.checked)">
+                <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; margin: 0; white-space: nowrap;">
+                    <input type="checkbox" id="chk-left-flight-status-bar" onchange="toggleClass1PlaybackBar(this.checked)"
+                        style="accent-color: #38bdf8; cursor: pointer; margin: 0;">
                     <span>비행 상황바</span>
                 </label>
-            <!-- </div>     -->
-            <!-- 비행 상황바 체크박스 바로 아래, 테두리 박스 </div> 안쪽에 배치 -->
-                <div style="grid-column:1 / -1; display:flex; align-items:center; justify-content:flex-start; gap:10px; padding-top:6px; margin-top:4px; border-top:1px solid #334155; font-size:12px; color:#e2e8f0; white-space:nowrap;">
-                    <span style="font-weight:800; color:#94a3b8;">시설:</span>
-                    <label style="display:inline-flex; align-items:center; gap:4px; cursor:pointer; margin:0;">
-                        <input type="radio" name="gcs_port_facility_type" id="radio-facility-port" value="PORT" style="accent-color:#38bdf8; cursor:pointer; margin:0;">
+
+                <!-- 3줄: 시설 -->
+                <div style="grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; padding-top: 7px; margin-top: 1px; border-top: 1px solid #334155; white-space: nowrap;">
+                    <span style="font-weight: 700; color: #94a3b8; min-width: 44px;">시설:</span>
+                    <label style="display: inline-flex; align-items: center; gap: 4px; cursor: pointer; margin: 0;">
+                        <input type="radio" name="gcs_port_facility_type" id="radio-facility-port" value="PORT" style="accent-color: #38bdf8; cursor: pointer; margin: 0;">
                         <span>포트</span>
                     </label>
-                    <label style="display:inline-flex; align-items:center; gap:4px; cursor:pointer; margin:0;">
-                        <input type="radio" name="gcs_port_facility_type" id="radio-facility-drone" value="DRONE" checked style="accent-color:#38bdf8; cursor:pointer; margin:0;">
+                    <label style="display: inline-flex; align-items: center; gap: 4px; cursor: pointer; margin: 0;">
+                        <input type="radio" name="gcs_port_facility_type" id="radio-facility-drone" value="DRONE" checked style="accent-color: #38bdf8; cursor: pointer; margin: 0;">
                         <span>드론</span>
                     </label>
-                    <label style="display:inline-flex; align-items:center; gap:4px; cursor:pointer; margin:0;">
-                        <input type="radio" name="gcs_port_facility_type" id="radio-facility-vtol" value="VTOL" style="accent-color:#38bdf8; cursor:pointer; margin:0;">
+                    <label style="display: inline-flex; align-items: center; gap: 4px; cursor: pointer; margin: 0;">
+                        <input type="radio" name="gcs_port_facility_type" id="radio-facility-vtol" value="VTOL" style="accent-color: #38bdf8; cursor: pointer; margin: 0;">
                         <span>VTOL</span>
                     </label>
                 </div>
 
-                <div style="grid-column:1 / -1; display:flex; align-items:center; justify-content:flex-start; gap:12px; padding-top:4px; margin-top:2px; font-size:12px; color:#e2e8f0; white-space:nowrap;">
-                    <span style="font-weight:800; color:#94a3b8;">관점:</span>
-                    <label style="display:inline-flex; align-items:center; gap:4px; cursor:pointer; margin:0;">
-                        <input type="radio" name="gcs_viewpoint_mode" id="radio-view-operator" value="OPERATOR" checked style="accent-color:#38bdf8; cursor:pointer; margin:0;">
+                <!-- 4줄: 관점 -->
+                <div style="grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; white-space: nowrap;">
+                    <span style="font-weight: 700; color: #94a3b8; min-width: 44px;">관점:</span>
+                    <label style="display: inline-flex; align-items: center; gap: 4px; cursor: pointer; margin: 0;">
+                        <input type="radio" name="gcs_viewpoint_mode" id="radio-view-operator" value="OPERATOR" checked style="accent-color: #38bdf8; cursor: pointer; margin: 0;">
                         <span>조종자</span>
                     </label>
-                    <label style="display:inline-flex; align-items:center; gap:4px; cursor:pointer; margin:0;">
-                        <input type="radio" name="gcs_viewpoint_mode" id="radio-view-fpv" value="FPV" style="accent-color:#38bdf8; cursor:pointer; margin:0;">
+                    <label style="display: inline-flex; align-items: center; gap: 4px; cursor: pointer; margin: 0;">
+                        <input type="radio" name="gcs_viewpoint_mode" id="radio-view-fpv" value="FPV" style="accent-color: #38bdf8; cursor: pointer; margin: 0;">
                         <span>1인칭 관점</span>
                     </label>
                 </div>
 
-                <!-- 기존 가이드라인 -->
-                <div style="display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 12.5px; color: #e2e8f0; white-space: nowrap;">
-                    <span style="color: #94a3b8; font-weight: 700; min-width: 58px;">가이드:</span>
-                    <label style="display: inline-flex; align-items: center; gap: 4px; cursor: pointer;">
-                        <input type="checkbox" id="chk-guide-gate-ring" checked style="accent-color: #38bdf8; cursor: pointer;">
+                <!-- 5줄: 가이드 -->
+                <div style="grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; white-space: nowrap;">
+                    <span style="font-weight: 700; color: #94a3b8; min-width: 44px;">가이드:</span>
+                    <label style="display: inline-flex; align-items: center; gap: 4px; cursor: pointer; margin: 0;">
+                        <input type="checkbox" id="chk-guide-gate-ring" checked style="accent-color: #38bdf8; cursor: pointer; margin: 0;">
                         <span>게이트링</span>
                     </label>
-                    <label style="display: inline-flex; align-items: center; gap: 4px; cursor: pointer; margin-left: 6px;">
-                        <input type="checkbox" id="chk-guide-3d-solid" style="accent-color: #34d399; cursor: pointer;">
+                    <label style="display: inline-flex; align-items: center; gap: 4px; cursor: pointer; margin: 0;">
+                        <input type="checkbox" id="chk-guide-3d-solid" style="accent-color: #34d399; cursor: pointer; margin: 0;">
                         <span>3D 입체</span>
                     </label>
                 </div>
             </div> <!-- ◀ 테두리 박스 닫는 태그 -->
                         
-
-            <!-- 3. 스크롤 통합 영역: 비행노드 리스트 -> 여유 여백 -> 경로 최적화 & 인라인 옵션 -> HUD & 다운로드 -->
+            <!-- 포트리스트,웨이포인트 리스트 -->
             <div class="gcs-scroll-body">
-                <div class="gcs-section-label">📋포트리스트</div>
+                <!-- <div class="gcs-section-label">📋포트리스트</div> -->
+                <div class="sidebar-title">🚁포트티겟</div>
                 <div id="wp_list_container"></div>
 
                 <!-- 분리된 Home(포트 설정) 카드 정적 레이아웃 템플릿 -->
@@ -649,46 +752,63 @@
                         <span class="tpl-home-ground-alt" style="color:#38bdf8; font-weight:700;">지면고도: 0m</span>
                     </div>
 
-                    <!-- 4줄: 카메라 높이 & 각도 실시간 조절창 -->
-                    <div style="display:flex; flex-direction:column; gap:5px; font-size:11px;">
-                        <div style="display:flex; align-items:center; justify-content:space-between; background:#0f172a; border:1px solid #334155; border-radius:4px; padding:4px 8px;">
-                            <span style="color:#94a3b8; font-weight:700;">카메라 높이:</span>
-                            <div style="display:flex; align-items:center; gap:4px;">
-                                <button type="button" onclick="window.adjustPortCamera('height', -2)" style="background:#1e293b; color:#fff; border:1px solid #475569; border-radius:3px; width:20px; height:20px; cursor:pointer; font-size:10px; padding:0;">▼</button>
+                    <!-- 4줄: 카메라 높이 & 각도 실시간 조절창 (한 줄 2열 배치) -->
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 5px; font-size: 11px;">
+                        <div style="display: flex; align-items: center; justify-content: space-between; background: #0f172a; border: 1px solid #334155; border-radius: 4px; padding: 4px 5px; white-space: nowrap;">
+                            <span style="color: #94a3b8; font-weight: 700;">높이:</span>
+                            <div style="display: flex; align-items: center; gap: 2px;">
+                                <button type="button" onclick="window.adjustPortCamera('height', -2)" style="background: #1e293b; color: #fff; border: 1px solid #475569; border-radius: 3px; width: 18px; height: 20px; cursor: pointer; font-size: 9px; padding: 0; margin: 0;">▼</button>
                                 <input type="number" id="gcs_port_cam_height" onchange="window.adjustPortCamera('height', 0, this.value)"
-                                    style="width:46px; background:#020617; color:#34d399; border:1px solid #334155; border-radius:3px; text-align:right; font-weight:700; font-size:11px; padding:2px 4px;">
-                                <span style="color:#94a3b8;">m</span>
-                                <button type="button" onclick="window.adjustPortCamera('height', 2)" style="background:#1e293b; color:#fff; border:1px solid #475569; border-radius:3px; width:20px; height:20px; cursor:pointer; font-size:10px; padding:0;">▲</button>
+                                    style="width: 36px; background: #020617; color: #34d399; border: 1px solid #334155; border-radius: 3px; text-align: right; font-weight: 700; font-size: 11px; padding: 2px 2px; margin: 0;">
+                                <span style="color: #94a3b8; font-size: 10px;">m</span>
+                                <button type="button" onclick="window.adjustPortCamera('height', 2)" style="background: #1e293b; color: #fff; border: 1px solid #475569; border-radius: 3px; width: 18px; height: 20px; cursor: pointer; font-size: 9px; padding: 0; margin: 0;">▲</button>
                             </div>
                         </div>
 
-                        <div style="display:flex; align-items:center; justify-content:space-between; background:#0f172a; border:1px solid #334155; border-radius:4px; padding:4px 8px;">
-                            <span style="color:#94a3b8; font-weight:700;">각도:</span>
-                            <div style="display:flex; align-items:center; gap:4px;">
-                                <button type="button" onclick="window.adjustPortCamera('pitch', -2)" style="background:#1e293b; color:#fff; border:1px solid #475569; border-radius:3px; width:20px; height:20px; cursor:pointer; font-size:10px; padding:0;">▼</button>
+                        <div style="display: flex; align-items: center; justify-content: space-between; background: #0f172a; border: 1px solid #334155; border-radius: 4px; padding: 4px 5px; white-space: nowrap;">
+                            <span style="color: #94a3b8; font-weight: 700;">각도:</span>
+                            <div style="display: flex; align-items: center; gap: 2px;">
+                                <button type="button" onclick="window.adjustPortCamera('pitch', -2)" style="background: #1e293b; color: #fff; border: 1px solid #475569; border-radius: 3px; width: 18px; height: 20px; cursor: pointer; font-size: 9px; padding: 0; margin: 0;">▼</button>
                                 <input type="number" id="gcs_port_cam_pitch" onchange="window.adjustPortCamera('pitch', 0, this.value)"
-                                    style="width:46px; background:#020617; color:#38bdf8; border:1px solid #334155; border-radius:3px; text-align:right; font-weight:700; font-size:11px; padding:2px 4px;">
-                                <span style="color:#94a3b8;">°</span>
-                                <button type="button" onclick="window.adjustPortCamera('pitch', 2)" style="background:#1e293b; color:#fff; border:1px solid #475569; border-radius:3px; width:20px; height:20px; cursor:pointer; font-size:10px; padding:0;">▲</button>
+                                    style="width: 36px; background: #020617; color: #38bdf8; border: 1px solid #334155; border-radius: 3px; text-align: right; font-weight: 700; font-size: 11px; padding: 2px 2px; margin: 0;">
+                                <span style="color: #94a3b8; font-size: 10px;">°</span>
+                                <button type="button" onclick="window.adjustPortCamera('pitch', 2)" style="background: #1e293b; color: #fff; border: 1px solid #475569; border-radius: 3px; width: 18px; height: 20px; cursor: pointer; font-size: 9px; padding: 0; margin: 0;">▲</button>
                             </div>
                         </div>
                     </div>
                 </template>
 
-
-                <!-- 1. 좌측 패널 하단 버튼 영역 (기존 '🧭 비행경로 최적화' 버튼을 아래 코드로 교체) -->
-                <!-- 좌측 패널 하단 실행 버튼 그룹 -->
-                <div style="display:flex; flex-direction:column; gap:6px; width:100%; margin:6px 0;">
-                    <button type="button" id="btn_run_class1_autofly"
-                        style="width:100%; height:36px; min-height:36px; max-height:36px; padding:0 12px; margin:0; display:flex; align-items:center; justify-content:center; font-size:12.5px; font-weight:800; border-radius:6px; background:linear-gradient(135deg, #2563eb, #1d4ed8); border:1px solid #60a5fa; color:#ffffff; cursor:pointer; box-sizing:border-box;">
-                        🎓 1종실기 자율비행 실시
-                    </button>
-                    <button type="button" id="btn-download-mission"
-                        style="width:100%; height:36px; min-height:36px; max-height:36px; padding:0 12px; margin:0; display:flex; align-items:center; justify-content:center; font-size:12.5px; font-weight:800; border-radius:6px; background:#1e293b; border:1px solid #475569; color:#e2e8f0; cursor:pointer; box-sizing:border-box;">
-                        📥 비행경로 다운로드
-                    </button>
-                </div>
             </div>
+            <!-- 좌측 패널 하단 실행 버튼 그룹, 1종 실기 자율비행, 비행경로 다운로드 -->
+            <div style="display:flex; flex-direction:column; gap:6px; width:100%; margin:6px 0;">
+                <button type="button" id="btn_run_class1_autofly"
+                    style="width:100%; height:36px; min-height:36px; max-height:36px; padding:0 12px; margin:0; display:flex; align-items:center; justify-content:center; font-size:12.5px; font-weight:800; border-radius:6px; background:linear-gradient(135deg, #2563eb, #1d4ed8); border:1px solid #60a5fa; color:#ffffff; cursor:pointer; box-sizing:border-box;">
+                    🎓 1종실기 자율비행
+                </button>
+                <button type="button" id="btn_run_class1_manualfly" onclick="window.openClass1ManualFlyModal()"
+                    style="width:100%; height:36px; min-height:36px; max-height:36px; padding:0 12px; margin:0; display:flex; align-items:center; justify-content:center; font-size:12.5px; font-weight:800; border-radius:6px; background:linear-gradient(135deg, #059669, #047857); border:1px solid #34d399; color:#ffffff; cursor:pointer; box-sizing:border-box;">
+                    🎮 1종실기 수동비행
+                </button>
+            </div>
+
+
+        </div>
+    </div> <!-- ✅ 1번에서 지운 #gcs_left_waypoint_sidebar 닫는 태그를 여기에 넣으세요! -->
+        
+        <!-- 통합 검색 결과 목록 -->
+        <div id="gcs_search_layer_popup"
+            style="display: none; position: absolute; left: 380px; top: 55px; width: 310px; max-height: 280px; background: rgba(15, 23, 42, 0.98); border: 1px solid #38bdf8; border-radius: 6px; box-shadow: 0 8px 24px rgba(0,0,0,0.75); overflow: hidden; z-index: 9999;">
+            <div style="background: #1e293b; padding: 6px 10px; font-size: 11px; font-weight: 700; color: #38bdf8; border-bottom: 1px solid #334155; display: flex; justify-content: space-between; align-items: center;">
+                <span>🔍 통합 검색 결과 목록</span>
+                <button type="button" onclick="document.getElementById('gcs_search_layer_popup').style.display='none';"
+                    style="background: none; border: none; color: #94a3b8; cursor: pointer; font-weight: bold; font-size: 13px; padding: 0; margin: 0;">✕</button>
+            </div>
+            <ul id="resultDiv"
+                style="list-style: none; padding: 0; margin: 0; max-height: 240px; overflow-y: auto; font-size: 11px;">
+                <li style="color: #94a3b8; text-align: center; padding: 15px; font-size: 11px; list-style: none;">
+                    검색 결과가 여기에 표시됩니다.
+                </li>
+            </ul>
         </div>
 
         <!-- 우클릭 컨텍스트 메뉴 부분 -->
@@ -763,20 +883,38 @@
             </div>
         </div>
 
-        <!-- ② 하단 중앙 자율비행 상황바 (1~9단계 점프 + 배속 + 타임라인 슬라이더) -->
+        <!-- ② 하단 좌측 자율비행 상황바 + 좌측 원형 녹화 인디케이터 -->
         <div id="gcs_class1_playback_bar"
-            style="display:none; position:fixed; bottom:18px; left:50%; transform:translateX(-50%); width:min(740px, 92vw); background:rgba(15, 23, 42, 0.95); border:1.5px solid #38bdf8; border-radius:10px; padding:9px 14px; box-shadow:0 8px 28px rgba(0,0,0,0.75); z-index:1150; flex-direction:column; gap:7px; font-family:'Malgun Gothic', sans-serif; user-select:none; cursor:move;">
+            style="display:none; position:fixed; bottom:24px; left:162px; width:min(680px, calc(100vw - 190px)); background:rgba(15, 23, 42, 0.95); border:1.5px solid #38bdf8; border-radius:10px; padding:9px 14px; box-shadow:0 8px 28px rgba(0,0,0,0.75); z-index:1150; flex-direction:column; gap:7px; font-family:'Malgun Gothic', sans-serif; user-select:none; cursor:move;">
+
+            <!-- 비행 상황바 왼쪽 바깥(화면 좌측 끝 44px 지점): 원형 녹화 상태 인디케이터 -->
+            <div id="fl-outer-rec-circle" onclick="event.stopPropagation(); window.FlightLogUI && window.FlightLogUI.askStopRecord();"
+                title="클릭 시 녹화 중지 여부를 확인합니다"
+                style="display:none; position:absolute; left:-118px; top:50%; transform:translateY(-50%); width:104px; height:104px; border-radius:50%; background:radial-gradient(circle at 35% 30%, #991b1b, #450a0a); border:3px solid #ef4444; box-shadow:0 0 22px rgba(239, 68, 68, 0.75), inset 0 0 14px rgba(0, 0, 0, 0.6); flex-direction:column; align-items:center; justify-content:center; gap:3px; cursor:pointer; z-index:1160;">
+                <span class="fl-rec-blink-dot"
+                    style="width:14px; height:14px; border-radius:50%; background:#ff2a2a; box-shadow:0 0 10px #ff2a2a; display:inline-block;"></span>
+                <span style="color:#ffffff; font-size:13px; font-weight:900; letter-spacing:0.5px; line-height:1.1;">녹화중</span>
+                <span id="fl-outer-rec-time"
+                    style="color:#fde047; font-size:12px; font-weight:800; font-family:Consolas, monospace; letter-spacing:0.5px;">00:00:00</span>
+                <span style="color:#fca5a5; font-size:9.5px; font-weight:700;">(클릭:중지)</span>
+            </div>
+
+            <!-- 1줄: 현재 단계명 + 배속(X1/X2/X5) + 중지 + X 닫기 -->
             <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
                 <span id="c1-pb-label" style="color:#38bdf8; font-size:12px; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
                     🎓 1. 비행 전 점검 및 시동
                 </span>
                 <div style="display:flex; align-items:center; gap:4px; flex-shrink:0;">
-                    <button type="button" class="c1-spd-btn" data-spd="1" style="padding:2px 8px; font-size:11px; font-weight:800; border-radius:4px; border:1px solid #38bdf8; background:#0284c7; color:#fff; cursor:pointer;">X1</button>
-                    <button type="button" class="c1-spd-btn" data-spd="2" style="padding:2px 8px; font-size:11px; font-weight:800; border-radius:4px; border:1px solid #475569; background:#1e293b; color:#cbd5e1; cursor:pointer;">X2</button>
-                    <button type="button" class="c1-spd-btn" data-spd="5" style="padding:2px 8px; font-size:11px; font-weight:800; border-radius:4px; border:1px solid #475569; background:#1e293b; color:#cbd5e1; cursor:pointer;">X5</button>
-                    <button type="button" id="c1-pb-stop-btn" style="margin-left:4px; padding:2px 8px; font-size:11px; font-weight:800; border-radius:4px; border:1px solid #f87171; background:#dc2626; color:#fff; cursor:pointer;">⏹ 중지</button>
+                    <button type="button" class="c1-spd-btn" data-spd="1" style="padding:2px 8px; font-size:11px; font-weight:800; border-radius:4px; border:1px solid #38bdf8; background:#0284c7; color:#fff; cursor:pointer; margin:0;">X1</button>
+                    <button type="button" class="c1-spd-btn" data-spd="2" style="padding:2px 8px; font-size:11px; font-weight:800; border-radius:4px; border:1px solid #475569; background:#1e293b; color:#cbd5e1; cursor:pointer; margin:0;">X2</button>
+                    <button type="button" class="c1-spd-btn" data-spd="5" style="padding:2px 8px; font-size:11px; font-weight:800; border-radius:4px; border:1px solid #475569; background:#1e293b; color:#cbd5e1; cursor:pointer; margin:0;">X5</button>
+                    <button type="button" id="c1-pb-stop-btn" style="margin:0 0 0 4px; padding:2px 8px; font-size:11px; font-weight:800; border-radius:4px; border:1px solid #f87171; background:#dc2626; color:#fff; cursor:pointer;">⏹ 중지</button>
+                    <button type="button" id="c1-pb-close-btn" onclick="window.closeClass1PlaybackBarWithSync()" title="비행 상황바 닫기"
+                        style="margin:0 0 0 4px; padding:2px 7px; font-size:12px; font-weight:800; border-radius:4px; border:1px solid #475569; background:#1e293b; color:#94a3b8; cursor:pointer; line-height:1.2;">✕</button>
                 </div>
             </div>
+
+            <!-- 2줄: 1~9단계 빠른 점프 버튼 -->
             <div id="c1-stage-tabs-row" style="display:flex; align-items:center; gap:4px; width:100%;">
                 <button type="button" class="c1-stage-jump-btn" data-stage="STAGE_1" style="flex:1; padding:3px 2px; font-size:10.5px; font-weight:700; border-radius:4px; border:1px solid #334155; background:#1e293b; color:#94a3b8; cursor:pointer; white-space:nowrap;">1.시동</button>
                 <button type="button" class="c1-stage-jump-btn" data-stage="STAGE_2" style="flex:1; padding:3px 2px; font-size:10.5px; font-weight:700; border-radius:4px; border:1px solid #334155; background:#1e293b; color:#94a3b8; cursor:pointer; white-space:nowrap;">2.이륙</button>
@@ -788,13 +926,16 @@
                 <button type="button" class="c1-stage-jump-btn" data-stage="STAGE_8" style="flex:1; padding:3px 2px; font-size:10.5px; font-weight:700; border-radius:4px; border:1px solid #334155; background:#1e293b; color:#94a3b8; cursor:pointer; white-space:nowrap;">8.정상착륙</button>
                 <button type="button" class="c1-stage-jump-btn" data-stage="STAGE_9" style="flex:1; padding:3px 2px; font-size:10.5px; font-weight:700; border-radius:4px; border:1px solid #334155; background:#1e293b; color:#94a3b8; cursor:pointer; white-space:nowrap;">9.측풍착륙</button>
             </div>
+
+            <!-- 3줄: 진척도 번호 + 40개 비트 세그먼트 진척도 바 -->
             <div style="display:flex; align-items:center; gap:10px;">
                 <span id="c1-pb-step-num" style="color:#facc15; font-size:11px; font-weight:700; min-width:46px;">1 / 1</span>
                 <input type="range" id="c1-pb-slider" min="1" max="10" value="1" step="1" style="flex:1; accent-color:#38bdf8; cursor:pointer; height:6px;">
             </div>
-        </div>
+        </div>   
 
-        
+
+
         <!-- 지도맵상 오른쪽 패널값 -->
         <div id="gcs_main_screen_telemetry_panel"
             style="position: fixed; left: 20px; top: 80px; width: 320px; z-index: 5000; background: rgba(11, 19, 36, 0.95); border-left: 4px solid #38bdf8; border-radius: 0 6px 6px 0; box-shadow: 5px 5px 15px rgba(0,0,0,0.5); padding: 15px; font-family: 'Malgun Gothic', sans-serif; display: none; pointer-events: auto;">
@@ -1023,8 +1164,8 @@
             </div>
 
         </div>
-    </div> <!-- 오른쪽 패널 끝 -->
-</div>
+    </div> <!-- 맵창 끝 -->
+</div> <!-- 셋쩨줄  끝 -->
 
 <!-- 1. 상단 알림 토스트 -->
 <div id="gcs_port_toast_msg"
@@ -1271,6 +1412,287 @@
 </div>
 
 
+<!-- [신규] 비행 로그 DB 등록 및 녹화 시작 확인 모달 -->
+<div id="fl-record-meta-modal"
+    style="display: none; position: fixed; inset: 0; background: rgba(2, 6, 23, 0.78); backdrop-filter: blur(4px); z-index: 99999; align-items: center; justify-content: center; font-family: 'Malgun Gothic', sans-serif;">
+    <div style="width: 380px; max-width: 92vw; background: #0f172a; border: 1.5px solid #38bdf8; border-radius: 10px; box-shadow: 0 12px 32px rgba(0,0,0,0.8); overflow: hidden; color: #f8fafc;">
+        
+        <!-- 모달 헤더 -->
+        <div style="background: #1e293b; padding: 11px 14px; border-bottom: 1px solid #334155; display: flex; justify-content: space-between; align-items: center;">
+            <span style="font-size: 13.5px; font-weight: 800; color: #38bdf8;">🔴 비행 로그 녹화 · DB 정보 등록</span>
+            <button type="button" onclick="window.FlightLogUI.closeRecordModal()"
+                style="background: none; border: none; color: #94a3b8; font-size: 15px; font-weight: bold; cursor: pointer; padding: 0;">✕</button>
+        </div>
+
+        <!-- 모달 입력 폼 -->
+        <div style="padding: 14px; display: flex; flex-direction: column; gap: 10px; font-size: 12px;">
+            
+            <!-- 1줄: 비행장 & 라인 (완전 수정 불가 잠금) -->
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+                <div>
+                    <label style="display: block; color: #94a3b8; font-weight: 700; margin-bottom: 4px;">비행장 (교육장) 🔒</label>
+                    <input type="text" id="fl-modal-academy" readonly disabled tabindex="-1"
+                        style="width: 100%; height: 32px; background: #1e293b; color: #cbd5e1; border: 1px solid #334155; border-radius: 5px; padding: 0 8px; font-size: 12px; font-weight: 700; cursor: not-allowed; pointer-events: none; user-select: none; opacity: 0.9; box-sizing: border-box;">
+                </div>
+                <div>
+                    <label style="display: block; color: #94a3b8; font-weight: 700; margin-bottom: 4px;">라인 정보 🔒</label>
+                    <input type="text" id="fl-modal-line" readonly disabled tabindex="-1"
+                        style="width: 100%; height: 32px; background: #1e293b; color: #38bdf8; border: 1px solid #334155; border-radius: 5px; padding: 0 8px; font-size: 12px; font-weight: 700; cursor: not-allowed; pointer-events: none; user-select: none; opacity: 0.9; box-sizing: border-box;">
+                </div>
+            </div>
+            <div style="font-size: 10.5px; color: #94a3b8; margin-top: -6px;">
+                * 비행장·라인 수정이 필요하면 창을 닫고 좌측 상단에서 먼저 변경해 주세요.
+            </div>
+
+            <!-- 2줄: 교육생 이름 & 전화번호 뒷자리 -->
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+                <div>
+                    <label style="display: block; color: #94a3b8; font-weight: 700; margin-bottom: 4px;">교육생 이름 <span style="color:#f87171;">*</span></label>
+                    <input type="text" id="fl-modal-student" placeholder="예: 홍길동"
+                        style="width: 100%; height: 32px; background: #020617; color: #ffffff; border: 1px solid #475569; border-radius: 5px; padding: 0 8px; font-size: 12px; font-weight: 700; box-sizing: border-box;">
+                </div>
+                <div>
+                    <label style="display: block; color: #94a3b8; font-weight: 700; margin-bottom: 4px;">전화번호 뒷자리 <span style="color:#f87171;">*</span></label>
+                    <input type="text" id="fl-modal-phone" maxlength="4" placeholder="예: 1234"
+                        style="width: 100%; height: 32px; background: #020617; color: #facc15; border: 1px solid #475569; border-radius: 5px; padding: 0 8px; font-size: 12px; font-weight: 700; box-sizing: border-box;">
+                </div>
+            </div>
+
+            <!-- 3줄: 저장될 로그 파일명 (자동 조합 + 직접 수정 가능) -->
+            <div>
+                <label style="display: block; color: #94a3b8; font-weight: 700; margin-bottom: 4px;">저장 로그 파일명 (.json)</label>
+                <input type="text" id="fl-modal-filename"
+                    style="width: 100%; height: 32px; background: #020617; color: #34d399; border: 1px solid #334155; border-radius: 5px; padding: 0 8px; font-family: Consolas, monospace; font-size: 11px; box-sizing: border-box;">
+            </div>
+
+            <!-- 4줄: 시설 얼라인 기준 정보 요약 (자동 캡처) -->
+            <!-- 4줄: 드론·시설 자동 얼라인 그래픽 요약 패널 -->
+            <div style="background: rgba(15, 23, 42, 0.9); border: 1px solid #38bdf8; border-radius: 7px; padding: 9px 10px; font-size: 11px; color: #cbd5e1;">
+                <!-- 타이틀 & 상태 배지 -->
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; padding-bottom: 5px; border-bottom: 1px solid #1e293b;">
+                    <span style="color: #38bdf8; font-weight: 800; font-size: 11.5px;">🧭 드론, 시설 얼라인(자동 연동)</span>
+                    <span id="fl-modal-align-badge" style="background: rgba(16, 185, 129, 0.2); color: #34d399; border: 1px solid #10b981; border-radius: 4px; padding: 1px 6px; font-size: 10px; font-weight: 800;">
+                        드론위치 · 시설헤딩 동기화
+                    </span>
+                </div>
+
+                <!-- 좌측: 미니 얼라인 그래픽 다이어그램 / 우측: 드론(이전 시설) 비교 수치 -->
+                <div id="fl-modal-align-info" style="display: flex; align-items: center; gap: 10px;">
+                    <!-- JS(openRecordModal)에서 그래픽 SVG와 수치를 자동 렌더링합니다 -->
+                </div>
+
+                <div style="color: #94a3b8; font-size: 10px; margin-top: 6px; padding-top: 5px; border-top: 1px dashed #334155;">
+                    ※ 표기 기준: <strong style="color:#f8fafc;">드론 현재값</strong><span style="color:#94a3b8;">(연동 전 시설값)</span> · 헤딩은 <strong style="color:#facc15;">시설 기준</strong> 고정
+                </div>
+            </div>
+        </div>
+
+        <!-- 모달 하단 실행 버튼 -->
+        <div style="padding: 10px 14px; background: #1e293b; border-top: 1px solid #334155; display: flex; justify-content: flex-end; gap: 8px;">
+            <button type="button" onclick="window.FlightLogUI.closeRecordModal()"
+                style="height: 32px; padding: 0 14px; background: #334155; color: #e2e8f0; border: 1px solid #475569; border-radius: 5px; font-size: 12px; font-weight: 700; cursor: pointer;">
+                취소
+            </button>
+            <button type="button" onclick="window.FlightLogUI.confirmAndStartRecord()"
+                style="height: 32px; padding: 0 16px; background: #dc2626; color: #ffffff; border: 1px solid #f87171; border-radius: 5px; font-size: 12px; font-weight: 800; cursor: pointer;">
+                🚀 연동 비행 시작
+            </button>
+        </div>
+    </div>
+</div>
+
+
+<!-- [신규] 녹화 중지 및 DB 저장 확인 모달 -->
+<div id="fl-stop-confirm-modal"
+    style="display: none; position: fixed; inset: 0; background: rgba(2, 6, 23, 0.75); backdrop-filter: blur(4px); z-index: 999999; align-items: center; justify-content: center; font-family: 'Malgun Gothic', sans-serif;">
+    <div style="width: 330px; max-width: 90vw; background: #0f172a; border: 1.5px solid #ef4444; border-radius: 10px; box-shadow: 0 12px 32px rgba(0,0,0,0.85); overflow: hidden; color: #f8fafc;">
+        <div style="background: #7f1d1d; padding: 10px 14px; border-bottom: 1px solid #ef4444; display: flex; align-items: center; gap: 8px;">
+            <span style="font-size: 14px; font-weight: 800; color: #ffffff;">⏹ 비행 로그 녹화 중지 확인</span>
+        </div>
+        <div style="padding: 16px 14px; font-size: 13px; color: #e2e8f0; line-height: 1.5; text-align: center;">
+            정말 녹화를 중지하고<br>현재까지의 비행 로그를 DB에 저장하시겠습니까?
+        </div>
+        <div style="padding: 10px 14px; background: #1e293b; border-top: 1px solid #334155; display: flex; justify-content: center; gap: 10px;">
+            <button type="button" onclick="window.FlightLogUI.cancelStopRecord()"
+                style="flex: 1; height: 34px; background: #334155; color: #e2e8f0; border: 1px solid #475569; border-radius: 5px; font-size: 12.5px; font-weight: 700; cursor: pointer;">
+                취소 (계속 녹화)
+            </button>
+            <button type="button" onclick="window.FlightLogUI.confirmStopRecord()"
+                style="flex: 1; height: 34px; background: #dc2626; color: #ffffff; border: 1px solid #f87171; border-radius: 5px; font-size: 12.5px; font-weight: 800; cursor: pointer;">
+                확인 (저장 후 종료)
+            </button>
+        </div>
+    </div>
+</div>
+
+
+<!-- [신규] 1종 실기 수동비행 코스 설정 모달 -->
+<div id="gcs-class1-manual-modal"
+    style="display:none; position:fixed; inset:0; background:rgba(2,6,23,0.78); backdrop-filter:blur(4px); z-index:99999; align-items:center; justify-content:center; font-family:'Malgun Gothic', sans-serif;">
+    <div style="width:410px; max-width:92vw; background:#141e33; border:1px solid #334155; border-radius:12px; box-shadow:0 16px 40px rgba(0,0,0,0.85); overflow:hidden; color:#f8fafc;">
+        
+        <!-- 헤더 -->
+        <div style="padding:16px 20px; border-bottom:1px solid #1e293b; display:flex; justify-content:space-between; align-items:center;">
+            <span style="font-size:15.5px; font-weight:800; color:#facc15;">🎮 1종 실기 수동비행 코스 설정</span>
+            <button type="button" onclick="window.closeClass1ManualFlyModal()"
+                style="background:none; border:none; color:#94a3b8; font-size:18px; cursor:pointer; padding:0; line-height:1;">✕</button>
+        </div>
+
+        <!-- 본문 -->
+        <div style="padding:16px 20px; display:flex; flex-direction:column; gap:14px;">
+            
+            <!-- 1. 기준고도 결정 -->
+            <div style="background:#0f172a; border:1px solid #1e293b; border-radius:8px; padding:12px 14px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                    <span style="font-size:13px; font-weight:800; color:#e2e8f0;">1. 기준고도 결정</span>
+                    <span style="font-size:11.5px; color:#94a3b8;">범위: 3.0m ~ 5.0m (0.5m 단위)</span>
+                </div>
+                <div style="display:flex; align-items:center; justify-content:center; gap:10px;">
+                    <button type="button" onclick="window.adjustManualBaseAlt(-0.5)"
+                        style="width:36px; height:34px; background:#1e293b; color:#f8fafc; border:1px solid #334155; border-radius:6px; font-size:13px; cursor:pointer;">▼</button>
+                    <input type="text" id="c1-manual-base-alt" value="4.0" readonly
+                        style="width:84px; height:34px; background:#020617; color:#38bdf8; border:1.5px solid #38bdf8; border-radius:6px; text-align:center; font-size:16px; font-weight:900; font-family:Consolas, monospace;">
+                    <span style="font-size:14px; font-weight:700; color:#cbd5e1;">m</span>
+                    <button type="button" onclick="window.adjustManualBaseAlt(0.5)"
+                        style="width:36px; height:34px; background:#1e293b; color:#f8fafc; border:1px solid #334155; border-radius:6px; font-size:13px; cursor:pointer;">▲</button>
+                </div>
+            </div>
+
+            <!-- 2. 삼각비행 방향 선택 -->
+            <div style="background:#0f172a; border:1px solid #1e293b; border-radius:8px; padding:12px 14px;">
+                <div style="font-size:13px; font-weight:800; color:#e2e8f0; margin-bottom:10px;">2. 삼각비행 방향 선택</div>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+                    
+                    <!-- 3시콘 (우측 시작) -->
+                    <div id="c1-manual-dir-cw" onclick="window.selectManualTriDir('CW')"
+                        style="background:#091122; border:2px solid #38bdf8; border-radius:8px; padding:8px; cursor:pointer; text-align:center; transition:0.15s;">
+                        <svg viewBox="0 0 140 82" style="width:100%; height:72px; display:block;">
+                            <text x="70" y="13" text-anchor="middle" fill="#cbd5e1" font-size="9.5" font-weight="bold">A상공(+7.5m)</text>
+                            <polygon points="70,22 24,68 116,68" fill="none" stroke="#38bdf8" stroke-width="2"/>
+                            <polygon points="95,43 87,40 91,47" fill="#38bdf8"/>
+                            <polygon points="45,43 49,47 53,40" fill="#38bdf8"/>
+                            <circle cx="70" cy="22" r="3.5" fill="#fb923c"/>
+                            <circle cx="24" cy="68" r="3.5" fill="#94a3b8"/>
+                            <circle cx="116" cy="68" r="3.5" fill="#94a3b8"/>
+                            <circle cx="70" cy="68" r="3.5" fill="#facc15"/>
+                            <text x="15" y="71" fill="#e2e8f0" font-size="9.5" font-weight="bold">B</text>
+                            <text x="125" y="71" fill="#e2e8f0" font-size="9.5" font-weight="bold">D</text>
+                            <text x="70" y="80" text-anchor="middle" fill="#facc15" font-size="9" font-weight="bold">A (시작/복귀)</text>
+                        </svg>
+                        <div style="font-size:11.5px; font-weight:800; color:#38bdf8; margin-top:4px;">🕒 3시콘 (우측 시작)</div>
+                        <div style="font-size:10px; color:#cbd5e1; margin-top:2px;">A → D → A상공 → B → A</div>
+                    </div>
+
+                    <!-- 9시콘 (좌측 시작) -->
+                    <div id="c1-manual-dir-ccw" onclick="window.selectManualTriDir('CCW')"
+                        style="background:#091122; border:1.5px solid #334155; border-radius:8px; padding:8px; cursor:pointer; text-align:center; transition:0.15s;">
+                        <svg viewBox="0 0 140 82" style="width:100%; height:72px; display:block;">
+                            <text x="70" y="13" text-anchor="middle" fill="#cbd5e1" font-size="9.5" font-weight="bold">A상공(+7.5m)</text>
+                            <polygon points="70,22 24,68 116,68" fill="none" stroke="#34d399" stroke-width="2"/>
+                            <polygon points="45,43 53,40 49,47" fill="#34d399"/>
+                            <polygon points="95,43 91,47 87,40" fill="#34d399"/>
+                            <circle cx="70" cy="22" r="3.5" fill="#fb923c"/>
+                            <circle cx="24" cy="68" r="3.5" fill="#94a3b8"/>
+                            <circle cx="116" cy="68" r="3.5" fill="#94a3b8"/>
+                            <circle cx="70" cy="68" r="3.5" fill="#facc15"/>
+                            <text x="15" y="71" fill="#e2e8f0" font-size="9.5" font-weight="bold">B</text>
+                            <text x="125" y="71" fill="#e2e8f0" font-size="9.5" font-weight="bold">D</text>
+                            <text x="70" y="80" text-anchor="middle" fill="#facc15" font-size="9" font-weight="bold">A (시작/복귀)</text>
+                        </svg>
+                        <div style="font-size:11.5px; font-weight:800; color:#38bdf8; margin-top:4px;">🕘 9시콘 (좌측 시작)</div>
+                        <div style="font-size:10px; color:#cbd5e1; margin-top:2px;">A → B → A상공 → D → A</div>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+
+        <!-- 하단 버튼 -->
+        <div style="padding:12px 20px 16px; display:flex; justify-content:flex-end; gap:10px;">
+            <button type="button" onclick="window.closeClass1ManualFlyModal()"
+                style="height:36px; padding:0 18px; background:#334155; color:#f8fafc; border:none; border-radius:6px; font-size:13px; font-weight:700; cursor:pointer;">
+                취소
+            </button>
+            <button type="button" onclick="window.startClass1ManualFlight()"
+                style="height:36px; padding:0 20px; background:#059669; color:#ffffff; border:none; border-radius:6px; font-size:13px; font-weight:800; cursor:pointer;">
+                🎮 비행 실시
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- [신규] 1종 실기 수동비행 결과 선택 저장 모달 -->
+<div id="fl-manual-save-modal"
+    style="display:none; position:fixed; inset:0; background:rgba(2,6,23,0.78); backdrop-filter:blur(4px); z-index:99999; align-items:center; justify-content:center; font-family:'Malgun Gothic', sans-serif;">
+    <div style="width:370px; max-width:92vw; background:#0f172a; border:1.5px solid #10b981; border-radius:10px; box-shadow:0 12px 32px rgba(0,0,0,0.85); overflow:hidden; color:#f8fafc;">
+        
+        <div style="background:#064e3b; padding:11px 14px; border-bottom:1px solid #10b981; display:flex; justify-content:space-between; align-items:center;">
+            <span style="font-size:13.5px; font-weight:800; color:#a7f3d0;">🎮 1종실기 수동비행 결과 저장</span>
+            <button type="button" onclick="window.FlightLogUI.closeManualSaveModal()"
+                style="background:none; border:none; color:#a7f3d0; font-size:15px; font-weight:bold; cursor:pointer; padding:0;">✕</button>
+        </div>
+
+        <div style="padding:14px; display:flex; flex-direction:column; gap:10px; font-size:12px;">
+            <!-- 비행 성과 요약 배지 -->
+            <div id="fl-manual-summary-box"
+                style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px; background:#020617; border:1px solid #1e293b; border-radius:6px; padding:8px; text-align:center;">
+                <div>
+                    <div style="font-size:10.5px; color:#94a3b8;">비행시간</div>
+                    <div id="fl-ms-duration" style="font-size:13px; font-weight:800; color:#38bdf8; margin-top:2px;">0초</div>
+                </div>
+                <div>
+                    <div style="font-size:10.5px; color:#94a3b8;">코스 진척</div>
+                    <div id="fl-ms-steps" style="font-size:13px; font-weight:800; color:#facc15; margin-top:2px;">0 / 40</div>
+                </div>
+                <div>
+                    <div style="font-size:10.5px; color:#94a3b8;">평가 점수</div>
+                    <div id="fl-ms-score" style="font-size:13px; font-weight:900; color:#34d399; margin-top:2px;">100점</div>
+                </div>
+            </div>
+
+            <!-- 교육장 & 라인 (읽기 전용) -->
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                <div>
+                    <label style="display:block; color:#94a3b8; font-weight:700; margin-bottom:4px;">비행장 🔒</label>
+                    <input type="text" id="fl-ms-academy" readonly disabled
+                        style="width:100%; height:30px; background:#1e293b; color:#cbd5e1; border:1px solid #334155; border-radius:5px; padding:0 8px; font-size:11.5px; font-weight:700; box-sizing:border-box;">
+                </div>
+                <div>
+                    <label style="display:block; color:#94a3b8; font-weight:700; margin-bottom:4px;">라인 🔒</label>
+                    <input type="text" id="fl-ms-line" readonly disabled
+                        style="width:100%; height:30px; background:#1e293b; color:#38bdf8; border:1px solid #334155; border-radius:5px; padding:0 8px; font-size:11.5px; font-weight:700; box-sizing:border-box;">
+                </div>
+            </div>
+
+            <!-- 교육생 이름 & 전화번호 입력 -->
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                <div>
+                    <label style="display:block; color:#94a3b8; font-weight:700; margin-bottom:4px;">교육생 이름 <span style="color:#f87171;">*</span></label>
+                    <input type="text" id="fl-ms-student" placeholder="예: 홍길동"
+                        style="width:100%; height:32px; background:#020617; color:#ffffff; border:1px solid #475569; border-radius:5px; padding:0 8px; font-size:12px; font-weight:700; box-sizing:border-box;">
+                </div>
+                <div>
+                    <label style="display:block; color:#94a3b8; font-weight:700; margin-bottom:4px;">전화번호 뒷자리 <span style="color:#f87171;">*</span></label>
+                    <input type="text" id="fl-ms-phone" maxlength="4" placeholder="예: 1234"
+                        style="width:100%; height:32px; background:#020617; color:#facc15; border:1px solid #475569; border-radius:5px; padding:0 8px; font-size:12px; font-weight:700; box-sizing:border-box;">
+                </div>
+            </div>
+        </div>
+
+        <div style="padding:10px 14px; background:#1e293b; border-top:1px solid #334155; display:flex; justify-content:flex-end; gap:8px;">
+            <button type="button" onclick="window.FlightLogUI.closeManualSaveModal()"
+                style="height:32px; padding:0 14px; background:#334155; color:#e2e8f0; border:1px solid #475569; border-radius:5px; font-size:12px; font-weight:700; cursor:pointer;">
+                저장 안 함
+            </button>
+            <button type="button" onclick="window.FlightLogUI.confirmSaveManualFlight()"
+                style="height:32px; padding:0 16px; background:#059669; color:#ffffff; border:1px solid #34d399; border-radius:5px; font-size:12px; font-weight:800; cursor:pointer;">
+                💾 DB 및 홈화면에 저장
+            </button>
+        </div>
+    </div>
+</div>
+
+
 <!-- 분리된 모듈 JS -->
 <script src="/static/legacy_js/map_3d.js"></script>
 <script src="/static/legacy_js/sitl_3d_bridge.js"></script>
@@ -1283,7 +1705,9 @@
 <script src="/static/legacy_js/weather.js"></script>
 <script src="/static/legacy_js/layout_manager.js"></script>
 <script src="/static/legacy_js/sim-manager.js"></script>  
-<script src="/static/legacy_js/flight_log.js"></script>    
+<script src="/static/legacy_js/flight_log.js"></script> 
+<script src="/static/legacy_js/flight-log-manager.js"></script>     
+
 </script>
 <!-- 사이드바 열기/닫기 및 경로 최적화 통합 함수 -->
 <script>
@@ -1363,5 +1787,240 @@
     }
 })();
 </script>
+<!-- 셋째줄 전체 맵사용 -->
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const tabBtns = document.querySelectorAll(".gcs-lp-tab-btn");
+    const tabPanes = document.querySelectorAll(".gcs-lp-tab-pane");
+
+    tabBtns.forEach(btn => {
+        btn.addEventListener("click", function () {
+            const targetId = this.getAttribute("data-target");
+
+            // 탭 버튼 스타일 갱신
+            tabBtns.forEach(b => {
+                const isActive = (b === this);
+                b.classList.toggle("active", isActive);
+                b.style.color = isActive ? "#38bdf8" : "#94a3b8";
+                b.style.background = isActive ? "#1e293b" : "transparent";
+                b.style.borderBottom = isActive ? "2px solid #38bdf8" : "2px solid transparent";
+            });
+
+            // 탭 패널 표시 전환
+            tabPanes.forEach(pane => {
+                pane.style.display = (pane.id === targetId) ? "block" : "none";
+            });
+        });
+    });
+
+    // 지도 창 전체 확장 후 Cesium 캔버스 해상도 동기화
+    setTimeout(() => {
+        if (window.ws3d && window.ws3d.viewer) {
+            window.ws3d.viewer.resize();
+            window.ws3d.viewer.scene.requestRender();
+        }
+    }, 150);
+});
+</script>
+
+<!-- // 1. 비행 상황바 X 닫기 + 왼쪽 패널 체크박스 연동 함수 -->
+<script>
+window.closeClass1PlaybackBarWithSync = function () {
+    const bar = document.getElementById('gcs_class1_playback_bar');
+    const chk = document.getElementById('chk-left-flight-status-bar');
+
+    if (bar) {
+        bar.style.display = 'none';
+    }
+    if (chk) {
+        chk.checked = false;
+    }
+    // 기존 토글 함수가 상태 변수를 관리하고 있다면 함께 호출
+    if (typeof window.toggleClass1PlaybackBar === 'function') {
+        window.toggleClass1PlaybackBar(false);
+    }
+};
+
+// 2. 자율비행 시작 등으로 비행 상황바가 외부에서 열리거나 닫힐 때 왼쪽 체크박스 자동 동기화
+window.addEventListener('DOMContentLoaded', () => {
+    const bar = document.getElementById('gcs_class1_playback_bar');
+    const chk = document.getElementById('chk-left-flight-status-bar');
+
+    if (bar && chk) {
+        const observer = new MutationObserver(() => {
+            const isVisible = window.getComputedStyle(bar).display !== 'none';
+            if (chk.checked !== isVisible) {
+                chk.checked = isVisible;
+            }
+        });
+        observer.observe(bar, { attributes: true, attributeFilter: ['style', 'class'] });
+    }
+});
+</script>
+
+<!-- 2.8초 간격으로 SYSTEMS → SIMULATOR → DRONE 순서로 자동 교대합니다. -->
+<script>
+window.addEventListener('DOMContentLoaded', () => {
+    // -------------------------------------------------------------------------
+    // 1. 우측 배지(SYSTEMS / SIMULATOR / DRONE) 교대 애니메이션
+    // -------------------------------------------------------------------------
+    const svgWords = document.querySelectorAll('.sunbee-logo-svg .svg-role-word');
+    if (svgWords.length) {
+        let wordIdx = 0;
+        setInterval(() => {
+            const prev = svgWords[wordIdx];
+            wordIdx = (wordIdx + 1) % svgWords.length;
+            const next = svgWords[wordIdx];
+
+            prev.classList.remove('active');
+            prev.classList.add('exit');
+            next.classList.remove('exit');
+            next.classList.add('active');
+
+            setTimeout(() => prev.classList.remove('exit'), 600);
+        }, 2800);
+    }
+
+    // -------------------------------------------------------------------------
+    // 2. 좌측 브랜드 5종 표기 × 5대 텍스트 모션 순환
+    // -------------------------------------------------------------------------
+    const brandTextEl = document.getElementById('sunbee-brand-text');
+    if (brandTextEl) {
+        // 5가지 브랜드 표기 및 글자 길이에 맞춘 최적 폰트 크기
+        const BRAND_VARIANTS = [
+            { text: 'SUNBEE',        size: '26', spacing: '1.5' },
+            { text: '선비',          size: '25', spacing: '4.0' },
+            { text: '船 飛',         size: '24', spacing: '2.0' },
+            { text: 'ㅅ ㅓ ㄴ ㅂ ㅣ', size: '18', spacing: '0.5' },
+            { text: 'SunBee',        size: '26', spacing: '1.2' }
+        ];
+
+        // 5가지 대표 텍스트 모션
+        const TEXT_EFFECTS = ['TYPING', 'FLY', 'SPIN', 'BOUNCE', 'SPACING'];
+
+        let bIdx = 0;
+        let eIdx = 0;
+        let typingTimer = null;
+
+        function playBrandTransition() {
+            const item = BRAND_VARIANTS[bIdx % BRAND_VARIANTS.length];
+            const effect = TEXT_EFFECTS[eIdx % TEXT_EFFECTS.length];
+
+            // 기존 애니메이션 클래스 및 타이머 초기화
+            if (typingTimer) clearInterval(typingTimer);
+            brandTextEl.classList.remove('sb-anim-fly', 'sb-anim-spin', 'sb-anim-bounce', 'sb-anim-spacing');
+            void brandTextEl.offsetWidth; // Reflow 트리거
+
+            brandTextEl.setAttribute('font-size', item.size);
+            brandTextEl.setAttribute('letter-spacing', item.spacing);
+
+            if (effect === 'TYPING') {
+                // [모션 5] 한 글자씩 타이핑 효과
+                brandTextEl.textContent = '';
+                let charPos = 0;
+                const fullStr = item.text;
+                typingTimer = setInterval(() => {
+                    charPos++;
+                    brandTextEl.textContent = fullStr.slice(0, charPos);
+                    if (charPos >= fullStr.length) {
+                        clearInterval(typingTimer);
+                    }
+                }, 95);
+            } else {
+                brandTextEl.textContent = item.text;
+                if (effect === 'FLY')     brandTextEl.classList.add('sb-anim-fly');
+                if (effect === 'SPIN')    brandTextEl.classList.add('sb-anim-spin');
+                if (effect === 'BOUNCE')  brandTextEl.classList.add('sb-anim-bounce');
+                if (effect === 'SPACING') brandTextEl.classList.add('sb-anim-spacing');
+            }
+
+            bIdx++;
+            // 5개 단어가 한 바퀴 돌 때마다 다음 모션으로 바꾸거나, 매번 다르게 조합되도록 +1/+2 교차
+            eIdx = (bIdx + Math.floor(bIdx / BRAND_VARIANTS.length)) % TEXT_EFFECTS.length;
+        }
+
+        // 3.2초마다 표기와 모션 전환
+        setInterval(playBrandTransition, 3200);
+    }
+
+    // -------------------------------------------------------------------------
+    // 3. 10가지 대표 색상 × 5종 물감/웨이브 그라데이션 엔진
+    // -------------------------------------------------------------------------
+    const grad = document.getElementById('sunbee-dynamic-grad');
+    const stop0 = document.getElementById('sb-stop-0');
+    const stop1 = document.getElementById('sb-stop-1');
+    const stop2 = document.getElementById('sb-stop-2');
+    if (!grad || !stop0 || !stop1 || !stop2) return;
+
+    const COLORS_10 = [
+        '#38bdf8', '#34d399', '#facc15', '#fb923c', '#f87171',
+        '#f472b6', '#a78bfa', '#60a5fa', '#a3e635', '#ffffff'
+    ];
+    const COLOR_MODES = ['POUR_DOWN', 'SWEEP_RIGHT', 'SWEEP_LEFT', 'DIAGONAL_PRISM', 'FILL_UP'];
+
+    let colorIdx = 0;
+    let modeIdx = 0;
+    let startTime = null;
+    const DURATION = 2400;
+
+    function animateSunbeeColor(timestamp) {
+        if (!startTime) startTime = timestamp;
+        const progress = Math.min((timestamp - startTime) / DURATION, 1);
+
+        const currentColor = COLORS_10[colorIdx % COLORS_10.length];
+        const nextColor = COLORS_10[(colorIdx + 1) % COLORS_10.length];
+        const accentColor = COLORS_10[(colorIdx + 2) % COLORS_10.length];
+        const mode = COLOR_MODES[modeIdx % COLOR_MODES.length];
+
+        if (mode === 'POUR_DOWN') {
+            grad.setAttribute('x1', '0'); grad.setAttribute('y1', '6');
+            grad.setAttribute('x2', '0'); grad.setAttribute('y2', '32');
+            const p = Math.round(progress * 100);
+            stop0.setAttribute('offset', '0%'); stop0.setAttribute('stop-color', nextColor);
+            stop1.setAttribute('offset', `${p}%`); stop1.setAttribute('stop-color', nextColor);
+            stop2.setAttribute('offset', `${Math.min(p + 12, 100)}%`); stop2.setAttribute('stop-color', currentColor);
+        } else if (mode === 'SWEEP_RIGHT') {
+            grad.setAttribute('x1', '0'); grad.setAttribute('y1', '0');
+            grad.setAttribute('x2', '120'); grad.setAttribute('y2', '0');
+            const p = Math.round(progress * 100);
+            stop0.setAttribute('offset', `${Math.max(0, p - 25)}%`); stop0.setAttribute('stop-color', nextColor);
+            stop1.setAttribute('offset', `${p}%`); stop1.setAttribute('stop-color', '#ffffff');
+            stop2.setAttribute('offset', `${Math.min(100, p + 25)}%`); stop2.setAttribute('stop-color', currentColor);
+        } else if (mode === 'SWEEP_LEFT') {
+            grad.setAttribute('x1', '120'); grad.setAttribute('y1', '0');
+            grad.setAttribute('x2', '0'); grad.setAttribute('y2', '0');
+            const p = Math.round(progress * 100);
+            stop0.setAttribute('offset', '0%'); stop0.setAttribute('stop-color', nextColor);
+            stop1.setAttribute('offset', `${p}%`); stop1.setAttribute('stop-color', nextColor);
+            stop2.setAttribute('offset', `${Math.min(100, p + 15)}%`); stop2.setAttribute('stop-color', currentColor);
+        } else if (mode === 'DIAGONAL_PRISM') {
+            grad.setAttribute('x1', '0'); grad.setAttribute('y1', '0');
+            grad.setAttribute('x2', '110'); grad.setAttribute('y2', '35');
+            const wave = Math.round(Math.sin(progress * Math.PI) * 60 + 20);
+            stop0.setAttribute('offset', '0%'); stop0.setAttribute('stop-color', currentColor);
+            stop1.setAttribute('offset', `${wave}%`); stop1.setAttribute('stop-color', accentColor);
+            stop2.setAttribute('offset', '100%'); stop2.setAttribute('stop-color', nextColor);
+        } else if (mode === 'FILL_UP') {
+            grad.setAttribute('x1', '0'); grad.setAttribute('y1', '32');
+            grad.setAttribute('x2', '0'); grad.setAttribute('y2', '6');
+            const p = Math.round(progress * 100);
+            stop0.setAttribute('offset', '0%'); stop0.setAttribute('stop-color', nextColor);
+            stop1.setAttribute('offset', `${p}%`); stop1.setAttribute('stop-color', nextColor);
+            stop2.setAttribute('offset', `${Math.min(100, p + 10)}%`); stop2.setAttribute('stop-color', currentColor);
+        }
+
+        if (progress >= 1) {
+            startTime = timestamp;
+            colorIdx = (colorIdx + 1) % COLORS_10.length;
+            modeIdx = (modeIdx + 1) % COLOR_MODES.length;
+        }
+
+        requestAnimationFrame(animateSunbeeColor);
+    }
+
+    requestAnimationFrame(animateSunbeeColor);
+});
+</script>
+
 </body>
 </html>
