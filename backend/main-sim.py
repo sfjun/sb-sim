@@ -1166,6 +1166,18 @@ async def get_main_index(request: Request):
 async def get_car_index():
     return FileResponse(os.path.join(frontend_dir, "car.html"), headers={"Cache-Control": "no-cache"})
 
+@app.get("/index.html")
+async def get_launcher_html():
+    return FileResponse(os.path.join(frontend_dir, "index.html"), headers={"Cache-Control": "no-cache"})
+
+@app.get("/index-sim.html")
+async def get_simulator_html():
+    return FileResponse(os.path.join(frontend_dir, "index-sim.html"), headers={"Cache-Control": "no-cache"})
+
+@app.get("/sb-tour.html")
+async def get_tour_html():
+    return FileResponse(os.path.join(frontend_dir, "sb-tour.html"), headers={"Cache-Control": "no-cache"})
+
 @app.get("/api/weather")
 async def get_weather(lat: float = 37.5665, lon: float = 126.9780, icao: str | None = None):
     return await weather_mgr.get_current(lat, lon, icao=icao)

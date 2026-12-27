@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SUNBEE · 3D 드론 투어 (Tour)</title>
+  <!-- 기존 index-sim.html과 동일한 브이월드 API 키를 입력해 주세요 -->
+
+  <link rel="stylesheet" href="/static/legacy_css/ol.css">    
+  <script src="/static/legacy_js/ol.js"></script>
+    
+  <!-- Three.js & 브이월드 3D 지도 구동용 리소스 -->
+  <script src="/static/legacy_js/three.min.js"></script>
+    
+  <script type="text/javascript"
+      src="https://map.vworld.kr/js/webglMapInit.js.do?version=3.0&apiKey=0DB2E2FF-05EE-499D-9621-86FC06F403D0"></script>
+
+  <!-- 404 에러 방지용 임시 파비콘 -->
+  <link rel="icon" href="data:,">
+  
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: #060b16;
+      color: #f8fafc;
+      font-family: "Malgun Gothic", "Pretendard", -apple-system, sans-serif;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* 1줄 상단 헤더 */
+    .top-header-bar {
+      height: 52px;
+      background: linear-gradient(180deg, #0f172a 0%, #090f1d 100%);
+      border-bottom: 1px solid #1e293b;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 14px;
+      flex-shrink: 0;
+      z-index: 100;
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-logo-box {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+    }
+
+    .brand-title-hanja {
+      font-size: 24px;
+      font-weight: 900;
+      letter-spacing: 3px;
+      background: linear-gradient(90deg, #38bdf8, #818cf8, #34d399);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .brand-badge {
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid #334155;
+      color: #34d399;
+      font-size: 11.5px;
+      font-weight: 800;
+      padding: 4px 10px;
+      border-radius: 5px;
+    }
+
+    .nav-pills {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .nav-btn {
+      padding: 5px 14px;
+      border-radius: 5px;
+      font-size: 12.5px;
+      font-weight: 700;
+      text-decoration: none;
+      border: 1px solid #334155;
+      color: #cbd5e1;
+      background: #0f172a;
+      transition: all 0.15s;
+    }
+    .nav-btn:hover {
+      border-color: #38bdf8;
+      color: #ffffff;
+    }
+    .nav-btn.active {
+      background: #059669;
+      border-color: #34d399;
+      color: #ffffff;
+    }
+
+    /* 2줄 메인: 좌측 투어 리스트 + 우측 3D 브이월드 투어 박스 */
+    .tour-workspace {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 360px 1fr;
+      gap: 14px;
+      padding: 14px;
+      overflow: hidden;
+    }
+
+    /* 좌측 투어 컨트롤 패널 */
+    .tour-sidebar {
+      background: #0f172a;
+      border: 1px solid #1e293b;
+      border-radius: 12px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      overflow-y: auto;
+    }
+
+    .sidebar-header {
+      border-bottom: 1px solid #1e293b;
+      padding-bottom: 10px;
+    }
+    .sidebar-header h2 {
+      font-size: 16px;
+      font-weight: 800;
+      color: #34d399;
+      margin-bottom: 4px;
+    }
+    .sidebar-header p {
+      font-size: 12px;
+      color: #94a3b8;
+    }
+
+    .tour-spot-list {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      flex: 1;
+      overflow-y: auto;
+    }
+
+    .spot-card {
+      background: #020617;
+      border: 1px solid #334155;
+      border-radius: 9px;
+      padding: 12px 14px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .spot-card:hover {
+      border-color: #38bdf8;
+    }
+    .spot-card.active {
+      border: 1.5px solid #34d399;
+      background: rgba(6, 78, 59, 0.28);
+    }
+
+    .spot-tag {
+      display: inline-block;
+      font-size: 10.5px;
+      font-weight: 800;
+      color: #38bdf8;
+      background: rgba(2, 132, 199, 0.18);
+      padding: 2px 7px;
+      border-radius: 4px;
+      margin-bottom: 5px;
+    }
+    .spot-card.active .spot-tag {
+      color: #34d399;
+      background: rgba(16, 185, 129, 0.2);
+    }
+
+    .spot-title {
+      font-size: 14.5px;
+      font-weight: 800;
+      color: #f1f5f9;
+      margin-bottom: 4px;
+    }
+    .spot-desc {
+      font-size: 12px;
+      color: #94a3b8;
+      line-height: 1.45;
+    }
+
+    .tour-control-box {
+      background: #020617;
+      border: 1px solid #334155;
+      border-radius: 9px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .ctrl-btn-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+    }
+
+    .btn-tour-action {
+      padding: 9px 10px;
+      border-radius: 7px;
+      border: none;
+      font-size: 12.5px;
+      font-weight: 800;
+      cursor: pointer;
+      color: #ffffff;
+      transition: filter 0.15s;
+    }
+    .btn-tour-action:hover {
+      filter: brightness(1.12);
+    }
+    .btn-orbit {
+      background: linear-gradient(135deg, #059669, #10b981);
+    }
+    .btn-stop {
+      background: #334155;
+    }
+    .btn-goto-sim {
+      width: 100%;
+      background: linear-gradient(135deg, #0284c7, #2563eb);
+      text-align: center;
+      text-decoration: none;
+      display: block;
+    }
+
+    /* 우측 대형 3D 지도 박스 */
+    .tour-map-box {
+      position: relative;
+      background: #020617;
+      border: 1.5px solid #334155;
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.7);
+    }
+
+    #tour-vworld-map {
+      width: 100%;
+      height: 100%;
+    }
+
+    .tour-hud-overlay {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      right: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+      z-index: 20;
+    }
+
+    .hud-pill {
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid #38bdf8;
+      border-radius: 8px;
+      padding: 7px 14px;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #f8fafc;
+      backdrop-filter: blur(6px);
+    }
+
+    @media (max-width: 900px) {
+      .tour-workspace {
+        grid-template-columns: 1fr;
+        grid-template-rows: 260px 1fr;
+      }
+    }
+
+    /* 우측 하단 플로팅 투어 비행 상황바 (배속 + 시간/진척도 바) */
+    .tour-bottom-playback {
+      position: absolute;
+      left: 14px;
+      right: 14px;
+      bottom: 14px;
+      background: rgba(15, 23, 42, 0.90);
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      z-index: 25;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.65);
+    }
+
+    .tour-spd-group {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .tour-spd-btn {
+      background: #1e293b;
+      color: #94a3b8;
+      border: 1px solid #334155;
+      border-radius: 5px;
+      padding: 4px 8px;
+      font-size: 11.5px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .tour-spd-btn.active {
+      background: #0284c7;
+      color: #ffffff;
+      border-color: #38bdf8;
+    }
+
+    .tour-progress-wrap {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .tour-progress-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11.5px;
+      font-family: Consolas, "Malgun Gothic", monospace;
+      color: #cbd5e1;
+    }
+
+    .tour-progress-track {
+      width: 100%;
+      height: 8px;
+      background: #020617;
+      border: 1px solid #334155;
+      border-radius: 999px;
+      overflow: hidden;
+      cursor: pointer;
+    }
+
+    .tour-progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #0284c7, #34d399);
+      transition: width 0.08s linear;
+    }
+  </style>
+</head>
+<body>
+  <main class="tour-workspace">
+    <!-- 좌측: 투어 스팟 선택 & 자동 비행 컨트롤 -->
+    <aside class="tour-sidebar">
+      <div class="sidebar-header">
+        <h2>🌏 3D 항공 투어 코스</h2>
+        <p>코스를 선택하면 우측 3D 지도에서 자동 비행 투어가 시작됩니다.</p>
+      </div>
+
+      <div id="tour-spot-list" class="tour-spot-list"></div>
+
+      <div class="tour-control-box">
+        <div class="ctrl-btn-row">
+          <button type="button" id="btn-tour-orbit" class="btn-tour-action btn-orbit">🔄 360° 자동 선회</button>
+          <button type="button" id="btn-tour-stop" class="btn-tour-action btn-stop">⏹ 투어 정지</button>
+        </div>
+        <!-- <button type="button" id="btn-open-sim-here"
+                onclick="openSimulatorAtTourLocation()"
+                style="width:100%; margin-top:10px; padding:11px 14px; border:none; border-radius:8px; background:linear-gradient(135deg, #0284c7, #38bdf8); color:#ffffff; font-size:13.5px; font-weight:800; cursor:pointer; box-shadow:0 4px 14px rgba(2,132,199,0.4);">
+                🚀 이 위치로 Simulator 열기 →
+        </button> -->
+        <a id="btn-tour-open-sim" href="index-sim.html?group=sedong" class="btn-tour-action btn-open-sim" style="display:flex; align-items:center; justify-content:center; width:100%; margin-top:10px; padding:11px 14px; border-radius:8px; background:linear-gradient(135deg, #0284c7, #38bdf8); color:#ffffff; font-size:13.5px; font-weight:800; text-decoration:none; box-shadow:0 4px 14px rgba(2,132,199,0.4); cursor:pointer;">
+            🚀 이 위치로 Simulator 열기 →
+        </a>
+    </div>
+    </aside>
+
+    <!-- 우측: 브이월드 3D 지도 투어 박스 -->
+    <section class="tour-map-box">
+      <div class="tour-hud-overlay">
+        <div id="tour-hud-title" class="hud-pill">🚁 투어 대기 중 · 좌측 코스를 선택해 주세요</div>
+        <div id="tour-hud-coords" class="hud-pill" style="font-family: Consolas, monospace; color: #34d399;">ALT 80m · 360° READY</div>
+      </div>
+      <div id="vmap" style="width: 100%; height: 100%;"></div>
+      <!-- 하단 투어 비행 상황바 (배속 + 경과시간/진척도 바) -->
+      <div class="tour-bottom-playback">
+        <div class="tour-spd-group">
+          <button type="button" class="tour-spd-btn active" data-speed="1">X1</button>
+          <button type="button" class="tour-spd-btn" data-speed="2">X2</button>
+          <button type="button" class="tour-spd-btn" data-speed="5">X5</button>
+        </div>
+
+        <div class="tour-progress-wrap">
+          <div class="tour-progress-meta">
+            <span id="tour-pb-status">⏱ 00:00 / 00:30 (1바퀴 기준)</span>
+            <span id="tour-pb-pct" style="color: #34d399; font-weight: 800;">0% (0°)</span>
+          </div>
+          <div id="tour-pb-track" class="tour-progress-track" title="클릭하여 원하는 회전 각도 지점으로 이동">
+            <div id="tour-pb-fill" class="tour-progress-fill"></div>
+          </div>
+        </div>
+
+        <button type="button" id="btn-tour-bar-toggle" class="btn-tour-action btn-orbit" style="padding: 6px 12px; font-size: 12px; flex-shrink: 0;">⏸ 일시정지</button>
+      </div>
+
+
+
+
+    </section>
+    
+  </main>
+
+
+<!-- // sb-tour.html 내 [🚀 이 위치로 Simulator 열기 →] 버튼 클릭 핸들러 -->
+<script>
+function openSimulatorAtTourLocation() {
+    // 1) 부모 창(index-sim.html)이 있으면 이중 헤더 없이 시뮬레이터 맵만 활성화
+    if (window.parent && typeof window.parent.switchMainView === "function") {
+        window.parent.switchMainView("simulator", "sedong");
+
+        // 현재 투어 지도(ws3d 또는 vmap) 중심 좌표가 있으면 부모 지도 카메라도 해당 위치로 이동
+        try {
+            if (typeof currentCourse !== "undefined" && currentCourse && typeof window.parent.moveMapToCoords === "function") {
+                window.parent.moveMapToCoords(currentCourse.lat, currentCourse.lon);
+            }
+        } catch (_) {}
+    } else {
+        // 2) 단독 페이지 접속 시 이동
+        window.top.location.href = "index-sim.html?group=sedong";
+    }
+}
+</script>
+
+<!-- 애니메이션 효과 -->
+<script>
+    (function initSunbee3DTour() {
+      const DEFAULT_SPOTS = new Array(
+        {
+          id: "seoul_hangang",
+          groupId: "sedong",
+          tag: "도심 3D 랜드마크",
+          title: "서울 한강 · 성수 권역 UAM 회랑 투어",
+          desc: "한강 수변 회랑과 도심 3D 건물군을 따라 저고도 순항 시점으로 비행합니다.",
+          lon: 127.04450,
+          lat: 37.53480,
+          alt: 180,
+          pitch: -25,
+          radius: 220
+        },
+        {
+          id: "incheon_bridge",
+          groupId: "sedong",
+          tag: "해상 · 교량 점검",
+          title: "인천대교 해상 장대교량 안전 점검 투어",
+          desc: "해상 교량 주탑과 상판 구간을 입체 각도로 선회하며 점검 경로를 시뮬레이션합니다.",
+          lon: 126.55820,
+          lat: 37.41500,
+          alt: 160,
+          pitch: -28,
+          radius: 250
+        },
+        {
+          id: "yeouido_park",
+          groupId: "sedong",
+          tag: "도심 수변 · 고층빌딩",
+          title: "여의도 한강공원 · 금융지구 3D 투어",
+          desc: "여의도 한강 수변과 초고층 빌딩 스카이라인을 입체 시점으로 선회하며 조망합니다.",
+          lon: 126.93480,
+          lat: 37.52640,
+          alt: 210,
+          pitch: -26,
+          radius: 260
+        },
+        {
+          id: "busan_gwangan",
+          groupId: "sedong",
+          tag: "해안 · 야간/교량 투어",
+          title: "부산 광안대교 · 해운대 해안 회랑 투어",
+          desc: "광안리 해변과 광안대교 현수교 주탑 상공을 따라 해상 항공 투어를 진행합니다.",
+          lon: 129.12920,
+          lat: 35.14760,
+          alt: 175,
+          pitch: -27,
+          radius: 280
+        },
+        {
+          id: "jeju_seongsan",
+          groupId: "sedong",
+          tag: "자연 지형 · 화산 분화구",
+          title: "제주 성산일출봉 분화구 3D 항공 투어",
+          desc: "유네스코 세계자연유산 성산일출봉 정상 분화구와 해안 절벽 지형을 입체 선회합니다.",
+          lon: 126.94230,
+          lat: 33.45840,
+          alt: 280,
+          pitch: -32,
+          radius: 320
+        }
+      );
+
+      let tourSpots = [...DEFAULT_SPOTS];
+      let activeSpot = tourSpots.at(0);
+      let orbitTimer = null;      
+  
+      let orbitAngleDeg = 0;
+      let tourSpeedMultiplier = 1;
+      let tourElapsedSec = 0;
+      const BASE_LAP_SEC = 30; // X1 기준 1바퀴(360도) 30초
+
+      const listEl = document.getElementById("tour-spot-list");
+      const hudTitle = document.getElementById("tour-hud-title");
+      const hudCoords = document.getElementById("tour-hud-coords");
+      const openSimBtn = document.getElementById("btn-tour-open-sim");
+      const pbStatusEl = document.getElementById("tour-pb-status");
+      const pbPctEl = document.getElementById("tour-pb-pct");
+      const pbFillEl = document.getElementById("tour-pb-fill");
+      const barToggleBtn = document.getElementById("btn-tour-bar-toggle");
+
+      function formatSecMMSS(sec) {
+        const s = Math.max(0, Math.floor(sec));
+        const mm = String(Math.floor(s / 60)).padStart(2, "0");
+        const ss = String(s % 60).padStart(2, "0");
+        return `${mm}:${ss}`;
+      }
+
+      function updateTourPlaybackUI() {
+        const pct = Math.min(100, Math.round((orbitAngleDeg / 360) * 100));
+        const lapSec = Math.round(BASE_LAP_SEC / tourSpeedMultiplier);
+        if (pbStatusEl) {
+          pbStatusEl.textContent = `⏱ ${formatSecMMSS(tourElapsedSec)} / ${formatSecMMSS(lapSec)} (${tourSpeedMultiplier}x)`;
+        }
+        if (pbPctEl) {
+          pbPctEl.textContent = `${pct}% (${Math.round(orbitAngleDeg)}°)`;
+        }
+        if (pbFillEl) {
+          pbFillEl.style.width = `${pct}%`;
+        }
+      }
+
+
+
+            function applyOrbitCameraFrame(spot, angleDeg) {
+        if (typeof ws3d === "undefined" || !ws3d || !ws3d.viewer || typeof Cesium === "undefined") return;
+        const viewer = ws3d.viewer;
+        const mPerDegLat = 111320.0;
+        const mPerDegLon = 111320.0 * Math.cos(Cesium.Math.toRadians(spot.lat));
+
+        const rad = Cesium.Math.toRadians(angleDeg);
+        const dEast = spot.radius * Math.sin(rad);
+        const dNorth = spot.radius * Math.cos(rad);
+
+        const camLon = spot.lon + (dEast / mPerDegLon);
+        const camLat = spot.lat + (dNorth / mPerDegLat);
+        const headingDeg = (angleDeg + 180) % 360;
+
+        viewer.camera.lookAtTransform(Cesium.Matrix4.IDENTITY);
+        viewer.camera.setView({
+          destination: Cesium.Cartesian3.fromDegrees(camLon, camLat, spot.alt),
+          orientation: {
+            heading: Cesium.Math.toRadians(headingDeg),
+            pitch: Cesium.Math.toRadians(spot.pitch || -30),
+            roll: 0.0
+          }
+        });
+
+        if (hudCoords) {
+          hudCoords.textContent = `ALT ${Math.round(spot.alt)}m · PITCH ${Math.round(spot.pitch)}° · R ${Math.round(spot.radius)}m`;
+        }
+        updateTourPlaybackUI();
+      }
+
+      // [신규] 사용자가 마우스/휠로 조절한 현재 카메라 높이(alt)·각도(pitch)·반경(radius)·방위각을 그대로 캡처
+      function syncOrbitFromCurrentCamera(spot) {
+        if (!spot || typeof ws3d === "undefined" || !ws3d || !ws3d.viewer || typeof Cesium === "undefined") return;
+        const cam = ws3d.viewer.camera;
+        const carto = Cesium.Cartographic.fromCartesian(cam.position);
+        if (!carto) return;
+
+        const curLon = Cesium.Math.toDegrees(carto.longitude);
+        const curLat = Cesium.Math.toDegrees(carto.latitude);
+        const curAlt = Math.max(20, carto.height);
+        const curPitchDeg = Math.max(-88, Math.min(-5, Cesium.Math.toDegrees(cam.pitch)));
+
+        const mPerDegLat = 111320.0;
+        const mPerDegLon = 111320.0 * Math.cos(Cesium.Math.toRadians(spot.lat));
+        const dEast = (curLon - spot.lon) * mPerDegLon;
+        const dNorth = (curLat - spot.lat) * mPerDegLat;
+        const dist = Math.hypot(dEast, dNorth);
+
+        // 현재 카메라 높이·각도·선회 반경을 그대로 적용
+        spot.alt = curAlt;
+        spot.pitch = curPitchDeg;
+        if (dist >= 20 && dist <= 3000) {
+          spot.radius = dist;
+          const degFromCenter = (Cesium.Math.toDegrees(Math.atan2(dEast, dNorth)) + 360) % 360;
+          orbitAngleDeg = degFromCenter;
+        }
+      }
+
+      function bindUserCameraTakeover() {
+        const vmapEl = document.getElementById("vmap");
+        if (!vmapEl || vmapEl._takeoverBound) return;
+        vmapEl._takeoverBound = true;
+
+        ["pointerdown", "wheel", "touchstart"].forEach(evtName => {
+          vmapEl.addEventListener(evtName, () => {
+            if (orbitTimer) {
+              stopOrbit(true);
+            }
+          }, { passive: true });
+        });
+      }
+
+      function renderSpotCards() {
+        if (!listEl) return;
+        listEl.innerHTML = "";
+        tourSpots.forEach(spot => {
+          const card = document.createElement("div");
+          card.className = "spot-card" + (spot.id === activeSpot.id ? " active" : "");
+          card.innerHTML = `
+            <span class="spot-tag">${spot.tag}</span>
+            <div class="spot-title">${spot.title}</div>
+            <div class="spot-desc">${spot.desc}</div>
+          `;
+          card.onclick = () => selectAndFlyToSpot(spot, true);
+          listEl.appendChild(card);
+        });
+      }
+
+      function stopOrbit(byUserControl = false) {
+        if (orbitTimer) {
+          clearInterval(orbitTimer);
+          orbitTimer = null;
+        }
+        if (barToggleBtn) {
+          barToggleBtn.textContent = "▶️ 현재시점으로 선회";
+          barToggleBtn.className = "btn-tour-action btn-orbit";
+        }
+        if (hudTitle && activeSpot) {
+          hudTitle.textContent = byUserControl
+            ? `🖐️ [직접 시점 조절 중] 높이·각도 조절 후 '360° 자동 선회'를 누르세요`
+            : `⏸ [투어 일시정지] ${activeSpot.title}`;
+        }
+      }
+
+      function startOrbit(spot, keepCurrentCamera = false) {
+        stopOrbit(false);
+        bindUserCameraTakeover();
+        if (typeof ws3d === "undefined" || !ws3d || !ws3d.viewer || typeof Cesium === "undefined") return;
+
+        // 사용자가 화면 높이·각도를 조절한 뒤 재개한 경우 현재 카메라 구도를 그대로 유지
+        if (keepCurrentCamera) {
+          syncOrbitFromCurrentCamera(spot);
+        }
+
+        if (barToggleBtn) {
+          barToggleBtn.textContent = "⏸ 일시정지";
+          barToggleBtn.className = "btn-tour-action btn-stop";
+        }
+        if (hudTitle) {
+          hudTitle.textContent = `🔄 [360° 선회 중 · ${tourSpeedMultiplier}x] 고도 ${Math.round(spot.alt)}m · 각도 ${Math.round(spot.pitch)}°`;
+        }
+
+        orbitTimer = setInterval(() => {
+          const dtSec = 0.03 * tourSpeedMultiplier;
+          tourElapsedSec += dtSec;
+          orbitAngleDeg = (orbitAngleDeg + (12.0 * dtSec)) % 360;
+          applyOrbitCameraFrame(spot, orbitAngleDeg);
+        }, 30);
+      }
+
+      function selectAndFlyToSpot(spot, autoOrbit = true) {
+        activeSpot = spot;
+        orbitAngleDeg = 0;
+        tourElapsedSec = 0;
+        updateTourPlaybackUI();
+        renderSpotCards();
+
+        if (openSimBtn) {
+          openSimBtn.href = `index-sim.html?group=${encodeURIComponent(spot.groupId || "sedong")}`;
+        }
+
+        if (typeof ws3d === "undefined" || !ws3d || !ws3d.viewer || typeof Cesium === "undefined") return;
+        const viewer = ws3d.viewer;
+
+        stopOrbit(false);
+        if (hudTitle) hudTitle.textContent = `✈️ 이동 중: ${spot.title}`;
+
+        viewer.camera.lookAtTransform(Cesium.Matrix4.IDENTITY);
+        viewer.camera.flyTo({
+          destination: Cesium.Cartesian3.fromDegrees(spot.lon, spot.lat - 0.0012, spot.alt),
+          orientation: {
+            heading: 0.0,
+            pitch: Cesium.Math.toRadians(spot.pitch || -30),
+            roll: 0.0
+          },
+          duration: 1.5,
+          complete: () => {
+            if (autoOrbit) startOrbit(spot);
+          }
+        });
+      }
+
+      // 배속 버튼(X1, X2, X5) 이벤트 바인딩
+      document.querySelectorAll(".tour-spd-btn").forEach(btn => {
+        btn.onclick = () => {
+          tourSpeedMultiplier = parseFloat(btn.dataset.speed) || 1;
+          document.querySelectorAll(".tour-spd-btn").forEach(b => b.classList.remove("active"));
+          btn.classList.add("active");
+          updateTourPlaybackUI();
+          if (orbitTimer && hudTitle && activeSpot) {
+            hudTitle.textContent = `🔄 [360° 자동 투어 중 · ${tourSpeedMultiplier}x] ${activeSpot.title}`;
+          }
+        };
+      });
+
+      // 시간바(진척도 트랙) 클릭 시 원하는 회전 각도로 즉시 이동
+      const pbTrackEl = document.getElementById("tour-pb-track");
+      if (pbTrackEl) {
+        pbTrackEl.onclick = (e) => {
+          const rect = pbTrackEl.getBoundingClientRect();
+          const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+          orbitAngleDeg = ratio * 360;
+          tourElapsedSec = ratio * (BASE_LAP_SEC / tourSpeedMultiplier);
+          applyOrbitCameraFrame(activeSpot, orbitAngleDeg);
+        };
+      }
+
+      // 하단 상황바 일시정지 / 재개 토글 버튼
+      if (barToggleBtn) {
+        barToggleBtn.onclick = () => {
+          if (orbitTimer) stopOrbit(false);
+          else startOrbit(activeSpot, true);
+        };
+      }
+
+      // 브이월드 3D 지도 초기화 (map_3d.js와 100% 동일한 정식 방식)
+      let tourVworldMap = null;
+      let isTourMapStarted = false;
+
+
+      function initVworldTourMap() {
+        if (isTourMapStarted) return;
+        if (typeof vw === "undefined" || !vw || typeof vw.Map !== "function") {
+          setTimeout(initVworldTourMap, 100);
+          return;
+        }
+        isTourMapStarted = true;
+
+        const initPos = new vw.CameraPosition(
+          new vw.CoordZ(activeSpot.lon, activeSpot.lat, activeSpot.alt),
+          new vw.Direction(0, activeSpot.pitch, 0)
+        );
+
+        const options = {
+          mapId: "vmap",
+          initPosition: initPos,
+          logo: true,
+          navigation: true
+        };
+
+        tourVworldMap = new vw.Map();
+        tourVworldMap.setOption(options);
+        tourVworldMap.setMapId("vmap");
+        tourVworldMap.setInitPosition(initPos);
+        tourVworldMap.setLogoVisible(true);
+        tourVworldMap.setNavigationZoomVisible(false);
+
+        tourVworldMap.onInit = function () {
+          setTimeout(() => {
+            selectAndFlyToSpot(activeSpot, true);
+          }, 300);
+        };
+
+        tourVworldMap.start();
+
+        // ws3d.viewer(Cesium) 준비 완료 확인 후 첫 360° 자동 투어 시작
+        let retryCount = 0;
+        const waitViewerReady = setInterval(() => {
+          retryCount++;
+          if (typeof ws3d !== "undefined" && ws3d && ws3d.viewer && ws3d.viewer.camera) {
+            clearInterval(waitViewerReady);
+            selectAndFlyToSpot(activeSpot, true);
+          } else if (retryCount > 60) {
+            clearInterval(waitViewerReady);
+          }
+        }, 150);
+      }
+
+      const orbitBtn = document.getElementById("btn-tour-orbit");
+      const stopBtn = document.getElementById("btn-tour-stop");
+      if (orbitBtn) orbitBtn.onclick = () => startOrbit(activeSpot, true)
+      if (stopBtn) stopBtn.onclick = stopOrbit;
+
+      // [추가] 이 위치로 Simulator 열기 -> 이중 헤더 없이 부모 창의 Simulator 맵으로 즉시 전환
+      if (openSimBtn) {
+        openSimBtn.onclick = (e) => {
+          e.preventDefault();
+          const targetGroup = (activeSpot && activeSpot.groupId) ? activeSpot.groupId : "sedong";
+          stopOrbit(false);
+
+          if (window.parent && typeof window.parent.switchMainView === "function") {
+            window.parent.switchMainView("simulator", targetGroup);
+          } else {
+            window.top.location.href = `index-sim.html?group=${encodeURIComponent(targetGroup)}`;
+          }
+        };
+      }
+
+      renderSpotCards();
+      window.addEventListener("load", async () => {
+        // await loadRegisteredAcademies();
+        setTimeout(initVworldTourMap, 300);
+      });
+    })();
+</script>
+
+</body>
+</html>

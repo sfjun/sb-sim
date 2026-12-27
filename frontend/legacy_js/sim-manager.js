@@ -136,9 +136,21 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
-    // DOM 안정화 직후 'sedong' 그룹으로 단 1회 확실히 조회
+    // DOM 안정화 직후 URL 파라미터(?group=...) 최우선 적용 (옵션 미생성 시 선행 주입)
     setTimeout(() => {
-        const targetGroup = (groupSelect && groupSelect.value) ? groupSelect.value : 'sedong';
+        const urlGroup = (new URLSearchParams(window.location.search).get('group') || '').trim();
+        const targetGroup = urlGroup || ((groupSelect && groupSelect.value) ? groupSelect.value : 'sedong');
+
+        if (groupSelect && urlGroup) {
+            if (!Array.from(groupSelect.options).some(o => o.value === urlGroup)) {
+                const tempOpt = document.createElement('option');
+                tempOpt.value = urlGroup;
+                tempOpt.textContent = urlGroup;
+                groupSelect.appendChild(tempOpt);
+            }
+            groupSelect.value = urlGroup;
+        }
+
         window.fetchAndApplyPortsFromServer(targetGroup);
     }, 200);
 });
@@ -3303,7 +3315,7 @@ window.generateClass1TestCourseWaypoints = function (options) {
         window._gcsActiveGuideSegments = [];
     }
 
-    
+
     function buildManual40StepCourse(baseLon, baseLat, groundH, headingDeg) {
         const flightCfg = window._gcsClass1FlightConfig || { stdAltOffset: 4.0, triangleDir: "3OCLOCK" };
         const STD = parseFloat(flightCfg.stdAltOffset) || 4.0;
@@ -5810,7 +5822,18 @@ window.renderStage3DGuideLine = function (stageKey) {
     };
 
     document.addEventListener("DOMContentLoaded", async () => {
-        await window.loadDroneGroupsFromServer();
+        const urlGroup = (new URLSearchParams(window.location.search).get("group") || "").trim();
+        await window.loadDroneGroupsFromServer(urlGroup);
+
+        if (urlGroup) {
+            const gSel = document.getElementById("drone-group-select");
+            if (gSel) gSel.value = urlGroup;
+            if (typeof window.fetchAndApplyPortsFromServer === "function") {
+                await window.fetchAndApplyPortsFromServer(urlGroup);
+            }
+        }
+
+        // await window.loadDroneGroupsFromServer();
 
         const modal = document.getElementById("gcs_add_group_modal");
         const openBtn = document.getElementById("btn-open-add-group");

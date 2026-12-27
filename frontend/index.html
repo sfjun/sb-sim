@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SUNBEE · DRONE / VTOL 통합 플랫폼</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: #060b16;
+      color: #f8fafc;
+      font-family: "Malgun Gothic", "Pretendard", -apple-system, sans-serif;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* =================================================================
+       메인 영역 (Simulator & Tour & 선비-GCS 3개 대형 박스 배치)
+       ================================================================= */
+    .launcher-main-grid {
+      flex: 1;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 20px;
+      padding: 22px;
+      background:
+        radial-gradient(circle at 18% 30%, rgba(14, 165, 233, 0.12), transparent 50%),
+        radial-gradient(circle at 50% 50%, rgba(16, 185, 129, 0.09), transparent 50%),
+        radial-gradient(circle at 82% 70%, rgba(168, 85, 247, 0.12), transparent 50%),
+        #060b16;
+    }
+
+    .portal-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      border-radius: 18px;
+      padding: 32px 30px;
+      text-decoration: none;
+      color: #f8fafc;
+      background: linear-gradient(145deg, rgba(15, 23, 42, 0.92) 0%, rgba(9, 14, 28, 0.96) 100%);
+      border: 1.5px solid #1e293b;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+      transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+      overflow: hidden;
+      cursor: pointer;
+    }
+
+    .portal-card::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(56, 189, 248, 0.05) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(56, 189, 248, 0.05) 1px, transparent 1px);
+      background-size: 36px 36px;
+      pointer-events: none;
+    }
+
+    /* 1. Simulator 호버 */
+    .portal-card.card-sim:hover {
+      transform: translateY(-6px);
+      border-color: #38bdf8;
+      box-shadow: 0 25px 60px rgba(2, 132, 199, 0.35);
+    }
+
+    /* 2. Tour 호버 */
+    .portal-card.card-tour:hover {
+      transform: translateY(-6px);
+      border-color: #34d399;
+      box-shadow: 0 25px 60px rgba(5, 150, 105, 0.32);
+    }
+
+    /* 3. 선비-GCS 호버 */
+    .portal-card.card-gcs:hover {
+      transform: translateY(-6px);
+      border-color: #c084fc;
+      box-shadow: 0 25px 60px rgba(147, 51, 234, 0.35);
+    }
+
+    .card-top-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      width: fit-content;
+      padding: 5px 13px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.6px;
+    }
+
+    .card-sim .card-top-tag {
+      background: rgba(2, 132, 199, 0.18);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      color: #38bdf8;
+    }
+
+    .card-tour .card-top-tag {
+      background: rgba(5, 150, 105, 0.18);
+      border: 1px solid rgba(52, 211, 153, 0.45);
+      color: #34d399;
+    }
+
+    .card-gcs .card-top-tag {
+      background: rgba(147, 51, 234, 0.18);
+      border: 1px solid rgba(192, 132, 252, 0.45);
+      color: #c084fc;
+    }
+
+    .card-center-content {
+      position: relative;
+      z-index: 1;
+      margin: auto 0;
+    }
+
+    .card-big-icon {
+      font-size: 54px;
+      margin-bottom: 16px;
+      display: block;
+      filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.5));
+    }
+
+    .card-title-en {
+      font-size: 38px;
+      font-weight: 900;
+      letter-spacing: 1.2px;
+      margin-bottom: 8px;
+    }
+
+    .card-sim .card-title-en {
+      background: linear-gradient(90deg, #ffffff, #38bdf8);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .card-tour .card-title-en {
+      background: linear-gradient(90deg, #ffffff, #34d399);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .card-gcs .card-title-en {
+      background: linear-gradient(90deg, #ffffff, #c084fc);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .card-subtitle-ko {
+      font-size: 16.5px;
+      font-weight: 700;
+      color: #cbd5e1;
+      margin-bottom: 14px;
+    }
+
+    .card-desc-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      color: #94a3b8;
+      font-size: 13.5px;
+      line-height: 1.45;
+    }
+
+    .card-desc-list li::before {
+      content: "▸ ";
+      color: #38bdf8;
+      font-weight: bold;
+    }
+    .card-tour .card-desc-list li::before {
+      color: #34d399;
+    }
+    .card-gcs .card-desc-list li::before {
+      color: #c084fc;
+    }
+
+    .card-bottom-action {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-top: 16px;
+      border-top: 1px solid rgba(148, 163, 184, 0.15);
+    }
+
+    .action-btn-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 11px 20px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 800;
+      color: #ffffff;
+      transition: filter 0.15s;
+      white-space: nowrap;
+    }
+
+    .card-sim .action-btn-pill {
+      background: linear-gradient(135deg, #0284c7, #2563eb);
+      box-shadow: 0 6px 20px rgba(37, 99, 235, 0.4);
+    }
+
+    .card-tour .action-btn-pill {
+      background: linear-gradient(135deg, #059669, #10b981);
+      box-shadow: 0 6px 20px rgba(16, 185, 129, 0.38);
+    }
+
+    .card-gcs .action-btn-pill {
+      background: linear-gradient(135deg, #7c3aed, #9333ea);
+      box-shadow: 0 6px 20px rgba(147, 51, 234, 0.42);
+    }
+
+    .portal-card:hover .action-btn-pill {
+      filter: brightness(1.12);
+    }
+
+    .card-route-hint {
+      font-family: Consolas, monospace;
+      font-size: 11.5px;
+      color: #64748b;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    @media (max-width: 1150px) {
+      .launcher-main-grid {
+        grid-template-columns: 1fr;
+        overflow-y: auto;
+      }
+      .card-title-en {
+        font-size: 32px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- 3개 대형 선택 박스: Simulator · Tour · 선비-GCS -->
+  <main class="launcher-main-grid">
+
+    <!-- 1. 좌측 박스: Simulator -->
+    <div class="portal-card card-sim" style="cursor: default;">
+      <div class="card-top-tag">GCS &amp; FLIGHT TRAINING</div>
+
+      <div class="card-center-content">
+        <span class="card-big-icon">🚁</span>
+        <h1 class="card-title-en">Simulator</h1>
+        <p class="card-subtitle-ko">드론 지상관제(GCS) · 1종 실기 비행 시뮬레이터</p>
+
+        <!-- 교육장(비행장) 검색 및 선택 패널 -->
+        <div style="background: rgba(2, 6, 23, 0.72); border: 1px solid #334155; border-radius: 12px; padding: 12px 14px; margin-bottom: 14px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 7px;">
+            <label for="launcher-academy-search" style="font-size: 12px; font-weight: 800; color: #38bdf8;">
+              🏫 교육장(비행장) 검색 및 선택
+            </label>
+            <span id="launcher-academy-count" style="font-size: 11px; color: #94a3b8;">불러오는 중...</span>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1.15fr; gap: 6px;">
+            <input
+              type="text"
+              id="launcher-academy-search"
+              placeholder="🔍 교육장명 검색..."
+              autocomplete="off"
+              style="width: 100%; background: #0f172a; color: #f8fafc; border: 1px solid #475569; border-radius: 7px; padding: 7px 10px; font-size: 12.5px; outline: none;"
+            />
+            <select
+              id="launcher-academy-select"
+              style="width: 100%; background: #0f172a; color: #38bdf8; border: 1px solid #38bdf8; border-radius: 7px; padding: 7px 9px; font-size: 12.5px; font-weight: 800; cursor: pointer; outline: none;"
+            >
+              <option value="sedong">새동드론 (기본)</option>
+            </select>
+          </div>
+        </div>
+
+        <ul class="card-desc-list">
+          <li>1종 실기평가 표준 코스 자율비행 및 조종기 수동비행 실습</li>
+          <li>실전 FC(Pixhawk/MAVLink) 연동 비행 및 시설배치도 정밀 얼라인</li>
+          <li>일자별 · 라인별 비행기록 DB 저장 및 3D 궤적 리플레이 분석</li>
+        </ul>
+      </div>
+
+      <div class="card-bottom-action">
+        <button type="button" id="btn-launch-simulator" class="action-btn-pill" style="border: none; cursor: pointer;">
+          🚀 Simulator 시작하기 →
+        </button>
+        <span id="launcher-sim-route-hint" class="card-route-hint">group=sedong</span>
+      </div>
+    </div>
+
+    <!-- 2. 중앙 박스: Tour -->
+    <div id="btn-launch-tour" class="portal-card card-tour">
+      <div class="card-top-tag">3D AERIAL TOUR &amp; GUIDE</div>
+
+      <div class="card-center-content">
+        <span class="card-big-icon">🌏</span>
+        <h1 class="card-title-en">Tour</h1>
+        <p class="card-subtitle-ko">SUNBEE 3D 비행장 투어 · 항공 경로 체험</p>
+        <ul class="card-desc-list">
+          <li>전국 드론 교육장 · 비행포트 3D 공간 프리뷰 및 시설 안내</li>
+          <li>주요 랜드마크 · 관광 · 산업 점검 항공 투어 시나리오 탐색</li>
+          <li>드론 / VTOL 기체 제원 및 비행 안전 가이드 확인</li>
+        </ul>
+      </div>
+
+      <div class="card-bottom-action">
+        <span class="action-btn-pill">🧭 Tour 입장하기 →</span>
+        <span class="card-route-hint">sb-tour.html</span>
+      </div>
+    </div>
+
+    <!-- 3. 우측 박스: 선비-GCS -> Setup 바로가기 -->
+    <div id="btn-launch-setup" class="portal-card card-gcs">
+      <div class="card-top-tag">WEB GCS &amp; INTUITIVE SETUP</div>
+
+      <div class="card-center-content">
+        <span class="card-big-icon">⚙️</span>
+        <h1 class="card-title-en">선비-GCS</h1>
+        <p class="card-subtitle-ko">별도 설치 없는 Web 기반 현장 즉시 세팅 솔루션</p>
+
+        <div style="background: rgba(88, 28, 135, 0.25); border: 1px solid rgba(192, 132, 252, 0.45); border-radius: 10px; padding: 10px 13px; margin-bottom: 14px; font-size: 12.5px; color: #e9d5ff; line-height: 1.45;">
+          🌐 <b>100% Web 브라우저 기반</b>으로 프로그램 설치 없이 현장 노트북·태블릿에서 즉시 기체 연결 및 파라미터 설정 가능
+        </div>
+
+        <ul class="card-desc-list">
+          <li>STEP 0~5 단계별 <b style="color:#e9d5ff;">직관적인 기체 Setting</b> 및 한글 파라미터 가이드</li>
+          <li>센서(가속도·나침반)·조종기(RC)·배터리 실시간 측정 마법사</li>
+          <li>기체별 파라미터 버전 스냅샷·Diff 비교 및 프리플라이트 A4 점검표 출력</li>
+        </ul>
+      </div>
+
+      <div class="card-bottom-action">
+        <span class="action-btn-pill">🛠️ Setup 바로가기 →</span>
+        <span class="card-route-hint">Setup · 기체 설정</span>
+      </div>
+    </div>
+
+  </main>
+  <script>
+    (function initLauncherAcademySelector() {
+      const searchInput = document.getElementById("launcher-academy-search");
+      const selectEl = document.getElementById("launcher-academy-select");
+      const countEl = document.getElementById("launcher-academy-count");
+      const launchBtn = document.getElementById("btn-launch-simulator");
+      const tourBtn = document.getElementById("btn-launch-tour");
+      const setupBtn = document.getElementById("btn-launch-setup");
+      const routeHint = document.getElementById("launcher-sim-route-hint");
+
+      let allGroups = [
+        { group_id: "sedong", group_name: "새동드론" }
+      ];
+
+      function renderSelectOptions(keyword = "") {
+        const kw = keyword.trim().toLowerCase();
+        const filtered = kw
+          ? allGroups.filter(g =>
+              String(g.group_name || "").toLowerCase().includes(kw) ||
+              String(g.group_id || "").toLowerCase().includes(kw)
+            )
+          : allGroups;
+
+        const prevVal = selectEl.value;
+        selectEl.innerHTML = "";
+
+        if (filtered.length === 0) {
+          const opt = document.createElement("option");
+          opt.value = "";
+          opt.textContent = "검색 결과 없음";
+          selectEl.appendChild(opt);
+        } else {
+          filtered.forEach(g => {
+            const opt = document.createElement("option");
+            opt.value = g.group_id;
+            opt.textContent = `${g.group_name} (${g.group_id})`;
+            selectEl.appendChild(opt);
+          });
+          if (filtered.some(g => g.group_id === prevVal)) {
+            selectEl.value = prevVal;
+          }
+        }
+        updateRouteHint();
+      }
+
+      function updateRouteHint() {
+        const gid = selectEl.value || "sedong";
+        if (routeHint) routeHint.textContent = `group=${gid}`;
+      }
+
+      async function loadGroups() {
+        try {
+          const res = await fetch("/api/gcs/groups");
+          if (res.ok) {
+            const list = await res.json();
+            if (Array.isArray(list) && list.length > 0) {
+              allGroups = list;
+            }
+          }
+        } catch (e) {
+          console.warn("교육장 목록 로드 폴백:", e);
+        }
+        if (countEl) countEl.textContent = `총 ${allGroups.length}개 교육장`;
+        renderSelectOptions();
+      }
+
+      searchInput.addEventListener("input", (e) => {
+        renderSelectOptions(e.target.value);
+      });
+
+      searchInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && selectEl.value) {
+          e.preventDefault();
+          launchBtn.click();
+        }
+      });
+
+      selectEl.addEventListener("change", updateRouteHint);
+
+      // 1. Simulator 시작하기
+      launchBtn.addEventListener("click", () => {
+        const selectedGroup = selectEl.value || "sedong";
+        if (window.parent && typeof window.parent.switchMainView === "function") {
+          window.parent.switchMainView("simulator", selectedGroup);
+        } else {
+          window.top.location.href = `index-sim.html?group=${encodeURIComponent(selectedGroup)}`;
+        }
+      });
+
+      // 2. Tour 입장하기
+      if (tourBtn) {
+        tourBtn.addEventListener("click", () => {
+          if (window.parent && typeof window.parent.switchMainView === "function") {
+            window.parent.switchMainView("tour");
+          } else {
+            window.top.location.href = "index-sim.html?mode=tour";
+          }
+        });
+      }
+
+      // 3. 선비-GCS -> 상단 Setup 탭 화면으로 즉시 연결
+      if (setupBtn) {
+        setupBtn.addEventListener("click", () => {
+          if (window.parent && typeof window.parent.svSwitchTab === "function") {
+            window.parent.svSwitchTab("set");
+          } else {
+            window.top.location.href = "index-sim.html?mode=setup";
+          }
+        });
+      }
+
+      loadGroups();
+    })();
+  </script>
+</body>
+</html>

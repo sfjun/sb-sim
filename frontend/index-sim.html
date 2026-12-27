@@ -6,6 +6,31 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>선비 시뮬레이터[v1.0]</title>
+    <script>
+            (function() {
+            const p = new URLSearchParams(window.location.search);
+            if (!p.get("group")) {
+                document.documentElement.classList.add("is-subview-mode");
+            }
+        })();
+    </script>
+    <style>
+        /* 초기 진입 시 3D 맵 워크스페이스 렌더링 즉시 차단 */
+        /* display: none 대신 크기(width/height)를 유지한 채 화면 밖으로 숨겨 WebGL 3D 초기화 오류 방지 */
+        html.is-subview-mode #gcs-main-workspace {
+            display: flex !important;
+            position: fixed !important;
+            left: -99999px !important;
+            top: 0 !important;
+            width: 100vw !important;
+            height: calc(100vh - 52px) !important;
+            visibility: hidden !important;
+            pointer-events: none !important;
+        }
+        html.is-subview-mode #subpage_viewport {
+            display: flex !important;
+        }
+    </style>
 
     <!-- 분리된 모듈 CSS -->
     <link rel="stylesheet" href="/static/legacy_css/style.css">
@@ -14,8 +39,7 @@
     <link rel="stylesheet" href="/static/legacy_css/chat.css">
     <link rel="stylesheet" href="/static/legacy_css/map_3d.css">
 
-    <link rel="stylesheet" href="/static/legacy_css/ol.css">
-    
+    <link rel="stylesheet" href="/static/legacy_css/ol.css">    
     <script src="/static/legacy_js/ol.js"></script>
     
     <!-- Three.js & 브이월드 3D 지도 구동용 리소스 -->
@@ -422,7 +446,7 @@
 <body>
 <!-- 첫째줄, 최상단 탭 바, 로고, 기체접속 -->
 <div id="sv-top-tab-bar" style="display: flex; align-items: center; gap: 12px;">
-    <div class="sv-brand" style="display: flex; align-items: center; gap: 8px; flex-shrink: 0; white-space: nowrap;">
+    <div class="sv-brand" onclick="goHomeLauncher()" style="display: flex; align-items: center; gap: 8px; flex-shrink: 0; white-space: nowrap;">
         <!-- 기존 SVG 컨테이너의 viewBox, 크기(width/height), 스타일은 그대로 유지하세요 -->
         <svg class="sunbee-logo-svg" viewBox="0 0 280 42" width="240" height="36" xmlns="http://w3.org">
             <defs>
@@ -486,8 +510,8 @@
         </svg>
     </div>
 
-    <button id="sv-tab-op" class="sv-tab-btn active" onclick="svSwitchTab('op')">Simulator</button>
-    <button id="sv-tab-set" class="sv-tab-btn" onclick="svSwitchTab('set')">Tour</button>
+    <button id="sv-tab-op" class="sv-tab-btn" onclick="svSwitchTab('op')">Simulator</button>
+    <button id="sv-tab-tour" class="sv-tab-btn" onclick="svSwitchTab('tour')">Tour</button>
     <button id="sv-tab-set" class="sv-tab-btn" onclick="svSwitchTab('set')">Setup</button>
 
     <!-- 상단 바 통합 기체 연결 컨트롤러 -->
@@ -507,6 +531,16 @@
 
         <button id="sv-btn-connect-action" class="sv-btn" style="background: #059669; padding: 5px 12px; font-size: 12px;" onclick="svToggleConnection()">기체 연결</button>
     </div>
+</div>
+
+<!-- 상단 헤더 바로 아래 배치되는 초기 런처 영역 -->
+<div id="launcher_viewport" style="display: none; width: 100%; height: calc(100vh - 52px); position: relative; z-index: 500; background: #0b111e;">
+    <iframe id="launcher_frame" src="/index.html" style="width: 100%; height: 100%; border: none; display: block;"></iframe>
+</div>
+
+<!-- 초기 런처(index.html) 및 투어(sb-tour.html) 표시 영역 -->
+<div id="subpage_viewport" style="display: none; width: 100%; flex: 1; min-height: 0; position: relative; z-index: 500; background: #0b111e;">
+    <iframe id="subpage_frame" src="" style="width: 100%; height: 100%; border: none; display: block;"></iframe>
 </div>
 
 <!-- 셋째줄, 메인 컨텐츠 영역, 마브연결, 맵 -->
@@ -1692,7 +1726,101 @@
     </div>
 </div>
 
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+    const urlParams = new URLSearchParams(window.location.search);
+    const groupParam = urlParams.get("group");
+    const modeParam = urlParams.get("mode");
 
+    const subViewport = document.getElementById("subpage_viewport");
+    const subFrame = document.getElementById("subpage_frame");
+    const mainWorkspace = document.getElementById("gcs-main-workspace");
+
+    // 상단 헤더 메뉴 탐색 (Simulator / Tour)
+    const navItems = Array.from(document.querySelectorAll("header button, header a, nav button, nav a, .nav-item, .top-tab"));
+    const navSim = navItems.find(el => el.textContent.trim() === "Simulator");
+    const navTour = navItems.find(el => el.textContent.trim() === "Tour");
+
+    function updateHeaderActiveTab(targetEl) {
+        [navSim, navTour].forEach(el => {
+            if (!el) return;
+            el.classList.remove("active");
+            el.style.borderBottom = "none";
+            el.style.background = "transparent";
+        });
+        if (targetEl) {
+            targetEl.classList.add("active");
+        }
+    }
+
+    window.switchMainView = function(viewType, group = "sedong") {
+        const subViewport = document.getElementById("subpage_viewport");
+        const subFrame = document.getElementById("subpage_frame");
+        const mainWorkspace = document.getElementById("gcs-main-workspace");
+
+        const btnOp = document.getElementById("sv-tab-op");
+        const btnTour = document.getElementById("sv-tab-tour");
+        const btnSet = document.getElementById("sv-tab-set");
+        [btnOp, btnTour, btnSet].forEach(b => b && b.classList.remove("active"));
+
+        if (viewType === "launcher") {
+            document.documentElement.classList.add("is-subview-mode");
+            if (subFrame.getAttribute("src") !== "/index.html") subFrame.src = "/index.html";
+            subViewport.style.display = "flex";
+        } else if (viewType === "tour") {
+            document.documentElement.classList.add("is-subview-mode");
+            if (subFrame.getAttribute("src") !== "/sb-tour.html") subFrame.src = "/sb-tour.html";
+            subViewport.style.display = "flex";
+            if (btnTour) btnTour.classList.add("active");
+        } else if (viewType === "simulator") {
+            document.documentElement.classList.remove("is-subview-mode");
+            subViewport.style.display = "none";
+            subFrame.src = "about:blank";
+            if (mainWorkspace) {
+                mainWorkspace.style.display = "flex";
+                mainWorkspace.style.position = "relative";
+                mainWorkspace.style.left = "0";
+                mainWorkspace.style.visibility = "visible";
+                mainWorkspace.style.pointerEvents = "auto";
+            }
+            if (btnOp) btnOp.classList.add("active");
+
+            // 선택된 교육장 반영
+            const groupSelect = document.getElementById("academy_select") || document.querySelector("select[id*='group']");
+            if (groupSelect && group) {
+                groupSelect.value = group;
+                groupSelect.dispatchEvent(new Event("change"));
+            }
+            window.dispatchEvent(new Event("resize"));
+        }
+    };
+
+    if (navTour) {
+        navTour.addEventListener("click", (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            window.switchMainView("tour");
+        });
+    }
+
+    if (navSim) {
+        navSim.addEventListener("click", (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            window.switchMainView("launcher");
+        });
+    }
+
+    // 초기 진입 분기
+    if (modeParam === "tour") {
+        window.switchMainView("tour");
+    } else if (groupParam) {
+        window.switchMainView("simulator", groupParam);
+    } else {
+        window.switchMainView("launcher");
+    }
+});
+</script>
 <!-- 분리된 모듈 JS -->
 <script src="/static/legacy_js/map_3d.js"></script>
 <script src="/static/legacy_js/sitl_3d_bridge.js"></script>
@@ -1708,7 +1836,68 @@
 <script src="/static/legacy_js/flight_log.js"></script> 
 <script src="/static/legacy_js/flight-log-manager.js"></script>     
 
+
+<!-- // 1) 상단 로고 클릭 시 초기 로딩(런처) 화면으로 이동 -->
+<script>
+window.goHomeLauncher = function () {
+    const setScreen = document.getElementById('sv-setting-fullscreen');
+    if (setScreen) setScreen.style.display = 'none';
+
+    if (typeof window.switchMainView === 'function') {
+        window.switchMainView('launcher');
+    } else {
+        const subViewport = document.getElementById('subpage_viewport');
+        const subFrame = document.getElementById('subpage_frame');
+        const mainWorkspace = document.getElementById('gcs-main-workspace');
+        if (subFrame) subFrame.src = '/index.html';
+        if (subViewport) subViewport.style.display = 'flex';
+        if (mainWorkspace) mainWorkspace.style.display = 'none';
+    }
+    history.pushState({ view: 'launcher' }, '', '/index-sim.html');
+};
+
+// 2) 브라우저 왼쪽 화살표(뒤로가기) 이탈 방지 및 내부 뷰 복귀
+(function initHistoryNavigationGuard() {
+    // 최초 진입 시 현재 상태를 히스토리에 등록해 페이지 이탈 방지
+    if (!history.state) {
+        history.replaceState({ view: 'launcher' }, '', window.location.href);
+    }
+
+    // switchMainView 호출 시 히스토리 스택 자동 기록
+    if (typeof window.switchMainView === 'function') {
+        const origSwitchMainView = window.switchMainView;
+        window.switchMainView = function (viewType, group) {
+            origSwitchMainView(viewType, group);
+            const targetUrl = viewType === 'simulator' && group
+                ? `/index-sim.html?group=${encodeURIComponent(group)}`
+                : (viewType === 'tour' ? '/index-sim.html?mode=tour' : '/index-sim.html');
+            if (!history.state || history.state.view !== viewType) {
+                history.pushState({ view: viewType, group }, '', targetUrl);
+            }
+        };
+    }
+
+    // 브라우저 뒤로가기(←) 이벤트 가로채기
+    window.addEventListener('popstate', (event) => {
+        const state = event.state;
+        const setScreen = document.getElementById('sv-setting-fullscreen');
+        if (setScreen) setScreen.style.display = 'none';
+
+        if (!state || state.view === 'launcher') {
+            if (typeof window.switchMainView === 'function') {
+                window.switchMainView('launcher');
+            }
+            // 런처 상태에서 한 번 더 뒤로가기를 눌러도 사이트 밖으로 나가지 않도록 방어
+            history.pushState({ view: 'launcher' }, '', '/index-sim.html');
+        } else if (state.view === 'tour') {
+            if (typeof window.switchMainView === 'function') window.switchMainView('tour');
+        } else if (state.view === 'simulator') {
+            if (typeof window.switchMainView === 'function') window.switchMainView('simulator', state.group);
+        }
+    });
+})();
 </script>
+
 <!-- 사이드바 열기/닫기 및 경로 최적화 통합 함수 -->
 <script>
     window.isGcsLeftSidebarCollapsed = false;
