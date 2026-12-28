@@ -320,7 +320,7 @@
 
       <div class="card-bottom-action">
         <span class="action-btn-pill">🧭 Tour 입장하기 →</span>
-        <span class="card-route-hint">sb-tour.html</span>
+        <span class="card-route-hint">3D 항공 투어</span>
       </div>
     </div>
 
@@ -440,11 +440,12 @@
         }
       });
 
-      // 2. Tour 입장하기
+      // 2. Tour 입장하기 -> 구형 sb-tour.html 대신 index-sim.html 통합 Tour 탭 즉시 실행
       if (tourBtn) {
-        tourBtn.addEventListener("click", () => {
-          if (window.parent && typeof window.parent.switchMainView === "function") {
-            window.parent.switchMainView("tour");
+        tourBtn.addEventListener("click", (e) => {
+          e.preventDefault();
+          if (window.parent && typeof window.parent.svSwitchTab === "function") {
+            window.parent.svSwitchTab("tour");
           } else {
             window.top.location.href = "index-sim.html?mode=tour";
           }
@@ -465,5 +466,6 @@
       loadGroups();
     })();
   </script>
+
 </body>
 </html>
