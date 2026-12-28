@@ -1622,55 +1622,31 @@ async function initQgcSetupUI() {
 // 2. 상단 탭 전환 (Simulator <-> Tour <-> Setup)
 window.svSwitchTab = function (mode) {
     const setScreen = document.getElementById('sv-setting-fullscreen');
-    const subViewport = document.getElementById('subpage_viewport');
-    const subFrame = document.getElementById('subpage_frame');
-    const mainWorkspace = document.getElementById('gcs-main-workspace');
-
     const btnOp = document.getElementById('sv-tab-op');
     const btnTour = document.getElementById('sv-tab-tour');
     const btnSet = document.getElementById('sv-tab-set');
 
-    // 모든 탭 활성화 클래스 초기화
     [btnOp, btnTour, btnSet].forEach(btn => {
         if (btn) btn.classList.remove('active');
     });
 
-    if (mode === 'tour') {
-        // Setup 및 3D 시뮬레이터 본문 숨기고 헤더 아래에 sb-tour.html 표시
-        if (setScreen) setScreen.style.display = 'none';
-        if (mainWorkspace) mainWorkspace.style.display = 'none';
-        document.documentElement.classList.add('is-subview-mode');
-
-        if (subViewport && subFrame) {
-            if (subFrame.getAttribute('src') !== '/sb-tour.html') {
-                subFrame.src = '/sb-tour.html';
-            }
-            subViewport.style.display = 'flex';
-        }
-        if (btnTour) btnTour.classList.add('active');
-
-    } else if (mode === 'set') {
-        // Setup 전체 화면 표시
-        if (subViewport) subViewport.style.display = 'none';
+    if (mode === 'set') {
+        if (window.TourSidebarMgr) window.TourSidebarMgr.stopOrbit();
         if (setScreen) setScreen.style.display = 'block';
         if (btnSet) btnSet.classList.add('active');
-
         if (!svLoadedOnce) {
             svFetchParams();
             svLoadedOnce = true;
         }
-
+    } else if (mode === 'tour') {
+        // 구형 sb-tour.html 대신 단일 3D 워크스페이스 + 좌측 투어모드 패드 실행
+        if (typeof window.switchMainView === 'function') {
+            window.switchMainView('tour');
+        }
     } else {
-        // 'op' (Simulator) 모드: Setup 숨기고 시뮬레이터 또는 런처 복귀
-        if (setScreen) setScreen.style.display = 'none';
-        if (btnOp) btnOp.classList.add('active');
-
+        // 'op' (Simulator 교육모드) 실행
         if (typeof window.switchMainView === 'function') {
             window.switchMainView('simulator');
-        } else {
-            if (subViewport) subViewport.style.display = 'none';
-            if (mainWorkspace) mainWorkspace.style.display = 'flex';
-            window.dispatchEvent(new Event('resize'));
         }
     }
 };

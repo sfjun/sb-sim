@@ -811,6 +811,13 @@
          * [개선] 홈카드 상태일 때 홈카드 위치 3cm(약 115px) 아래에 일자별 · 라인별 비행로그 테이블 자동 생성
          */
         renderHomeLogBoard: async function (forceRefresh = false) {
+
+            const tourPane = document.getElementById('gcs-sidebar-tour-mode');
+            if (tourPane && tourPane.style.display !== 'none') {
+                this.hideHomeLogBoard();
+                return;
+            }
+
             const lineSelect = document.getElementById('drone-line-select');
             const selectedVal = lineSelect ? (lineSelect.value || '').trim() : '';
             const selectedText = (lineSelect && lineSelect.selectedIndex >= 0)
