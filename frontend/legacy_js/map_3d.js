@@ -3467,6 +3467,11 @@ window.clearGcsSimulationResiduals = function () {
         if (ent) mainViewer.entities.remove(ent);
     });
 
+    // 잔여 정리 후에도 현재 라인의 시설배치도와 드론은 즉시 유지·복원
+    if (typeof window.rebuildGcsPipelineAndLabels === "function") {
+        window.rebuildGcsPipelineAndLabels();
+    }
+
     if (window.gcsDroneLiveState) window.gcsDroneLiveState.isTakeoffConfirmedGuard = false;
     mainViewer.scene.requestRender();
 };
@@ -5193,38 +5198,29 @@ window.updateSitlToggleButtonsUI = function () {
             scene.add(dot);
         });
 
-        // 3D 드론 마커 (반투명 빨간 원으로 하단 파란 지상점과 H 패드가 선명히 투과됨)
+        // 3D 드론 마커 (반투명 빨간색 화살표로 하단 바닥 파란 점과 H 패드가 선명히 투과됨)
         var droneGroup = new THREE.Group();
-        var body = new THREE.Mesh(
-            new THREE.SphereGeometry(0.65, 20, 16),
-            new THREE.MeshBasicMaterial({
-                color: 0xef4444,
-                transparent: true,
-                opacity: 0.52,
-                depthWrite: false
-            })
-        );
-        droneGroup.add(body);
 
         var arrowShape = new THREE.Shape();
-        arrowShape.moveTo(0, 2.2);
-        arrowShape.lineTo(-0.78, 0.65);
-        arrowShape.lineTo(0, 0.95);
-        arrowShape.lineTo(0.78, 0.65);
+        arrowShape.moveTo(0, 1.35);      // 앞쪽 기수 꼭짓점
+        arrowShape.lineTo(-0.85, -0.75); // 좌측 후방 날개
+        arrowShape.lineTo(0, -0.35);     // 중앙 꼬리 홈
+        arrowShape.lineTo(0.85, -0.75);  // 우측 후방 날개
         arrowShape.closePath();
 
         var arrowMesh = new THREE.Mesh(
             new THREE.ShapeGeometry(arrowShape),
             new THREE.MeshBasicMaterial({
-                color: 0xfacc15,
+                color: 0xef4444,       // 기존 빨간색
                 side: THREE.DoubleSide,
                 transparent: true,
-                opacity: 0.85,
+                opacity: 0.55,         // 바닥 파란 점과 H 패드가 투과되는 반투명도
                 depthWrite: false
             })
         );
         arrowMesh.position.z = 0.05;
         droneGroup.add(arrowMesh);
+
         scene.add(droneGroup);
 
         // 바닥 투영 파란 점 (드론 지상 위치 - 항상 선명하게 표시)
@@ -5954,7 +5950,7 @@ var bindContextMenuItems = function (targetLon, targetLat, isBuilding) {
 };
 
 // =========================================================================
-// 카메라 시선방향 정밀 휠 줌(±2.5m) + 더블클릭 시 홈카드 복귀 버튼 직접 실행
+// 카메라 자유 휠 줌(반경 제한 해제) + 더블클릭 시 홈카드/라인카드 설정 위치 복귀
 // =========================================================================
 window.initPortCameraBoundsAndZoomLimit = function () {
     if (typeof ws3d === "undefined" || !ws3d || !ws3d.viewer) return;
@@ -5963,14 +5959,12 @@ window.initPortCameraBoundsAndZoomLimit = function () {
     const mapHost = document.getElementById("vmap") || viewer.scene.canvas;
     if (!mapHost) return;
 
-    // 현재 활성화된 카드(홈카드 또는 라인카드) 조회 — 둘 다 없으면 null 반환
     const getActivePortCenter = () => {
         const lineSelect = document.getElementById("drone-line-select");
         const hasSavedOption = Boolean(lineSelect && lineSelect.options && lineSelect.options.length > 0 && lineSelect.value);
         const list = (window.GcsApp && window.GcsApp.state && window.GcsApp.state.waypointList) || window.waypointList || [];
         const homeNode = list.find(n => n && String(n.id).toLowerCase() === "home");
 
-        // 저장된 포트(홈/라인)도 없고 현재 편집 중인 카드도 없으면 자유 탐색 모드
         if (!hasSavedOption && !homeNode) return null;
         if (!homeNode) return null;
 
@@ -5984,31 +5978,38 @@ window.initPortCameraBoundsAndZoomLimit = function () {
     if (mapHost.dataset.customPortZoomBound !== "true") {
         mapHost.dataset.customPortZoomBound = "true";
 
-        // 1) 마우스 휠: 홈카드·라인카드가 있을 때만 반경 80m·고도 제한, 없으면 자유 줌 허용
-        mapHost.addEventListener("wheel", function (e) {
+        // 1) 마우스 휠: 연동비행·녹화·대기 모든 상태에서 자유롭게 확대·축소 허용
+        const handleFreeWheelZoom = function (e) {
+            // HUD 창이나 팝업/사이드바 위에서 스크롤할 때는 지도 줌 간섭 안 함
+            if (e.target && (e.target.closest('#gcs_internal_hud_container') || e.target.closest('#gcs_left_waypoint_sidebar') || e.target.closest('#right-sitl-static-panel'))) {
+                return;
+            }
+
             const port = getActivePortCenter();
             if (!port) {
                 ctrl.enableZoom = true;
-                return; // 카드가 없으면 기본 VWorld 휠 줌 자유 허용
+                return;
             }
 
             ctrl.enableZoom = false;
             e.preventDefault();
             e.stopImmediatePropagation();
 
-            const moveMeters = (e.deltaY < 0) ? 2.5 : -2.5;
+            if (viewer.camera._currentFlight) {
+                viewer.camera.cancelFlight();
+            }
+            viewer.camera.lookAtTransform(Cesium.Matrix4.IDENTITY);
+
+            const curCamAlt = viewer.camera.positionCartographic ? viewer.camera.positionCartographic.height : (port.baseH + 26);
+            const relHeight = Math.max(2.0, curCamAlt - port.baseH);
+            const stepMeters = Math.max(2.5, Math.min(80.0, relHeight * 0.14));
+            const moveMeters = (e.deltaY < 0) ? stepMeters : -stepMeters;
+
             const stepVec = Cesium.Cartesian3.multiplyByScalar(viewer.camera.directionWC, moveMeters, new Cesium.Cartesian3());
             const nextCamPos = Cesium.Cartesian3.add(viewer.camera.positionWC, stepVec, new Cesium.Cartesian3());
-
             const nextCarto = Cesium.Cartographic.fromCartesian(nextCamPos);
-            const nextLon = Cesium.Math.toDegrees(nextCarto.longitude);
-            const nextLat = Cesium.Math.toDegrees(nextCarto.latitude);
 
-            const mPerDegLat = 111320.0;
-            const mPerDegLon = 111320.0 * Math.cos(Cesium.Math.toRadians(port.lat));
-            const horizDist = Math.hypot((nextLon - port.lon) * mPerDegLon, (nextLat - port.lat) * mPerDegLat);
-
-            if (horizDist > 80.0 || nextCarto.height < port.baseH + 2.0 || nextCarto.height > port.baseH + 100.0) {
+            if (nextCarto.height < port.baseH + 1.0 || nextCarto.height > 100000.0) {
                 return;
             }
 
@@ -6021,9 +6022,16 @@ window.initPortCameraBoundsAndZoomLimit = function () {
                 }
             });
             viewer.scene.requestRender();
-        }, { passive: false, capture: true });
+        };
 
-        // 2) 더블클릭: 홈카드·라인카드가 있을 때만 저장된 원본 축으로 복귀, 없으면 자유 탐색 유지
+        mapHost.addEventListener("wheel", handleFreeWheelZoom, { passive: false, capture: true });
+        if (viewer.scene && viewer.scene.canvas && viewer.scene.canvas !== mapHost) {
+            viewer.scene.canvas.addEventListener("wheel", handleFreeWheelZoom, { passive: false, capture: true });
+        }
+
+
+
+        // 2) 더블클릭: 홈카드·라인카드가 있을 때 설정된 카메라 구도로 즉시 복귀
         const handleLockedDoubleClick = function (e) {
             const port = getActivePortCenter();
             if (!port) return;
@@ -6035,32 +6043,8 @@ window.initPortCameraBoundsAndZoomLimit = function () {
                 viewer.camera.cancelFlight();
             }
 
-            const snap = window._gcsImmutablePortCam;
-            if (snap && !isNaN(snap.cam_lon) && !isNaN(snap.cam_lat) && !isNaN(snap.cam_alt)) {
-                const finalPitch = (!isNaN(snap.cam_pitch_deg) && snap.cam_pitch_deg < 0)
-                    ? snap.cam_pitch_deg
-                    : -Math.abs(snap.camP || 26);
-                const finalHdg = !isNaN(snap.cam_heading_deg) ? snap.cam_heading_deg : (snap.headingDeg || 0);
-
-                const applyLockedView = () => {
-                    if (viewer.camera._currentFlight) viewer.camera.cancelFlight();
-                    viewer.camera.lookAtTransform(Cesium.Matrix4.IDENTITY);
-                    viewer.camera.setView({
-                        destination: Cesium.Cartesian3.fromDegrees(snap.cam_lon, snap.cam_lat, snap.cam_alt),
-                        orientation: {
-                            heading: Cesium.Math.toRadians(finalHdg),
-                            pitch: Cesium.Math.toRadians(finalPitch),
-                            roll: 0.0
-                        }
-                    });
-                    viewer.scene.requestRender();
-                };
-
-                applyLockedView();
-                if (typeof window.restoreSavedPortCameraView === "function") window.restoreSavedPortCameraView(true);
-                requestAnimationFrame(applyLockedView);
-                setTimeout(applyLockedView, 80);
-                setTimeout(applyLockedView, 200);
+            if (typeof window.restoreSavedPortCameraView === "function") {
+                window.restoreSavedPortCameraView(false);
                 return;
             }
 

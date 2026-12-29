@@ -48,22 +48,38 @@ def insert_log_start(meta: Dict[str, Any]) -> Dict[str, Any]:
         conn.commit()
     return meta
 
-def update_log_stop(log_id: str, end_time: str, duration_sec: int) -> Optional[Dict[str, Any]]:
+def update_log_stop(
+    log_id: str,
+    end_time: str,
+    duration_sec: int,
+    student_name: str = "",
+    phone_last4: str = "",
+    filename: str = ""
+) -> Optional[Dict[str, Any]]:
     init_flight_log_db()
     with sqlite3.connect(DB_PATH) as conn:
         conn.row_factory = sqlite3.Row
+        row = conn.execute("SELECT * FROM flight_logs WHERE log_id = ?", (log_id,)).fetchone()
+        if not row:
+            return None
+
+        final_name = student_name.strip() or row["student_name"]
+        final_phone = phone_last4.strip() or row["phone_last4"]
+        final_file = os.path.basename(filename.strip()) if filename.strip() else row["filename"]
+
         conn.execute("""
             UPDATE flight_logs
-            SET end_time = ?, duration_sec = ?, status = 'COMPLETED'
+            SET end_time = ?, duration_sec = ?, student_name = ?, phone_last4 = ?, filename = ?, status = 'COMPLETED'
             WHERE log_id = ?
-        """, (end_time, duration_sec, log_id))
+        """, (end_time, duration_sec, final_name, final_phone, final_file, log_id))
         conn.commit()
-        row = conn.execute("SELECT * FROM flight_logs WHERE log_id = ?", (log_id,)).fetchone()
-        return dict(row) if row else None
+        updated = conn.execute("SELECT * FROM flight_logs WHERE log_id = ?", (log_id,)).fetchone()
+        return dict(updated) if updated else None
 
+# 1. query_flight_logs 내부 (완료된 로그만 조회)
 def query_flight_logs(academy: str = "", line: str = "", keyword: str = "") -> List[Dict[str, Any]]:
     init_flight_log_db()
-    sql = "SELECT * FROM flight_logs WHERE 1=1"
+    sql = "SELECT * FROM flight_logs WHERE status = 'COMPLETED'"
     params: List[Any] = []
 
     if academy and academy != "ALL":
@@ -83,3 +99,22 @@ def query_flight_logs(academy: str = "", line: str = "", keyword: str = "") -> L
         conn.row_factory = sqlite3.Row
         rows = conn.execute(sql, params).fetchall()
         return [dict(r) for r in rows]
+    
+# 2. 파일 맨 아래에 미완료(RECORDING) 로그 및 임시 파일 삭제 함수 추가
+def discard_unfinished_recordings() -> int:
+    init_flight_log_db()
+    deleted_count = 0
+    with sqlite3.connect(DB_PATH) as conn:
+        conn.row_factory = sqlite3.Row
+        rows = conn.execute("SELECT log_id, filename FROM flight_logs WHERE status != 'COMPLETED'").fetchall()
+        for r in rows:
+            fpath = os.path.join("logs", r["filename"]) if r["filename"] else ""
+            if fpath and os.path.exists(fpath):
+                try:
+                    os.remove(fpath)
+                except OSError:
+                    pass
+        cur = conn.execute("DELETE FROM flight_logs WHERE status != 'COMPLETED'")
+        deleted_count = cur.rowcount
+        conn.commit()
+    return deleted_count    

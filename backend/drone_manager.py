@@ -40,14 +40,6 @@ class DroneManager:
         }      
         self._hover_throttle_samples = []
     
-        # [신규] 시뮬레이터 리플레이용 비행 로그(.jsonl) 녹화 상태
-        self.is_recording = False
-        self._log_file = None
-        self._log_start_time = 0.0
-        self._log_file_path = None
-        self._last_record_ts = {}
-        
-
     # ==========================================================
     # [신규] PC에 연결된 시리얼(COM) 포트 + SITL 주소 목록 자동 스캔
     # ==========================================================
@@ -191,9 +183,7 @@ class DroneManager:
                     is_armed = bool(self.master.motors_armed())
                     self.latest_telemetry["armed"] = is_armed
                     self.callback("MODE", flight_mode)
-                    # 👇 조용히 파일 기록 (1초 간격)
-                    self._record_event("HEARTBEAT", {"mode": flight_mode, "armed": is_armed}, min_interval=1.0)
-
+                   
                 elif msg_type == 'PARAM_VALUE':
                     self.vehicle.handle_param_value(msg)
                     
@@ -220,8 +210,6 @@ class DroneManager:
                     raw_text = getattr(msg, "text", "")
                     text = raw_text.decode('utf-8', errors='ignore').strip() if isinstance(raw_text, bytes) else str(raw_text).strip()
                     if text:
-                        # 👇 파일에는 모든 STATUSTEXT를 빠짐없이 기록
-                        self._record_event("STATUSTEXT", {"text": text})
                         # 화면 로그창에는 PreArm 실내 대기 알림을 제외하고 출력
                         if "PreArm" not in text:
                             self.callback("LOG", f"[FC] {text}")
@@ -357,21 +345,15 @@ class DroneManager:
                     self.callback("GPS", {
                         "lat": lat, "lon": lon, "alt": alt, "hdg": hdg
                     })
-                    # 👇 조용히 파일 기록 (0.1초 = 10Hz)
-                    self._record_event("GPS", {"lat": lat, "lon": lon, "alt": alt, "hdg": hdg}, min_interval=0.1)
-
+                    
                     if not self.home_saved and lat != 0.0 and lon != 0.0:
                         self.home_saved = True
                         self.callback("LOG", "🔧 GPS 수신 완료: 홈 위치 저장을 위해 GUIDED 모드로 전환합니다.")
                         self.master.mav.set_mode_send(self.master.target_system, mavutil.mavlink.MAV_MODE_FLAG_CUSTOM_MODE_ENABLED, 4)
 
-                elif msg_type == 'ATTITUDE':
-                    # 👇 3D 시뮬레이터 자세 재생용 (0.05초 = 20Hz)
-                    self._record_event("ATTITUDE", {
-                        "roll": round(msg.roll, 4),
-                        "pitch": round(msg.pitch, 4),
-                        "yaw": round(msg.yaw, 4)
-                    }, min_interval=0.05)
+                # elif msg_type == 'ATTITUDE':
+                #     # 👇 3D 시뮬레이터 자세 재생용 (0.05초 = 20Hz)
+
 
                 elif msg_type == 'SYS_STATUS':
                     if msg.battery_remaining >= 0:
@@ -388,19 +370,12 @@ class DroneManager:
                     curr_a = round(raw_curr / 100.0, 2) if raw_curr >= 0 else 0.0
                     self.latest_telemetry["battery_voltage"] = volt_v
                     self.latest_telemetry["battery_current"] = curr_a
-                    # 👇 조용히 파일 기록 (1초 간격)
-                    self._record_event("SYS_STATUS", {
-                        "battery": msg.battery_remaining,
-                        "voltage": volt_v,
-                        "current": curr_a
-                    }, min_interval=1.0)
+                    
                 
                 elif msg_type == 'VFR_HUD':
                     thr_pct = int(getattr(msg, "throttle", 0))
                     self.latest_telemetry["throttle_pct"] = thr_pct
-                    # 👇 조용히 파일 기록 (0.2초 간격)
-                    self._record_event("VFR_HUD", {"throttle": thr_pct}, min_interval=0.2)
-
+                    
                     # 기체 시동(Armed) + 상대고도 0.5m 이상 비행 중 + 유효 스로틀(15~85%) 구간 자동 샘플링
                     is_armed = self.latest_telemetry.get("armed", False)
                     rel_alt = getattr(self.vehicle, "current_alt", 0.0)
@@ -523,9 +498,6 @@ class DroneManager:
         return self.vehicle.calibrate_sensor(self.connected, calib_type)
 
     def stop(self):
-        if self.is_recording:
-            self.stop_flight_log()
-
         if self.virtual_sitl.running:
             self.virtual_sitl.stop()
             
@@ -702,67 +674,4 @@ class DroneManager:
         self.latest_telemetry["hover_is_sampling"] = False
         return {"status": "reset"}
 
-    # ==========================================================
-    # [신규] 시뮬레이터 리플레이용 비행 로그(.jsonl) 조용한 녹화
-    # ==========================================================
-    def start_flight_log(self, prefix: str = "flight"):
-        """비행 로그 녹화 시작 (logs/교육생이름_YYYYMMDD_HHMMSS.jsonl)"""
-        if self.is_recording:
-            return {"status": "already_recording", "file": self._log_file_path}
-
-        # 파일명에 사용할 수 없는 특수문자만 제거 (한글·영문·숫자·밑줄·하이픈 허용)
-        import re
-        clean_prefix = re.sub(r'[\\/:*?"<>|\s]+', "_", (prefix or "").strip()).strip("_")
-        if not clean_prefix:
-            clean_prefix = "flight"
-
-        os.makedirs("logs", exist_ok=True)
-        ts = datetime.now().strftime("%Y%m%d_%H%M%S")
-        self._log_file_path = os.path.join("logs", f"{clean_prefix}_{ts}.jsonl")
-        self._log_file = open(self._log_file_path, "a", encoding="utf-8")
-        self._log_start_time = time.time()
-        self._last_record_ts = {}
-        self.is_recording = True
-
-        self.callback("LOG", f"🔴 비행 로그 녹화 시작: {os.path.basename(self._log_file_path)}")
-        return {"status": "started", "file": self._log_file_path}
-
-    def stop_flight_log(self):
-        """비행 로그 녹화 중지 및 파일 안전 저장"""
-        if not self.is_recording:
-            return {"status": "not_recording"}
-
-        self.is_recording = False
-        saved_path = self._log_file_path
-        if self._log_file:
-            try:
-                self._log_file.flush()
-                self._log_file.close()
-            except Exception:
-                pass
-            self._log_file = None
-
-        self.callback("LOG", f"⏹ 비행 로그 저장 완료: {os.path.basename(saved_path)}")
-        return {"status": "stopped", "file": saved_path}
-
-    def _record_event(self, event_type: str, data: dict, min_interval: float = 0.0):
-        """UI 출력 없이 .jsonl 파일에만 한 줄씩 기록"""
-        if not self.is_recording or not self._log_file:
-            return
-
-        now = time.time()
-        if min_interval > 0:
-            last_t = self._last_record_ts.get(event_type, 0.0)
-            if now - last_t < min_interval:
-                return
-            self._last_record_ts[event_type] = now
-
-        entry = {
-            "t": round(now - self._log_start_time, 3),
-            "type": event_type,
-            "data": data
-        }
-        try:
-            self._log_file.write(json.dumps(entry, ensure_ascii=False) + "\n")
-        except Exception:
-            pass
+    

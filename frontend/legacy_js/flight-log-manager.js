@@ -128,6 +128,161 @@
         return m ? Math.max(1, Math.min(40, parseInt(m[1], 10))) : 1;
     }
 
+    // =========================================================================
+    // [통합] 연동비행('LIVE') · 자율비행('AUTO') · 수동비행('MANUAL') 단일 설정 모달 제어
+    // =========================================================================
+    window.UnifiedCourseModal = {
+        mode: 'LIVE', // 'LIVE' | 'AUTO' | 'MANUAL'
+        baseAlt: 4.0,
+        triDir: 'CW',
+        useInspectAlt: true,
+        onConfirmCallback: null,
+
+        adjustAlt: function (delta) {
+            let next = Math.round((this.baseAlt + delta) * 10) / 10;
+            this.baseAlt = Math.max(3.0, Math.min(5.0, next));
+            const input = document.getElementById('ucm-base-alt');
+            if (input) input.value = this.baseAlt.toFixed(1);
+        },
+
+        selectDir: function (dir) {
+            this.triDir = (dir === 'CCW' || dir === '9OCLOCK') ? 'CCW' : 'CW';
+            const cwCard = document.getElementById('ucm-dir-cw');
+            const ccwCard = document.getElementById('ucm-dir-ccw');
+            if (cwCard) cwCard.style.border = (this.triDir === 'CW') ? '2px solid #38bdf8' : '1.5px solid #334155';
+            if (ccwCard) ccwCard.style.border = (this.triDir === 'CCW') ? '2px solid #34d399' : '1.5px solid #334155';
+        },
+
+        open: function (options = {}) {
+            const modal = document.getElementById('gcs-unified-course-modal');
+            if (!modal) return;
+
+            this.mode = options.mode || 'LIVE';
+            this.onConfirmCallback = typeof options.onConfirm === 'function' ? options.onConfirm : null;
+
+            const titleEl = document.getElementById('ucm-modal-title');
+            const submitBtn = document.getElementById('ucm-submit-btn');
+            const inspectWrap = document.getElementById('ucm-inspect-wrap');
+            const alignSec = document.getElementById('ucm-align-section');
+
+            if (inspectWrap) inspectWrap.style.display = 'inline-flex';
+
+            // 모드별 헤더·버튼·섹션 자동 전환
+            if (this.mode === 'AUTO') {
+                if (titleEl) { titleEl.textContent = '🎓 1종 실기 자율비행 코스 설정'; titleEl.style.color = '#38bdf8'; }
+                if (submitBtn) { submitBtn.textContent = '▶ 자율비행 시작'; submitBtn.style.background = '#2563eb'; submitBtn.style.borderColor = '#60a5fa'; }
+                if (alignSec) alignSec.style.display = 'none';
+            } else if (this.mode === 'MANUAL') {
+                if (titleEl) { titleEl.textContent = '🎮 1종 실기 수동비행 코스 설정'; titleEl.style.color = '#34d399'; }
+                if (submitBtn) { submitBtn.textContent = '🎮 수동비행 시작'; submitBtn.style.background = '#059669'; submitBtn.style.borderColor = '#34d399'; }
+                if (inspectWrap) inspectWrap.style.display = 'inline-flex';
+                if (alignSec) alignSec.style.display = 'none';
+            } else {
+                if (titleEl) { titleEl.textContent = '📡 연동비행 코스 및 얼라인 설정'; titleEl.style.color = '#38bdf8'; }
+                if (submitBtn) { submitBtn.textContent = '📡 연동 비행 시작'; submitBtn.style.background = '#dc2626'; submitBtn.style.borderColor = '#f87171'; }
+                if (inspectWrap) inspectWrap.style.display = 'inline-flex';
+                if (alignSec) alignSec.style.display = 'block';
+            }
+
+            // 교육장 & 라인 요약 동기화
+            const site = window.FlightLogUI ? window.FlightLogUI.getSelectedSiteInfo() : { academy: '기본비행장', line: '#1라인' };
+            const acEl = document.getElementById('ucm-academy-label');
+            const lnEl = document.getElementById('ucm-line-label');
+            if (acEl) acEl.textContent = site.academy;
+            if (lnEl) lnEl.textContent = site.line;
+
+            // 고도·방향·기체점검 높이 동기화
+            const altInput = document.getElementById('ucm-base-alt');
+            if (altInput) altInput.value = this.baseAlt.toFixed(1);
+            this.selectDir(this.triDir);
+
+            const inspectChk = document.getElementById('ucm-chk-inspect-alt');
+            if (inspectChk) inspectChk.checked = this.useInspectAlt;
+
+            // 연동비행(LIVE) 모드일 때 드론·시설 얼라인 수치 및 SVG 갱신
+            if (this.mode === 'LIVE' && window.FlightLogUI) {
+                const prevLat = Number(site.align_lat || 0);
+                const prevLon = Number(site.align_lon || 0);
+                const prevAlt = Math.round(Number(site.align_alt || 0));
+                const facilityHeading = Math.round(Number(site.align_heading || 0));
+
+                const liveDrone = window._gcsManualPoseRef;
+                const hasLiveDrone = Boolean(liveDrone && liveDrone.active && liveDrone.lat && liveDrone.lon);
+
+                const finalLat = hasLiveDrone ? Number(liveDrone.lat) : prevLat;
+                const finalLon = hasLiveDrone ? Number(liveDrone.lon) : prevLon;
+                const finalAlt = hasLiveDrone ? Math.round(Number(liveDrone.alt || prevAlt)) : prevAlt;
+
+                window.FlightLogUI._pendingAlignedMeta = {
+                    align_lat: finalLat,
+                    align_lon: finalLon,
+                    align_alt: finalAlt,
+                    align_heading: facilityHeading
+                };
+
+                const dNorthM = (finalLat - prevLat) * 111320.0;
+                const dEastM = (finalLon - prevLon) * 111320.0 * Math.cos((prevLat * Math.PI) / 180);
+                const offsetDistM = Math.hypot(dNorthM, dEastM);
+
+                const badgeEl = document.getElementById('ucm-align-badge');
+                if (badgeEl) {
+                    badgeEl.textContent = hasLiveDrone
+                        ? `● 드론 GPS 연동 (${offsetDistM.toFixed(1)}m 보정)`
+                        : '○ 드론 연결됨 (시설 기준점 사용)';
+                    badgeEl.style.color = hasLiveDrone ? '#34d399' : '#38bdf8';
+                    badgeEl.style.borderColor = hasLiveDrone ? '#10b981' : '#0284c7';
+                }
+
+                const angleRad = Math.atan2(dEastM, dNorthM);
+                const clampedR = Math.min(18, offsetDistM * 2.5);
+                const dx = hasLiveDrone ? Math.round(Math.sin(angleRad) * clampedR) : 0;
+                const dy = hasLiveDrone ? Math.round(-Math.cos(angleRad) * clampedR) : 0;
+
+                const svgLine = document.getElementById('ucm-align-svg-line');
+                const svgMarker = document.getElementById('ucm-align-svg-marker');
+                if (svgLine) {
+                    svgLine.style.display = offsetDistM > 0.2 ? 'inline' : 'none';
+                    svgLine.setAttribute('x2', dx);
+                    svgLine.setAttribute('y2', dy);
+                }
+                if (svgMarker) {
+                    svgMarker.setAttribute('transform', `translate(${dx}, ${dy}) rotate(${facilityHeading})`);
+                }
+
+                document.getElementById('ucm-align-val-lat').textContent = finalLat.toFixed(5);
+                document.getElementById('ucm-align-prev-lat').textContent = `(${prevLat.toFixed(5)})`;
+                document.getElementById('ucm-align-val-lon').textContent = finalLon.toFixed(5);
+                document.getElementById('ucm-align-prev-lon').textContent = `(${prevLon.toFixed(5)})`;
+                document.getElementById('ucm-align-val-alt').textContent = `${finalAlt}m`;
+                document.getElementById('ucm-align-prev-alt').textContent = `(${prevAlt}m)`;
+                document.getElementById('ucm-align-val-hdg').textContent = `${facilityHeading}°`;
+            }
+
+            modal.style.display = 'flex';
+        },
+
+        close: function () {
+            const modal = document.getElementById('gcs-unified-course-modal');
+            if (modal) modal.style.display = 'none';
+        },
+
+        confirm: function () {
+            this.useInspectAlt = Boolean(document.getElementById('ucm-chk-inspect-alt')?.checked);
+            const result = {
+                mode: this.mode,
+                baseAlt: this.baseAlt,
+                triDir: this.triDir,
+                triangleDir: (this.triDir === 'CCW') ? '9OCLOCK' : '3OCLOCK',
+                useInspectAlt: this.useInspectAlt
+            };
+            this.close();
+            if (this.onConfirmCallback) {
+                this.onConfirmCallback(result);
+            }
+        }
+    };
+
+
     window.FlightLogUI = {
         isRecording: false,
         isReplaying: false,
@@ -420,168 +575,75 @@
             if (!this.isRecording) {
                 this.openRecordModal();
             } else {
-                await this.stopRecordAndSaveDb();
+                // 바로 저장하지 않고 교육생 이름·전화번호·파일명을 입력받는 저장 확인 모달 오픈
+                this.askStopRecord();
             }
         },
 
+        _liveCourseConfig: {
+            baseAlt: 4.0,
+            triDir: 'CW'
+        },
+
+        adjustLiveBaseAlt: function (delta) {
+            if (!this._liveCourseConfig) this._liveCourseConfig = { baseAlt: 4.0, triDir: 'CW' };
+            let next = Math.round((this._liveCourseConfig.baseAlt + delta) * 10) / 10;
+            next = Math.max(3.0, Math.min(5.0, next));
+            this._liveCourseConfig.baseAlt = next;
+            const input = document.getElementById('fl-live-base-alt');
+            if (input) input.value = next.toFixed(1);
+        },
+
+        selectLiveTriDir: function (dir) {
+            if (!this._liveCourseConfig) this._liveCourseConfig = { baseAlt: 4.0, triDir: 'CW' };
+            this._liveCourseConfig.triDir = dir;
+            const cwCard = document.getElementById('fl-live-dir-cw');
+            const ccwCard = document.getElementById('fl-live-dir-ccw');
+            if (cwCard) cwCard.style.border = (dir === 'CW') ? '2px solid #38bdf8' : '1.5px solid #334155';
+            if (ccwCard) ccwCard.style.border = (dir === 'CCW') ? '2px solid #34d399' : '1.5px solid #334155';
+        },
+
+
         openRecordModal: function () {
-            // ▼▼▼ [2. 여기] openRecordModal 첫 줄에 홈카드 차단 검사 추가 ▼▼▼
             if (!this.isValidFlightLineSelected()) {
                 this.showToast('⚠️ 홈카드 상태에서는 연동 비행을 시작할 수 없습니다. 먼저 라인(#1~#5)을 선택해 주세요.', 'warn');
                 const lineSelect = document.getElementById('drone-line-select');
                 if (lineSelect) lineSelect.focus();
                 return;
             }
-
-            // 0. [테스트용] 미연결 검사 잠시 해제 체크박스 확인
             const bypassConnect = Boolean(document.getElementById('chk-fl-bypass-connect')?.checked);
-
-
-            // 1. 드론 연결 상태 검증 (체크박스가 꺼져 있을 때만 검사)
             if (!bypassConnect) {
                 const wsConnected = Boolean(
                     (window.ws && window.ws.readyState === WebSocket.OPEN) ||
                     (typeof isConnected !== 'undefined' && isConnected === true)
                 );
                 const gpsText = (document.getElementById('status-gps')?.textContent || '').trim();
-                const hasDroneSignal = wsConnected && gpsText !== '' && gpsText !== '대기 중...';
-
-                if (!wsConnected || !hasDroneSignal) {
-                    this.showToast('⚠️ 먼저 드론을 연결(연결 시작)한 후 로그 녹화를 진행해 주세요.', 'error');
+                if (!wsConnected || !gpsText || gpsText === '대기 중...') {
+                    this.showToast('⚠️ 먼저 드론을 연결(연결 시작)한 후 연동비행을 시작해 주세요.', 'error');
                     return;
                 }
             }
-
-            // 2. 라인 선택 여부 검증 (기존과 동일)
-            const lineSelect = document.getElementById('drone-line-select');
-            const selectedVal = lineSelect ? (lineSelect.value || '').trim() : '';
-            const selectedText = (lineSelect && lineSelect.selectedIndex >= 0)
-                ? lineSelect.options[lineSelect.selectedIndex].text.trim()
-                : '';
-
-            if (!selectedVal || selectedVal === 'home_unique_slot' || selectedText.includes('홈카드') || selectedText.includes('선택')) {
-                this.showToast('⚠️ 먼저 상단 [라인] 선택 박스에서 비행할 라인을 선택해 주세요.', 'warn');
-                return;
-            }
-
-            const modal = document.getElementById('fl-record-meta-modal');
-            if (!modal) return;
-
-            const site = this.getSelectedSiteInfo();
-            const rawPrefix = (document.getElementById('fl-prefix-input')?.value || '').trim();
-            const parts = rawPrefix.split(/[_\s-]+/);
-
-            const academyInput = document.getElementById('fl-modal-academy');
-            const lineInput = document.getElementById('fl-modal-line');
-            const studentInput = document.getElementById('fl-modal-student');
-            const phoneInput = document.getElementById('fl-modal-phone');
-            const fileInput = document.getElementById('fl-modal-filename');
-            const alignInfoEl = document.getElementById('fl-modal-align-info');
-            const badgeEl = document.getElementById('fl-modal-align-badge');
-
-            if (academyInput) academyInput.value = site.academy;
-            if (lineInput) lineInput.value = site.line;
-            if (studentInput) studentInput.value = parts[0] || '';
-            if (phoneInput) phoneInput.value = parts[1] || '';
-
-            const now = new Date();
-            const stamp = now.getFullYear().toString() +
-                String(now.getMonth() + 1).padStart(2, '0') +
-                String(now.getDate()).padStart(2, '0') + '_' +
-                String(now.getHours()).padStart(2, '0') +
-                String(now.getMinutes()).padStart(2, '0') +
-                String(now.getSeconds()).padStart(2, '0');
-            if (fileInput) fileInput.value = `flight_${stamp}.json`;
-
-            const prevLat = Number(site.align_lat || 0);
-            const prevLon = Number(site.align_lon || 0);
-            const prevAlt = Math.round(Number(site.align_alt || 0));
-            const facilityHeading = Math.round(Number(site.align_heading || 0));
-
-            const liveDrone = window._gcsManualPoseRef;
-            const hasLiveDrone = Boolean(liveDrone && liveDrone.active && liveDrone.lat && liveDrone.lon);
-
-            const finalLat = hasLiveDrone ? Number(liveDrone.lat) : prevLat;
-            const finalLon = hasLiveDrone ? Number(liveDrone.lon) : prevLon;
-            const finalAlt = hasLiveDrone ? Math.round(Number(liveDrone.alt || prevAlt)) : prevAlt;
-
-            this._pendingAlignedMeta = {
-                align_lat: finalLat,
-                align_lon: finalLon,
-                align_alt: finalAlt,
-                align_heading: facilityHeading
-            };
-
-            const dNorthM = (finalLat - prevLat) * 111320.0;
-            const dEastM = (finalLon - prevLon) * 111320.0 * Math.cos((prevLat * Math.PI) / 180);
-            const offsetDistM = Math.hypot(dNorthM, dEastM);
-
-            if (badgeEl) {
-                badgeEl.textContent = hasLiveDrone
-                    ? `● 드론 GPS 연동 (${offsetDistM.toFixed(1)}m 보정)`
-                    : '○ 드론 연결됨 (시설 기준점 사용)';
-                badgeEl.style.color = hasLiveDrone ? '#34d399' : '#38bdf8';
-                badgeEl.style.borderColor = hasLiveDrone ? '#10b981' : '#0284c7';
-            }
-
-            const angleRad = Math.atan2(dEastM, dNorthM);
-            const clampedR = Math.min(18, offsetDistM * 2.5);
-            const dx = hasLiveDrone ? Math.round(Math.sin(angleRad) * clampedR) : 0;
-            const dy = hasLiveDrone ? Math.round(-Math.cos(angleRad) * clampedR) : 0;
-
-            if (alignInfoEl) {
-                alignInfoEl.innerHTML = `
-                    <div style="flex-shrink: 0; width: 76px; height: 76px; background: #020617; border: 1px solid #334155; border-radius: 6px; display: flex; align-items: center; justify-content: center;">
-                        <svg width="72" height="72" viewBox="-36 -36 72 72">
-                            <line x1="-32" y1="0" x2="32" y2="0" stroke="#1e293b" stroke-width="1"/>
-                            <line x1="0" y1="-32" x2="0" y2="32" stroke="#1e293b" stroke-width="1"/>
-                            <circle cx="0" cy="0" r="11" fill="none" stroke="#64748b" stroke-width="1.2" stroke-dasharray="2,2"/>
-                            <text x="0" y="3" text-anchor="middle" fill="#64748b" font-size="8" font-weight="bold">구H</text>
-                            ${offsetDistM > 0.2 ? `<line x1="0" y1="0" x2="${dx}" y2="${dy}" stroke="#38bdf8" stroke-width="1.2" stroke-dasharray="2,1"/>` : ''}
-                            <g transform="translate(${dx}, ${dy}) rotate(${facilityHeading})">
-                                <circle cx="0" cy="0" r="10" fill="rgba(56,189,248,0.22)" stroke="#38bdf8" stroke-width="1.5"/>
-                                <polygon points="0,-16 -4,-9 4,-9" fill="#facc15"/>
-                                <text x="0" y="3.5" text-anchor="middle" fill="#ffffff" font-size="9" font-weight="900">H</text>
-                            </g>
-                        </svg>
-                    </div>
-                    <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; font-family: Consolas, monospace; font-size: 11px;">
-                        <div style="display: flex; justify-content: space-between; background: #020617; padding: 3px 6px; border-radius: 4px; border: 1px solid #1e293b;">
-                            <span style="color: #94a3b8;">위도:</span>
-                            <span><strong style="color: #38bdf8;">${finalLat.toFixed(5)}</strong><span style="color: #64748b; font-size: 10px;">(${prevLat.toFixed(5)})</span></span>
-                        </div>
-                        <div style="display: flex; justify-content: space-between; background: #020617; padding: 3px 6px; border-radius: 4px; border: 1px solid #1e293b;">
-                            <span style="color: #94a3b8;">경도:</span>
-                            <span><strong style="color: #38bdf8;">${finalLon.toFixed(5)}</strong><span style="color: #64748b; font-size: 10px;">(${prevLon.toFixed(5)})</span></span>
-                        </div>
-                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 4px;">
-                            <div style="display: flex; justify-content: space-between; background: #020617; padding: 3px 6px; border-radius: 4px; border: 1px solid #1e293b;">
-                                <span style="color: #94a3b8;">고도:</span>
-                                <span><strong style="color: #34d399;">${finalAlt}m</strong><span style="color: #64748b; font-size: 10px;">(${prevAlt}m)</span></span>
-                            </div>
-                            <div style="display: flex; justify-content: space-between; background: #020617; padding: 3px 6px; border-radius: 4px; border: 1px solid #1e293b;">
-                                <span style="color: #94a3b8;">헤딩:</span>
-                                <span><strong style="color: #facc15;">${facilityHeading}°</strong><span style="color: #64748b; font-size: 9.5px;">(시설)</span></span>
-                            </div>
-                        </div>
-                    </div>
-                `;
-            }
-
-            modal.style.display = 'flex';
-            if (studentInput && !studentInput.value) studentInput.focus();
+            window.UnifiedCourseModal.open({
+                mode: 'LIVE',
+                onConfirm: (cfg) => {
+                    this._liveCourseConfig = {
+                        baseAlt: cfg.baseAlt,
+                        triDir: cfg.triDir,
+                        useInspectAlt: cfg.useInspectAlt
+                    };
+                    this.confirmAndStartRecord();
+                }
+            });
         },
 
         closeRecordModal: function () {
-            const modal = document.getElementById('fl-record-meta-modal');
-            if (modal) modal.style.display = 'none';
+            window.UnifiedCourseModal.close();
         },
-
 
         /**
          * [신규] 녹화중 깜빡임 스타일 및 실시간 타이머(시:분:초) 제어
          */
-        startPlaybackBarRecTimer: function () {
+        startPlaybackBarRecTimer: function (isLiveLink = false) {
             if (!document.getElementById('fl-rec-blink-style')) {
                 const st = document.createElement('style');
                 st.id = 'fl-rec-blink-style';
@@ -594,14 +656,52 @@
                         0%, 100% { box-shadow: 0 0 22px rgba(239, 68, 68, 0.8), inset 0 0 12px rgba(0,0,0,0.6); }
                         50%      { box-shadow: 0 0 8px rgba(239, 68, 68, 0.35), inset 0 0 12px rgba(0,0,0,0.6); }
                     }
+                    @keyframes flLiveBadgeBlink {
+                        0%, 100% { opacity: 1; box-shadow: 0 0 14px rgba(239, 68, 68, 0.75); }
+                        50%      { opacity: 0.35; box-shadow: 0 0 4px rgba(239, 68, 68, 0.2); }
+                    }
                     .fl-rec-blink-dot {
                         animation: flRecPulse 1s infinite ease-in-out;
                     }
                     #fl-outer-rec-circle {
                         animation: flCircleGlow 1.6s infinite ease-in-out;
                     }
+                    #fl-live-link-badge {
+                        animation: flLiveBadgeBlink 1.1s infinite ease-in-out;
+                    }
                 `;
                 document.head.appendChild(st);
+            }
+
+            // [신규] 연동비행 시작 시 우측 상단 '● 연동비행중' 깜빡임 배지 표시
+            if (isLiveLink) {
+                let badge = document.getElementById('fl-live-link-badge');
+                if (!badge) {
+                    badge = document.createElement('div');
+                    badge.id = 'fl-live-link-badge';
+                    badge.style.cssText = [
+                        'position: fixed',
+                        'top: 96px',
+                        'right: 18px',
+                        'z-index: 1600',
+                        'display: flex',
+                        'align-items: center',
+                        'gap: 7px',
+                        'padding: 7px 14px',
+                        'background: rgba(127, 29, 29, 0.94)',
+                        'border: 1.5px solid #f87171',
+                        'border-radius: 999px',
+                        'color: #ffffff',
+                        'font-family: "Malgun Gothic", sans-serif',
+                        'font-size: 13px',
+                        'font-weight: 900',
+                        'letter-spacing: 0.5px',
+                        'pointer-events: none'
+                    ].join(';');
+                    badge.innerHTML = `<span style="width:9px; height:9px; border-radius:50%; background:#ef4444; display:inline-block;"></span><span>연동비행중</span>`;
+                    document.body.appendChild(badge);
+                }
+                badge.style.display = 'flex';
             }
 
             const circle = document.getElementById('fl-outer-rec-circle');
@@ -632,8 +732,68 @@
             }
             const circle = document.getElementById('fl-outer-rec-circle');
             if (circle) circle.style.display = 'none';
+
+            const badge = document.getElementById('fl-live-link-badge');
+            if (badge) badge.style.display = 'none';
         },
 
+
+        setupInspectAltHook: function (useInspectAlt, targetBaseAlt, triDir, measureLiveAlt = false) {
+            const initialGuideAlt = useInspectAlt ? 4.0 : targetBaseAlt;
+            window.gcsManualFlightCourse = {
+                active: true,
+                baseAlt: initialGuideAlt,
+                targetBaseAlt: targetBaseAlt,
+                useInspectAlt: useInspectAlt,
+                triDir: triDir
+            };
+
+            if (!useInspectAlt) {
+                window._flInspectSuppressPenalty = false;
+                return initialGuideAlt;
+            }
+
+            window._flInspectSuppressPenalty = true;
+
+            if (typeof window.syncManualModeToPlaybackBar === 'function' && !window._flInspectAltHooked) {
+                window._flInspectAltHooked = true;
+                const origSyncPb = window.syncManualModeToPlaybackBar;
+                window.syncManualModeToPlaybackBar = function (step40, customSubText = '') {
+                    const course = window.gcsManualFlightCourse;
+                    if (course && course.active && course.useInspectAlt && !course._appliedTargetAlt && Number(step40) >= 5) {
+                        course._appliedTargetAlt = true;
+
+                        let confirmedAlt = course.targetBaseAlt;
+                        if (measureLiveAlt) {
+                            const pose = window._gcsManualPoseRef;
+                            if (pose && pose.lat && pose.lon && typeof ws3d !== 'undefined' && ws3d?.viewer?.scene?.globe && typeof Cesium !== 'undefined') {
+                                const groundH = ws3d.viewer.scene.globe.getHeight(Cesium.Cartographic.fromDegrees(pose.lon, pose.lat)) || 0;
+                                const relAlt = Number(pose.alt || 0) - groundH;
+                                if (relAlt >= 2.8 && relAlt <= 5.2) {
+                                    confirmedAlt = Math.round(Math.max(3.0, Math.min(5.0, relAlt)) * 10) / 10;
+                                }
+                            }
+                        }
+
+                        course.baseAlt = confirmedAlt;
+                        course.targetBaseAlt = confirmedAlt;
+
+                        if (typeof window.applyConfirmedManualBaseAlt === 'function') {
+                            window.applyConfirmedManualBaseAlt(confirmedAlt);
+                        }
+
+                        setTimeout(() => { window._flInspectSuppressPenalty = false; }, 600);
+
+                        if (window.FlightLogUI) {
+                            window.FlightLogUI.showToast(`📏 기준고도 ${confirmedAlt.toFixed(1)}m로 설정되었습니다.`, 'ok');
+                        }
+                    }
+                    return origSyncPb.apply(this, arguments);
+                };
+            }
+            return initialGuideAlt;
+        },
+        
         /**
          * [수정] 연동(드론 연결) 성공 여부와 무관하게 버튼 클릭 즉시:
          * 1) 왼쪽 패드 접기
@@ -641,38 +801,49 @@
          * 3) 비행 상황바 좌측 녹화중(시:분:초) 타이머 시작
          */
         confirmAndStartRecord: async function () {
-            // ▼▼▼ [3. 여기] confirmAndStartRecord 첫 줄에도 동일하게 홈카드 차단 검사 추가 ▼▼▼
             if (!this.isValidFlightLineSelected()) {
                 this.showToast('⚠️ 홈카드 상태에서는 연동 비행을 시작할 수 없습니다. 먼저 라인(#1~#5)을 선택해 주세요.', 'warn');
                 this.closeRecordModal();
                 return;
             }
 
-            const academy = (document.getElementById('fl-modal-academy')?.value || '').trim() || '새동드론';
-            const line = (document.getElementById('fl-modal-line')?.value || '').trim() || '#1라인';
-            const studentName = (document.getElementById('fl-modal-student')?.value || '').trim();
-            const phoneLast4 = (document.getElementById('fl-modal-phone')?.value || '').trim();
-            const customFilename = (document.getElementById('fl-modal-filename')?.value || '').trim();
+            const siteInfo = this.getSelectedSiteInfo();
+            const academy = (siteInfo.academy && siteInfo.academy !== '미지정' && !siteInfo.academy.includes('선택'))
+                ? siteInfo.academy : '';
 
-            if (!studentName) {
-                this.showToast('⚠️ 교육생 이름을 입력해 주세요.', 'warn');
-                document.getElementById('fl-modal-student')?.focus();
-                return;
-            }
-            if (!phoneLast4) {
-                this.showToast('⚠️ 전화번호 뒷자리(4자리)를 입력해 주세요.', 'warn');
-                document.getElementById('fl-modal-phone')?.focus();
+            if (!academy) {
+                this.showToast('⚠️ 선택된 교육장 정보가 없습니다. 먼저 교육장을 선택해 주세요.', 'warn');
+                this.closeRecordModal();
                 return;
             }
 
-            const aligned = this._pendingAlignedMeta || this.getSelectedSiteInfo();
+            const line = siteInfo.line || '#1라인';
+            const cfg = this._liveCourseConfig || { baseAlt: 4.0, triDir: 'CW' };
+            const aligned = this._pendingAlignedMeta || siteInfo;
+
+            const now = new Date();
+            const stamp = now.getFullYear().toString() +
+                String(now.getMonth() + 1).padStart(2, '0') +
+                String(now.getDate()).padStart(2, '0') + '_' +
+                String(now.getHours()).padStart(2, '0') +
+                String(now.getMinutes()).padStart(2, '0') +
+                String(now.getSeconds()).padStart(2, '0');
+            const customFilename = `flight_${stamp}.json`;
+
             this.closeRecordModal();
 
-            // -----------------------------------------------------------------
-            // [1단계] 서버 연동 여부와 무관하게 UI 3개 창 활성화 & 왼쪽 패드 즉시 접기
-            // -----------------------------------------------------------------
-            // 1-A. HUD 창 · 비행 상황바 · 가상조종기 3개 체크박스 켜기 및 이벤트 실행
-            ['chk-left-hud-view', 'chk-left-flight-status-bar', 'chk-left-virtual-gamepad'].forEach(chkId => {
+            // const useInspectAlt = Boolean(document.getElementById('fl-live-chk-inspect-alt')?.checked);
+            // this._liveCourseConfig.useInspectAlt = useInspectAlt;
+
+            const useInspectAlt = (cfg.useInspectAlt !== undefined)
+                ? Boolean(cfg.useInspectAlt)
+                : Boolean(document.getElementById('ucm-chk-inspect-alt')?.checked);
+            this._liveCourseConfig.useInspectAlt = useInspectAlt;
+
+            // setupInspectAltHook 내부에서 4.0m 초기 가이드 및 gcsManualFlightCourse를 일괄 설정함
+            const initialGuideAlt = this.setupInspectAltHook(useInspectAlt, cfg.baseAlt, cfg.triDir, true);
+
+            ['chk-exam-course-grid', 'chk-guide-gate-ring', 'chk-left-hud-view', 'chk-left-flight-status-bar', 'chk-left-virtual-gamepad'].forEach(chkId => {
                 const chk = document.getElementById(chkId);
                 if (chk) {
                     chk.checked = true;
@@ -680,7 +851,6 @@
                 }
             });
 
-            // 3개 창 직접 표시 보강 (체크박스 핸들러 외 직접 스타일 보장)
             const hudBox = document.getElementById('gcs_internal_hud_container');
             if (hudBox) hudBox.style.display = 'flex';
             if (typeof window.toggleGcsHudVisibility === 'function') window.toggleGcsHudVisibility(true);
@@ -691,7 +861,7 @@
 
             if (typeof window.toggleVirtualGamepadPanel === 'function') window.toggleVirtualGamepadPanel(true);
 
-            // 1-B. 왼쪽 패널 강제 접기
+            // 왼쪽 패널 자동 접기
             const leftSidebar = document.getElementById('gcs_left_waypoint_sidebar');
             const isLeftOpen = leftSidebar && !leftSidebar.classList.contains('collapsed') && leftSidebar.offsetWidth > 60;
             if (isLeftOpen) {
@@ -705,30 +875,27 @@
                 }
             }
 
-            // 1-C. 비행 상황바 좌측 녹화중(시:분:초) 배지 & 타이머 즉시 시작
+            // 좌측 녹화 타이머 + 우측 상단 '● 연동비행중' 깜빡임 배지 동시 시작
             this.isRecording = true;
-            this.startPlaybackBarRecTimer();
+            this.startPlaybackBarRecTimer(true);
 
-            // 연동비행은 별도 Arming 신호가 없으므로 시동(프로펠러 회전 및 UI) 자동 ON
-            // if (typeof window.setGamepadLiveLinkArmed === 'function') {
-            //     window.setGamepadLiveLinkArmed(true);
-            // }
 
-            if (typeof this.startSimRecorder === 'function') {
-                this.startSimRecorder();
-            }
+            // 연동비행 시작 시에도 시뮬레이터 5Hz 궤적 캡처 동시 시작
+            this.isRecording = true;
+            this.startPlaybackBarRecTimer(true);
+            // 연동비행에서도 시뮬레이터 5Hz 좌표를 추출해 .json으로 저장하도록 캡처 시작
+            this._manualCompletedPrompted = false;
+            this.startManualSessionCapture(cfg.baseAlt, cfg.triDir);
 
             const btn = document.getElementById('btn-fl-record');
             if (btn) {
-                btn.innerHTML = '⏹ 비행 로그 녹화 중지 (DB 저장)';
+                btn.innerHTML = '⏹ 연동비행 중지(DB 저장)';
                 btn.style.background = '#7f1d1d';
                 btn.style.borderColor = '#f87171';
                 btn.style.color = '#ffffff';
             }
 
-            // -----------------------------------------------------------------
-            // [2단계] 시설배치도 얼라인 & 백엔드 DB 녹화 시작 요청 (비동기 처리)
-            // -----------------------------------------------------------------
+            // 2) 시설배치도 얼라인 & 3D 실기 코스 세팅
             const list = (window.GcsApp && window.GcsApp.state && window.GcsApp.state.waypointList) || window.waypointList || [];
             const homeNode = list.find(n => n && String(n.id).toLowerCase() === 'home');
             if (homeNode && aligned.align_lat && aligned.align_lon) {
@@ -739,6 +906,13 @@
             }
             await this.alignFacilityLayout(academy, line, aligned);
 
+            if (typeof window.startExplicitClass1ManualMode === 'function') {
+                window.startExplicitClass1ManualMode(initialGuideAlt, cfg.triDir);
+            }  
+
+            
+
+            // 3) 백엔드 DB 녹화 세션 시작
             try {
                 const res = await fetch('/api/logs/record/start', {
                     method: 'POST',
@@ -746,9 +920,11 @@
                     body: JSON.stringify({
                         academy,
                         line,
-                        student_name: studentName,
-                        phone_last4: phoneLast4,
+                        student_name: '연동비행',
+                        phone_last4: '0000',
                         custom_filename: customFilename,
+                        base_alt: cfg.baseAlt,
+                        tri_dir: cfg.triDir,
                         ...aligned
                     })
                 });
@@ -757,51 +933,64 @@
                     this._liveAlignedOnce = false;
                     this._currentLogId = result.meta?.log_id || '';
                     this._currentFilename = result.meta?.filename || customFilename;
-                    this.showToast(`🚀 [${academy} ${line}] ${studentName}(${phoneLast4}) 연동 비행 시작`, 'ok');
+                    this.showToast(`📡 [${academy} ${line}] 연동비행 시작 (고도 ${cfg.baseAlt.toFixed(1)}m / ${cfg.triDir === 'CW' ? '3시콘' : '9시콘'})`, 'ok');
                 } else {
-                    // 드론 미연결 테스트 모드일 때도 화면 전환은 이미 완료되었으므로 안내만 표시
-                    this.showToast(`⚠️ 시뮬레이션 모드 녹화 시작 (${result.detail || 'FC 미연결'})`, 'warn');
+                    this.showToast(`⚠️ 시뮬레이션 모드 연동비행 시작 (${result.detail || 'FC 미연결'})`, 'warn');
                 }
             } catch (err) {
                 console.warn('서버 녹화 API 응답 대기/미연결:', err);
             }
         },
+       
 
-        stopRecordAndSaveDb: async function () {
+        saveManualSessionDirect: async function (saveMeta) {
+            this._manualCaptureActive = false;
+            if (this._manualTimer) {
+                clearInterval(this._manualTimer);
+                this._manualTimer = null;
+            }
+
+            const durationSec = Math.max(1, Math.round((performance.now() - (this._manualStartMs || performance.now())) / 1000));
+            const labelText = (document.getElementById('c1-pb-label')?.textContent || '');
+            const scoreMatch = labelText.match(/점수\s*(\d+)점/);
+            const finalScore = scoreMatch ? Number(scoreMatch[1]) : 100;
+            const site = (this._manualMeta && this._manualMeta.site) || this.getSelectedSiteInfo();
+
+            const now = new Date();
+            const stamp = now.getFullYear().toString() +
+                String(now.getMonth() + 1).padStart(2, '0') +
+                String(now.getDate()).padStart(2, '0') + '_' +
+                String(now.getHours()).padStart(2, '0') +
+                String(now.getMinutes()).padStart(2, '0') +
+                String(now.getSeconds()).padStart(2, '0');
+            const filename = saveMeta.filename || `sim_manual_${stamp}.json`;
+
             try {
-                // 비행 상황바 녹화 타이머 숨김
-                this.stopPlaybackBarRecTimer();
-
-                // 연동비행 종료 시 자동 시동 OFF 및 프로펠러 정지
-                if (typeof window.setGamepadLiveLinkArmed === 'function') {
-                    window.setGamepadLiveLinkArmed(false);
+                const saveRes = await fetch('/api/logs/record/save-sim', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        log_id: `SIM_${stamp}`,
+                        filename: filename,
+                        academy: saveMeta.academy || site.academy,
+                        line: saveMeta.line || site.line,
+                        student_name: `${saveMeta.student_name}[시뮬${finalScore}점]`,
+                        phone_last4: saveMeta.phone_last4,
+                        flight_mode: 'SIM_MANUAL',
+                        final_score: finalScore,
+                        duration_sec: durationSec,
+                        frames: this._manualFrames || []
+                    })
+                });
+                if (saveRes.ok) {
+                    this.showToast(`💾 DB 저장 완료: ${saveMeta.student_name}(${saveMeta.phone_last4}) · ${durationSec}초`, 'ok');
+                    this._lastBoardAcademy = '';
+                    await this.refreshLogList(false);
+                    await this.renderHomeLogBoard(true);
                 }
-
-                this._liveAirborneArmed = false;
-                if (typeof window.setGamepadLiveLinkArmed === 'function') {
-                    window.setGamepadLiveLinkArmed(false);
-                }
-
-                const res = await fetch('/api/logs/record/stop', { method: 'POST' });
-                const result = await res.json();
-                this.isRecording = false;
-
-                const btn = document.getElementById('btn-fl-record');
-                if (btn) {
-                    btn.innerHTML = '🔴 비행 로그 녹화 시작';
-                    btn.style.background = '#1e293b';
-                    btn.style.borderColor = '#ef4444';
-                    btn.style.color = '#fca5a5';
-                }
-
-                if (result.meta) {
-                    const m = result.meta;
-                    this.showToast(`✅ DB 저장 완료: ${m.student_name}(${m.phone_last4}) · ${m.duration_sec}초`, 'ok');
-                }
-                this._lastBoardAcademy = '';
-                await this.renderHomeLogBoard(true);
             } catch (err) {
-                console.error('녹화 중지 오류:', err);
+                console.error('수동비행 저장 오류:', err);
+                this.showToast('저장 중 서버 통신 오류가 발생했습니다.', 'error');
             }
         },
 
@@ -840,6 +1029,10 @@
             }
 
             const site = this.getSelectedSiteInfo();
+            if (!site.academy || site.academy === '미지정' || site.academy.includes('선택')) {
+                this.hideHomeLogBoard();
+                return;
+            }
             const mapHost = document.getElementById('gcs-map-window') || document.body;
 
             let board = document.getElementById('fl-home-summary-board');
@@ -1102,6 +1295,72 @@
             if (board) board.style.display = 'none';
         },
 
+        openManualFlightModal: function () {
+            if (!this.isValidFlightLineSelected()) {
+                this.showToast('⚠️ 홈카드 상태에서는 1종실기 수동비행을 시작할 수 없습니다. 먼저 라인(#1~#5)을 선택해 주세요.', 'warn');
+                const lineSelect = document.getElementById('drone-line-select');
+                if (lineSelect) lineSelect.focus();
+                return;
+            }
+
+            window.UnifiedCourseModal.open({
+                mode: 'MANUAL',
+                onConfirm: (cfg) => {
+                    this.startConfirmedManualFlight(cfg.baseAlt, cfg.triDir, cfg.useInspectAlt);
+                }
+            });
+        },
+
+                startConfirmedManualFlight: function (baseAlt = 4.0, triDir = 'CW', useInspectAlt = true) {
+            const initAlt = this.setupInspectAltHook(useInspectAlt, baseAlt, triDir, false);
+
+            // 1. 좌측 패널 수동비행 관련 체크박스 활성화 및 창 띄우기
+            ['chk-exam-course-grid', 'chk-guide-gate-ring', 'chk-left-hud-view', 'chk-left-flight-status-bar', 'chk-left-virtual-gamepad'].forEach(chkId => {
+                const chk = document.getElementById(chkId);
+                if (chk) {
+                    chk.checked = true;
+                    chk.dispatchEvent(new Event('change'));
+                }
+            });
+
+            const hudBox = document.getElementById('gcs_internal_hud_container');
+            if (hudBox) hudBox.style.display = 'flex';
+            if (typeof window.toggleGcsHudVisibility === 'function') window.toggleGcsHudVisibility(true);
+
+            const pbBar = document.getElementById('gcs_class1_playback_bar');
+            if (pbBar) pbBar.style.display = 'flex';
+            if (typeof window.toggleClass1PlaybackBar === 'function') window.toggleClass1PlaybackBar(true);
+
+            if (typeof window.toggleVirtualGamepadPanel === 'function') window.toggleVirtualGamepadPanel(true);
+
+            // 2. 좌측 웨이포인트 사이드바 자동 접기
+            const leftSidebar = document.getElementById('gcs_left_waypoint_sidebar');
+            const isLeftOpen = leftSidebar && !leftSidebar.classList.contains('collapsed') && leftSidebar.offsetWidth > 60;
+            if (isLeftOpen) {
+                if (typeof window.gcsToggleLeftWaypointSidebar === 'function') {
+                    window.gcsToggleLeftWaypointSidebar();
+                } else {
+                    leftSidebar.classList.add('collapsed');
+                    leftSidebar.style.transform = 'translateX(-365px)';
+                    const handle = document.getElementById('gcs_sidebar_drawer_handle');
+                    if (handle) handle.textContent = '▶';
+                }
+            }
+
+            // 3. 1종 실기 코스 40단계 초기화 및 3D 가이드라인·게이트링 즉시 출력
+            if (typeof window.startExplicitClass1ManualMode === 'function') {
+                window.startExplicitClass1ManualMode(initAlt, triDir);
+            }
+
+            // 4. 5Hz 궤적 캡처 및 녹화 타이머 시작
+            this._manualCompletedPrompted = false;
+            this.startManualSessionCapture(baseAlt, triDir);
+            this.startPlaybackBarRecTimer(false);
+
+            const altDesc = useInspectAlt ? `기체점검 4.0m → 호버링 ${Number(baseAlt).toFixed(1)}m` : `기준고도 ${Number(baseAlt).toFixed(1)}m`;
+            this.showToast(`🎮 1종 실기 수동비행 시작 (${altDesc} / ${triDir === 'CW' ? '3시콘' : '9시콘'})`, 'ok');
+        },
+
         playLogFromBoard: async function (filename) {
             if (!filename) return;
             const selectEl = document.getElementById('fl-db-log-select');
@@ -1119,6 +1378,8 @@
             this.hideHomeLogBoard();
             await this.startReplay(filename);
         }
+
+
     };
 
     // =========================================================================
@@ -1381,10 +1642,186 @@
         },
 
         askStopRecord: function () {
-            // 연동비행(isRecording) 또는 수동비행(_manualCaptureActive) 중 하나라도 활성 상태면 확인 모달 오픈
             if (!this.isRecording && !this._manualCaptureActive) return;
             const modal = document.getElementById('fl-stop-confirm-modal');
-            if (modal) modal.style.display = 'flex';
+            if (!modal) return;
+
+            const site = this.getSelectedSiteInfo();
+            const academyEl = document.getElementById('fl-stop-academy');
+            const lineEl = document.getElementById('fl-stop-line');
+            const studentEl = document.getElementById('fl-stop-student');
+            const phoneEl = document.getElementById('fl-stop-phone');
+            const fileEl = document.getElementById('fl-stop-filename');
+
+            if (academyEl) academyEl.value = site.academy || '';
+            if (lineEl) lineEl.value = site.line || '';
+            if (studentEl) studentEl.value = '';
+            if (phoneEl) phoneEl.value = '';
+
+            // 체크박스·버튼 초기화
+            const abortChk = document.getElementById('fl-chk-enable-abort');
+            const abortBtn = document.getElementById('fl-btn-abort-cancel');
+            if (abortChk) abortChk.checked = false;
+            if (abortBtn) abortBtn.style.display = 'none';
+
+            if (fileEl) {
+                if (this._currentFilename) {
+                    fileEl.value = this._currentFilename;
+                } else {
+                    const now = new Date();
+                    const stamp = now.getFullYear().toString() +
+                        String(now.getMonth() + 1).padStart(2, '0') +
+                        String(now.getDate()).padStart(2, '0') + '_' +
+                        String(now.getHours()).padStart(2, '0') +
+                        String(now.getMinutes()).padStart(2, '0') +
+                        String(now.getSeconds()).padStart(2, '0');
+                    fileEl.value = `flight_${stamp}.json`;
+                }
+            }
+
+            modal.style.display = 'flex';
+            if (studentEl) studentEl.focus();
+        },
+
+        toggleAbortButtonByCheckbox: function (chkEl) {
+            const abortBtn = document.getElementById('fl-btn-abort-cancel');
+            if (!chkEl) return;
+
+            if (chkEl.checked) {
+                const ok = window.confirm('⚠️ 정말로 삭제하시겠습니까?\n체크 후 [비행중지 (녹화취소)]를 누르면 현재까지의 비행기록이 모두 사라집니다.');
+                if (!ok) {
+                    chkEl.checked = false;
+                    if (abortBtn) abortBtn.style.display = 'none';
+                    return;
+                }
+                if (abortBtn) abortBtn.style.display = 'inline-block';
+            } else {
+                if (abortBtn) abortBtn.style.display = 'none';
+            }
+        },
+
+
+        cancelStopRecord: function () {
+            const modal = document.getElementById('fl-stop-confirm-modal');
+            if (modal) modal.style.display = 'none';
+
+            //체크박스·버튼 초기화
+            const abortChk = document.getElementById('fl-chk-enable-abort');
+            const abortBtn = document.getElementById('fl-btn-abort-cancel');
+            if (abortChk) abortChk.checked = false;
+            if (abortBtn) abortBtn.style.display = 'none';
+
+        },
+
+        confirmStopRecord: async function () {
+            const studentName = (document.getElementById('fl-stop-student')?.value || '').trim();
+            const phoneLast4 = (document.getElementById('fl-stop-phone')?.value || '').trim();
+            const rawFile = (document.getElementById('fl-stop-filename')?.value || '').trim();
+
+            if (!studentName) {
+                this.showToast('⚠️ 교육생 이름을 입력해 주세요.', 'warn');
+                document.getElementById('fl-stop-student')?.focus();
+                return;
+            }
+            if (!phoneLast4) {
+                this.showToast('⚠️ 전화번호 뒷자리(4자리)를 입력해 주세요.', 'warn');
+                document.getElementById('fl-stop-phone')?.focus();
+                return;
+            }
+
+            const jsonFilename = rawFile
+                ? (rawFile.replace(/\.(jsonl|json)$/i, '') + '.json')
+                : '';
+
+            const isLiveLinkMode = Boolean(this.isRecording);
+            const saveMeta = {
+                academy: (document.getElementById('fl-stop-academy')?.value || '').trim(),
+                line: (document.getElementById('fl-stop-line')?.value || '').trim(),
+                student_name: studentName,
+                phone_last4: phoneLast4,
+                filename: jsonFilename,
+                is_live_link: isLiveLinkMode
+            };
+
+            this.cancelStopRecord();
+            await this.stopRecordAndSaveDb(saveMeta);
+        },
+
+        stopRecordAndSaveDb: async function (saveMeta = {}) {
+            this.stopPlaybackBarRecTimer();
+            this._liveAirborneArmed = false;
+
+            if (typeof window.setGamepadLiveLinkArmed === 'function') {
+                window.setGamepadLiveLinkArmed(false);
+            }
+
+            // 5Hz 시뮬레이터 궤적 캡처 정지 및 프레임 회수
+            this._manualCaptureActive = false;
+            if (this._manualTimer) {
+                clearInterval(this._manualTimer);
+                this._manualTimer = null;
+            }
+
+            const durationSec = Math.max(1, Math.round((performance.now() - (this._manualStartMs || performance.now())) / 1000));
+            const labelText = (document.getElementById('c1-pb-label')?.textContent || '');
+            const scoreMatch = labelText.match(/점수\s*(\d+)점/);
+            const finalScore = scoreMatch ? Number(scoreMatch[1]) : 100;
+            const site = (this._manualMeta && this._manualMeta.site) || this.getSelectedSiteInfo();
+
+            const now = new Date();
+            const stamp = now.getFullYear().toString() +
+                String(now.getMonth() + 1).padStart(2, '0') +
+                String(now.getDate()).padStart(2, '0') + '_' +
+                String(now.getHours()).padStart(2, '0') +
+                String(now.getMinutes()).padStart(2, '0') +
+                String(now.getSeconds()).padStart(2, '0');
+
+            const isLiveLink = Boolean(saveMeta.is_live_link || this.isRecording);
+            const logId = this._currentLogId || `${isLiveLink ? 'LOG' : 'SIM'}_${stamp}`;
+            const filename = saveMeta.filename || this._currentFilename || `${isLiveLink ? 'flight' : 'sim_manual'}_${stamp}.json`;
+            const displayStudent = isLiveLink
+                ? saveMeta.student_name
+                : `${saveMeta.student_name}[시뮬${finalScore}점]`;
+
+            this.isRecording = false;
+            this._currentLogId = '';
+            this._currentFilename = '';
+
+            const btn = document.getElementById('btn-fl-record');
+            if (btn) {
+                btn.innerHTML = '📡 연동비행 시작';
+                btn.style.background = '#1e293b';
+                btn.style.borderColor = '#ef4444';
+                btn.style.color = '#fca5a5';
+            }
+
+            try {
+                const saveRes = await fetch('/api/logs/record/save-sim', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        log_id: logId,
+                        filename: filename,
+                        academy: saveMeta.academy || site.academy,
+                        line: saveMeta.line || site.line,
+                        student_name: displayStudent,
+                        phone_last4: saveMeta.phone_last4,
+                        duration_sec: durationSec,
+                        frames: this._manualFrames || []
+                    })
+                });
+                this._manualFrames = [];
+
+                if (saveRes.ok) {
+                    this.showToast(`✅ JSON 저장 완료: ${saveMeta.student_name}(${saveMeta.phone_last4}) · ${durationSec}초`, 'ok');
+                    this._lastBoardAcademy = '';
+                    await this.refreshLogList(false);
+                    await this.renderHomeLogBoard(true);
+                }
+            } catch (err) {
+                console.error('JSON 로그 저장 오류:', err);
+                this.showToast('저장 중 서버 통신 오류가 발생했습니다.', 'error');
+            }
         },
 
         cancelStopRecord: function () {
@@ -1392,18 +1829,54 @@
             if (modal) modal.style.display = 'none';
         },
 
-        confirmStopRecord: async function () {
-            this.cancelStopRecord();
 
-            // 1) 1종 실기 수동비행 녹화 중인 경우: 타이머 정지 후 수동비행 결과 저장 모달(#fl-manual-save-modal) 즉시 오픈
+        // ▼▼▼ [여기에 추가] 비행중지 (녹화취소) — DB 저장 없이 즉시 비행 중지 및 녹화 폐기 ▼▼▼
+        abortAndCancelRecord: async function () {
+            this.cancelStopRecord();
+            this.stopPlaybackBarRecTimer();
+
+            // 1) 수동비행 캡처 중이었을 경우: 타이머 및 프레임 폐기 (저장 모달 열지 않음)
             if (this._manualCaptureActive) {
-                this.stopPlaybackBarRecTimer();
-                this.finishManualSessionAndPromptSave(true); // true 전달 시 30초 미만이어도 즉시 저장 모달 표시
-                return;
+                this._manualCaptureActive = false;
+                if (this._manualTimer) {
+                    clearInterval(this._manualTimer);
+                    this._manualTimer = null;
+                }
+                this._manualFrames = [];
+                // this._pendingManualSaveData = null;
             }
 
-            // 2) 실전 FC 연동비행 녹화 중인 경우: 기존 DB 저장 실행
-            await this.stopRecordAndSaveDb();
+            // 2) 실전 FC 연동비행 녹화 중이었을 경우: 상태 초기화 및 녹화 버튼 복원
+            if (this.isRecording) {
+                this.isRecording = false;
+                this._liveAirborneArmed = false;
+                const btn = document.getElementById('btn-fl-record');
+                if (btn) {
+                    btn.innerHTML = '🔴 비행 로그 녹화 시작';
+                    btn.style.background = '#1e293b';
+                    btn.style.borderColor = '#ef4444';
+                    btn.style.color = '#fca5a5';
+                }
+                try {
+                    await fetch('/api/logs/record/cancel', { method: 'POST' });
+                } catch (_) { }
+            }
+
+            // 3) 진행 중인 자율비행 · 수동조종 · 3D 가이드/시동 상태 즉시 중지
+            if (window._isClass1AutoFlightActive && typeof window.stopClass1AutonomousFlight === 'function') {
+                window.stopClass1AutonomousFlight(false);
+            }
+            if (typeof window.setGamepadLiveLinkArmed === 'function') {
+                window.setGamepadLiveLinkArmed(false);
+            }
+            if (window._gcsManualPoseRef) {
+                window._gcsManualPoseRef.active = false;
+            }
+            if (typeof window.clearGcsSimulationResiduals === 'function') {
+                window.clearGcsSimulationResiduals();
+            }
+
+            this.showToast('⏹ 비행이 중지되었으며, 녹화 데이터는 저장하지 않고 취소되었습니다.', 'warn');
         },
 
 
@@ -1490,129 +1963,99 @@
 
                 lastLat = lat; lastLon = lon; lastAlt = alt; lastHdg = hdgDeg;
 
-                // 40단계 완주 자동 감지 시 저장 모달 자동 호출
+                // 40단계 최종 완주 시에만 통합 종료·저장 모달(#fl-stop-confirm-modal) 자동 호출
                 const stepText = (document.getElementById('c1-pb-step-num')?.textContent || '').trim();
                 if (stepText === '40 / 40' && !this._manualCompletedPrompted) {
                     this._manualCompletedPrompted = true;
-                    setTimeout(() => this.finishManualSessionAndPromptSave(true), 1200);
+                    setTimeout(() => this.askStopRecord(), 1200);
                 }
             }, 200);
         },
 
-        // 2. 수동비행 종료 시 선택 저장 모달 표시 (isForceOpen=true면 30초 미만도 즉시 오픈)
+        // [수정] 중간 착륙(7·8단계)에서는 저장 모달을 띄우지 않고, 40단계 완주 또는 수동 중지 클릭 시에만 통합 저장 모달 오픈
         finishManualSessionAndPromptSave: function (isForceOpen = false) {
-            if (!this._manualCaptureActive) return;
-            this._manualCaptureActive = false;
-            this.stopPlaybackBarRecTimer(); // 비행 상황바 왼쪽 녹화 서클(#fl-outer-rec-circle) 자동 숨김
+            if (!this._manualCaptureActive && !this.isRecording) return;
 
-            if (this._manualTimer) {
-                clearInterval(this._manualTimer);
-                this._manualTimer = null;
-            }
-
-            const durationSec = Math.round((performance.now() - (this._manualStartMs || performance.now())) / 1000);
             const stepText = (document.getElementById('c1-pb-step-num')?.textContent || '1 / 40').trim();
-            const labelText = (document.getElementById('c1-pb-label')?.textContent || '');
-            const scoreMatch = labelText.match(/점수\s*(\d+)점/);
-            const finalScore = scoreMatch ? Number(scoreMatch[1]) : 100;
+            const isAllStepsCompleted = (stepText === '40 / 40');
 
-            // 녹화 서클을 직접 클릭했거나(isForceOpen), 30초 이상 비행했거나, 40단계 완주한 경우 저장 모달 오픈
-            if (!isForceOpen && durationSec < 30 && stepText !== '40 / 40') {
+            // 코스가 아직 남아 있고(40/40 미만), 사용자가 녹화 써클을 직접 누른 것도 아니면 무시
+            if (!isForceOpen && !isAllStepsCompleted) {
                 return;
             }
 
-            const site = (this._manualMeta && this._manualMeta.site) || this.getSelectedSiteInfo();
-            this._pendingManualSaveData = {
-                site,
-                durationSec: Math.max(1, durationSec),
-                stepText,
-                finalScore,
-                baseAlt: this._manualMeta?.baseAlt || 4.0,
-                triDir: this._manualMeta?.triDir || 'CW',
-                frames: this._manualFrames || []
-            };
-
-            document.getElementById('fl-ms-duration').textContent = `${Math.max(1, durationSec)}초`;
-            document.getElementById('fl-ms-steps').textContent = stepText;
-            document.getElementById('fl-ms-score').textContent = `${finalScore}점`;
-            document.getElementById('fl-ms-academy').value = site.academy;
-            document.getElementById('fl-ms-line').value = site.line;
-
-            const modal = document.getElementById('fl-manual-save-modal');
-            if (modal) {
-                modal.style.display = 'flex';
-                document.getElementById('fl-ms-student')?.focus();
-            }
+            // 개편된 통합 저장 모달(#fl-stop-confirm-modal) 호출
+            this.askStopRecord();
         },
 
-        closeManualSaveModal: function () {
-            const modal = document.getElementById('fl-manual-save-modal');
-            if (modal) modal.style.display = 'none';
-            this._pendingManualSaveData = null;
-        },
+        // closeManualSaveModal: function () {
+        //     const modal = document.getElementById('fl-manual-save-modal');
+        //     if (modal) modal.style.display = 'none';
+        //     this._pendingManualSaveData = null;
+        // },
 
-        // 3. [DB 및 홈화면에 저장] 클릭 시 서버 저장 후 홈화면 대시보드 즉시 갱신
-        confirmSaveManualFlight: async function () {
-            const d = this._pendingManualSaveData;
-            if (!d) return;
+        // // 3. [DB 및 홈화면에 저장] 클릭 시 서버 저장 후 홈화면 대시보드 즉시 갱신
+        // confirmSaveManualFlight: async function () {
+        //     const d = this._pendingManualSaveData;
+        //     if (!d) return;
 
-            const studentName = (document.getElementById('fl-ms-student')?.value || '').trim();
-            const phoneLast4 = (document.getElementById('fl-ms-phone')?.value || '').trim();
+        //     const studentName = (document.getElementById('fl-ms-student')?.value || '').trim();
+        //     const phoneLast4 = (document.getElementById('fl-ms-phone')?.value || '').trim();
 
-            if (!studentName) {
-                this.showToast('⚠️ 교육생 이름을 입력해 주세요.', 'warn');
-                document.getElementById('fl-ms-student')?.focus();
-                return;
-            }
-            if (!phoneLast4) {
-                this.showToast('⚠️ 전화번호 뒷자리(4자리)를 입력해 주세요.', 'warn');
-                document.getElementById('fl-ms-phone')?.focus();
-                return;
-            }
+        //     if (!studentName) {
+        //         this.showToast('⚠️ 교육생 이름을 입력해 주세요.', 'warn');
+        //         document.getElementById('fl-ms-student')?.focus();
+        //         return;
+        //     }
+        //     if (!phoneLast4) {
+        //         this.showToast('⚠️ 전화번호 뒷자리(4자리)를 입력해 주세요.', 'warn');
+        //         document.getElementById('fl-ms-phone')?.focus();
+        //         return;
+        //     }
 
-            const now = new Date();
-            const stamp = now.getFullYear().toString() +
-                String(now.getMonth() + 1).padStart(2, '0') +
-                String(now.getDate()).padStart(2, '0') + '_' +
-                String(now.getHours()).padStart(2, '0') +
-                String(now.getMinutes()).padStart(2, '0') +
-                String(now.getSeconds()).padStart(2, '0');
-            const logId = `SIM_${stamp}`;
-            const filename = `sim_manual_${stamp}.json`;
+        //     const now = new Date();
+        //     const stamp = now.getFullYear().toString() +
+        //         String(now.getMonth() + 1).padStart(2, '0') +
+        //         String(now.getDate()).padStart(2, '0') + '_' +
+        //         String(now.getHours()).padStart(2, '0') +
+        //         String(now.getMinutes()).padStart(2, '0') +
+        //         String(now.getSeconds()).padStart(2, '0');
+        //     const logId = `SIM_${stamp}`;
+        //     const filename = `sim_manual_${stamp}.json`;
 
-            try {
-                // 시뮬레이터 궤적 .json 파일 및 DB 메타데이터 단일 호출로 저장 (.jsonl 중복 생성 방지)
-                // 2) 시뮬레이터 궤적 .json 파일 및 비행시간 DB 완료 저장
-                const saveRes = await fetch('/api/logs/record/save-sim', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        log_id: logId,
-                        filename: filename,
-                        academy: d.site.academy,
-                        line: d.site.line,
-                        student_name: `${studentName}[시뮬${d.finalScore}점]`,
-                        phone_last4: phoneLast4,
-                        flight_mode: 'SIM_MANUAL',
-                        final_score: d.finalScore,
-                        duration_sec: d.durationSec,
-                        frames: d.frames
-                    })
-                });
+        //     try {
+        //         // 시뮬레이터 궤적 .json 파일 및 DB 메타데이터 단일 호출로 저장 (.jsonl 중복 생성 방지)
+        //         // 2) 시뮬레이터 궤적 .json 파일 및 비행시간 DB 완료 저장
+        //         const saveRes = await fetch('/api/logs/record/save-sim', {
+        //             method: 'POST',
+        //             headers: { 'Content-Type': 'application/json' },
+        //             body: JSON.stringify({
+        //                 log_id: logId,
+        //                 filename: filename,
+        //                 academy: d.site.academy,
+        //                 line: d.site.line,
+        //                 student_name: `${studentName}[시뮬${d.finalScore}점]`,
+        //                 phone_last4: phoneLast4,
+        //                 flight_mode: 'SIM_MANUAL',
+        //                 final_score: d.finalScore,
+        //                 duration_sec: d.durationSec,
+        //                 frames: d.frames
+        //             })
+        //         });
 
-                this.closeManualSaveModal();
-                if (saveRes.ok) {
-                    this.showToast(`💾 수동비행 결과(${d.finalScore}점)가 DB 및 홈화면에 저장되었습니다.`, 'ok');
-                    // 홈화면 일자별/라인별 대시보드 캐시 초기화 및 즉시 갱신
-                    this._lastBoardAcademy = '';
-                    await this.refreshLogList(false);
-                    await this.renderHomeLogBoard(true);
-                }
-            } catch (err) {
-                console.error('수동비행 저장 오류:', err);
-                this.showToast('저장 중 서버 통신 오류가 발생했습니다.', 'error');
-            }
-        }
+        //         this.closeManualSaveModal();
+        //         if (saveRes.ok) {
+        //             this.showToast(`💾 수동비행 결과(${d.finalScore}점)가 DB 및 홈화면에 저장되었습니다.`, 'ok');
+        //             // 홈화면 일자별/라인별 대시보드 캐시 초기화 및 즉시 갱신
+        //             this._lastBoardAcademy = '';
+        //             await this.refreshLogList(false);
+        //             await this.renderHomeLogBoard(true);
+        //         }
+        //     } catch (err) {
+        //         console.error('수동비행 저장 오류:', err);
+        //         this.showToast('저장 중 서버 통신 오류가 발생했습니다.', 'error');
+        //     }
+        // }
 
     });
 
@@ -1620,7 +2063,24 @@
     // 초기화 및 교육장(난곡비행장 <-> 새동드론) 복귀 · 홈카드 상태 자동 감시
     // =========================================================================
     window.addEventListener('DOMContentLoaded', () => {
-        window.FlightLogUI.refreshLogList(false);
+        // ▼▼▼ [여기] 기존 window.FlightLogUI.refreshLogList(false); 대신 붙여넣으세요 ▼▼▼
+        window.addEventListener('beforeunload', () => {
+            if (window.FlightLogUI && (window.FlightLogUI.isRecording || window.FlightLogUI._manualCaptureActive)) {
+                if (navigator.sendBeacon) {
+                    navigator.sendBeacon('/api/logs/record/cancel', '');
+                }
+            }
+        });
+
+        fetch('/api/logs/record/cancel', { method: 'POST', keepalive: true })
+            .catch(() => {})
+            .finally(() => {
+                if (window.FlightLogUI) {
+                    window.FlightLogUI.refreshLogList(false);
+                    window.FlightLogUI.renderHomeLogBoard(true);
+                }
+            });
+        // ▲▲▲ 여기까지 ▲▲▲
 
         const prefixInput = document.getElementById('fl-prefix-input');
         if (prefixInput) {
@@ -1696,8 +2156,10 @@ window._c1ManualFlyConfig = {
     triDir: 'CW' // 'CW' = 3시콘(우측 시작), 'CCW' = 9시콘(좌측 시작)
 };
 
+// =========================================================================
+// 1종 실기 수동비행 코스 설정 모달 & 실행 제어 (통합 모달 연동)
+// =========================================================================
 window.openClass1ManualFlyModal = function () {
-    // 홈카드 상태일 때는 라인 선택 안내 후 차단
     if (window.FlightLogUI && typeof window.FlightLogUI.isValidFlightLineSelected === 'function') {
         if (!window.FlightLogUI.isValidFlightLineSelected()) {
             window.FlightLogUI.showToast('⚠️ 먼저 상단 [라인] 선택 박스에서 비행할 라인(#1~#5)을 선택해 주세요.', 'warn');
@@ -1705,13 +2167,20 @@ window.openClass1ManualFlyModal = function () {
         }
     }
 
-    const modal = document.getElementById('gcs-class1-manual-modal');
-    if (modal) modal.style.display = 'flex';
+    if (window.UnifiedCourseModal) {
+        window.UnifiedCourseModal.open({
+            mode: 'MANUAL',
+            onConfirm: (cfg) => {
+                if (window.FlightLogUI && typeof window.FlightLogUI.startConfirmedManualFlight === 'function') {
+                    window.FlightLogUI.startConfirmedManualFlight(cfg.baseAlt, cfg.triDir, cfg.useInspectAlt);
+                }
+            }
+        });
+    }
 };
 
 window.closeClass1ManualFlyModal = function () {
-    const modal = document.getElementById('gcs-class1-manual-modal');
-    if (modal) modal.style.display = 'none';
+    if (window.UnifiedCourseModal) window.UnifiedCourseModal.close();
 };
 
 window.adjustManualBaseAlt = function (delta) {
@@ -1806,12 +2275,11 @@ window.startClass1ManualFlight = function () {
     }
 };
 
-// gamepad.js(착륙·시동끄기·비상정지)에서 호출하는 종료 콜백과 동일하게 연결
+// gamepad.js(착륙·시동끄기·비상정지)에서 호출 시: 40단계 완주 또는 사용자 직접 중지일 때만 통합 저장 모달 오픈
 window.finishManualFlightAndSaveRecord = function (reason) {
-    if (window.FlightLogUI && typeof window.FlightLogUI.finishManualSessionAndPromptSave === 'function') {
-        const force = (reason === 'REC_INDICATOR_STOP' || reason === 'DISARM' || reason === 'SWITCH_DISARM');
-        window.FlightLogUI.finishManualSessionAndPromptSave(force);
-    }
+    if (!window.FlightLogUI) return;
+    const isDirectUserStop = (reason === 'REC_INDICATOR_STOP');
+    window.FlightLogUI.finishManualSessionAndPromptSave(isDirectUserStop);
 };
 
 

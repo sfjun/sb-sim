@@ -1651,45 +1651,281 @@ window.svSwitchTab = function (mode) {
     }
 };
 
-// 3. 좌측 서브메뉴 전환 (캘리브레이션 <-> 풀 파라미터)
-window.svSwitchLeftMenu = function (menu) {
-    const fwSec = document.getElementById('sv-section-firmware');
-    const calibSec = document.getElementById('sv-section-calibration');
-    const paramSec = document.getElementById('sv-section-params');
-    const simSec = document.getElementById('sv-section-sim');
+// 2. 상단 탭 전환 (Simulator <-> Tour <-> Setup <-> 관리자)
+window.svSwitchTab = function (mode) {
+    const setScreen = document.getElementById('sv-setting-fullscreen');
+    const adminScreen = document.getElementById('sv-admin-fullscreen');
+    const btnOp = document.getElementById('sv-tab-op');
+    const btnTour = document.getElementById('sv-tab-tour');
+    const btnSet = document.getElementById('sv-tab-set');
+    const btnAdmin = document.getElementById('sv-tab-admin');
 
-    const btnFw = document.getElementById('sv-menu-firmware');
-    const btnCalib = document.getElementById('sv-menu-calib');
-    const btnParam = document.getElementById('sv-menu-params');
-    const btnSim = document.getElementById('sv-menu-sim');
-
-    [fwSec, calibSec, paramSec, simSec].forEach(sec => {
-        if (sec) sec.style.display = 'none';
-    });
-    [btnFw, btnCalib, btnParam, btnSim].forEach(btn => {
+    [btnOp, btnTour, btnSet, btnAdmin].forEach(btn => {
         if (btn) btn.classList.remove('active');
     });
 
-    if (menu === 'firmware') {
-        if (fwSec) fwSec.style.display = 'block';
-        if (btnFw) btnFw.classList.add('active');
-        svScanBootloaderPorts();
-        svRefreshFirmwareCatalog();
-        svRefreshConnectedDeviceInfo();
-        svRefreshLocalFirmwareList(); // 👈 이 줄이 있어야 펌웨어 탭 진입 시 목록이 채워집니다
-    } else if (menu === 'calib') {
-        if (calibSec) calibSec.style.display = 'block';
-        if (btnCalib) btnCalib.classList.add('active');
-    } else if (menu === 'params') {
-        if (paramSec) paramSec.style.display = 'flex';
-        if (btnParam) btnParam.classList.add('active');
-    } else if (menu === 'sim') {
-        if (simSec) simSec.style.display = 'flex';
-        if (btnSim) btnSim.classList.add('active');
-        initDroneSimulator();
+    if (setScreen) setScreen.style.display = 'none';
+    if (adminScreen) adminScreen.style.display = 'none';
+
+    if (mode === 'set') {
+        if (window.TourSidebarMgr) window.TourSidebarMgr.stopOrbit();
+        if (setScreen) setScreen.style.display = 'block';
+        if (btnSet) btnSet.classList.add('active');
+        if (!svLoadedOnce) {
+            svFetchParams();
+            svLoadedOnce = true;
+        }
+    } else if (mode === 'admin') {
+        if (window.TourSidebarMgr) window.TourSidebarMgr.stopOrbit();
+        if (adminScreen) adminScreen.style.display = 'block';
+        if (btnAdmin) btnAdmin.classList.add('active');
+        svSwitchAdminMenu('airfield');
+    } else if (mode === 'tour') {
+        if (typeof window.switchMainView === 'function') {
+            window.switchMainView('tour');
+        }
+    } else {
+        if (typeof window.switchMainView === 'function') {
+            window.switchMainView('simulator');
+        }
     }
 };
 
+// 관리자 좌측 메뉴 전환 ('비행장관리' 클릭 시 목록만 갱신하고 모달은 자동 오픈하지 않음)
+window.svSwitchAdminMenu = function (menu) {
+    const btnAirfield = document.getElementById('sv-admin-menu-airfield');
+    if (btnAirfield) btnAirfield.classList.add('active');
+
+    if (menu === 'airfield') {
+        svRefreshAdminAirfieldList();
+    }
+};
+
+// 기존 비행장 삭제 핸들러
+window.svDeleteAdminAirfield = async function (groupId, groupName) {
+    if (!confirm(`🗑️ [${groupName} (${groupId})] 비행장과 해당 비행장의 포트 설정을 모두 삭제하시겠습니까?`)) {
+        return;
+    }
+
+    try {
+        const res = await fetch(`/api/gcs/groups/${encodeURIComponent(groupId)}`, {
+            method: 'DELETE'
+        });
+        if (!res.ok) {
+            const errData = await res.json().catch(() => ({}));
+            throw new Error(errData.detail || `HTTP ${res.status}`);
+        }
+
+        await svRefreshAdminAirfieldList();
+
+        const mainGroupSel = document.getElementById('drone-group-select');
+        if (mainGroupSel) {
+            const opt = Array.from(mainGroupSel.options).find(o => o.value === groupId);
+            if (opt) opt.remove();
+        }
+    } catch (e) {
+        alert(`❌ 비행장 삭제 실패: ${e.message}`);
+    }
+};
+
+
+// 등록된 비행장 목록 동적 조회 및 테이블 행 바인딩 ([✏️ 수정] + [🚁 해당 비행장 이동])
+window.svRefreshAdminAirfieldList = async function () {
+    const tbody = document.getElementById('sv-admin-airfield-tbody');
+    if (!tbody) return;
+
+    try {
+        const res = await fetch('/api/gcs/groups');
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const groups = await res.json();
+
+        tbody.innerHTML = '';
+        if (!Array.isArray(groups) || groups.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="3" style="text-align:center; padding:24px; color:#94a3b8;">등록된 비행장이 없습니다.</td></tr>';
+            return;
+        }
+
+        groups.forEach(g => {
+            const tr = document.createElement('tr');
+            tr.style.borderBottom = '1px solid #1e293b';
+
+            const tdId = document.createElement('td');
+            tdId.style.cssText = 'padding:10px 14px; font-family:Consolas,monospace; font-weight:700; color:#38bdf8;';
+            tdId.textContent = g.group_id;
+
+            const tdName = document.createElement('td');
+            tdName.style.cssText = 'padding:10px 14px; font-weight:700; color:#f8fafc;';
+            tdName.textContent = g.group_name;
+
+            const tdAction = document.createElement('td');
+            tdAction.style.cssText = 'padding:10px 14px; text-align:right; display:flex; justify-content:flex-end; gap:6px;';
+
+            const editBtn = document.createElement('button');
+            editBtn.type = 'button';
+            editBtn.textContent = '✏️ 수정';
+            editBtn.style.cssText = 'background:#334155; color:#facc15; border:1px solid #475569; border-radius:4px; padding:5px 10px; font-size:11.5px; font-weight:700; cursor:pointer;';
+            editBtn.onclick = () => window.svEditAdminAirfield(g.group_id, g.group_name);
+
+            const moveBtn = document.createElement('button');
+            moveBtn.type = 'button';
+            moveBtn.textContent = '🚁 해당 비행장 이동';
+            moveBtn.style.cssText = 'background:#0284c7; color:#fff; border:none; border-radius:4px; padding:5px 10px; font-size:11.5px; font-weight:700; cursor:pointer;';
+            moveBtn.onclick = () => window.switchMainView('simulator', g.group_id);
+
+            tdAction.append(editBtn, moveBtn);
+            tr.append(tdId, tdName, tdAction);
+            tbody.appendChild(tr);
+
+            const delBtn = document.createElement('button');
+            delBtn.type = 'button';
+            delBtn.textContent = '🗑️ 삭제';
+            delBtn.style.cssText = 'background:#7f1d1d; color:#fecaca; border:1px solid #ef4444; border-radius:4px; padding:5px 10px; font-size:11.5px; font-weight:700; cursor:pointer;';
+            delBtn.onclick = () => window.svDeleteAdminAirfield(g.group_id, g.group_name);
+
+            tdAction.append(editBtn, delBtn, moveBtn);
+        });
+    } catch (e) {
+        tbody.innerHTML = `<tr><td colspan="3" style="text-align:center; padding:24px; color:#f87171;">목록 로드 실패: ${e.message}</td></tr>`;
+    }
+    // 백그라운드 초기 런처(index.html iframe) 교육장 목록도 즉시 동기화
+    const subFrame = document.getElementById('subpage_frame');
+    if (subFrame && subFrame.contentWindow && typeof subFrame.contentWindow.reloadLauncherGroups === 'function') {
+        subFrame.contentWindow.reloadLauncherGroups();
+    }
+
+};
+
+// 모달 모드 상태 보관 ('add' | 'edit')
+window._svAirfieldModalMode = 'add';
+window._svEditingOldGroupId = '';
+
+// 모달 내부 제출/닫기 이벤트 바인딩 (최초 1회)
+window.svBindAdminGroupModalControls = function () {
+    const modal = document.getElementById('gcs_add_group_modal');
+    const submitBtn = document.getElementById('btn-submit-add-group');
+    const closeBtn = document.getElementById('btn-close-add-group');
+    const cancelBtn = document.getElementById('btn-cancel-add-group');
+    if (!modal || !submitBtn || modal.dataset.svEditBound === 'true') return;
+    modal.dataset.svEditBound = 'true';
+
+    const resetModalToAddMode = () => {
+        window._svAirfieldModalMode = 'add';
+        window._svEditingOldGroupId = '';
+        const titleEl = modal.querySelector('span');
+        if (titleEl) titleEl.textContent = '🛫 새 비행장(그룹) 추가';
+        submitBtn.textContent = '✅ 등록 및 이동';
+        modal.style.display = 'none';
+    };
+
+    if (closeBtn) closeBtn.addEventListener('click', resetModalToAddMode);
+    if (cancelBtn) cancelBtn.addEventListener('click', resetModalToAddMode);
+
+    // 수정 모드일 때만 기존 등록 핸들러보다 먼저 실행해 PUT 업데이트 수행
+    submitBtn.addEventListener('click', async function (e) {
+        if (window._svAirfieldModalMode !== 'edit') return;
+
+        e.preventDefault();
+        e.stopImmediatePropagation();
+
+        const nameInput = document.getElementById('input-new-group-name');
+        const idInput = document.getElementById('input-new-group-id');
+        const oldGid = window._svEditingOldGroupId;
+        const newGname = (nameInput?.value || '').trim();
+        const newGid = (idInput?.value || '').trim().toLowerCase();
+
+        if (!newGname || !newGid) {
+            alert('⚠️ 비행장 이름과 그룹 ID를 모두 입력해 주세요.');
+            return;
+        }
+        if (!/^[a-z0-9_-]+$/.test(newGid)) {
+            alert('⚠️ 그룹 ID는 영문 소문자, 숫자, 하이픈(-), 언더바(_)만 사용할 수 있습니다.');
+            idInput?.focus();
+            return;
+        }
+
+        try {
+            const res = await fetch(`/api/gcs/groups/${encodeURIComponent(oldGid)}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ group_id: newGid, group_name: newGname })
+            });
+
+            if (!res.ok) {
+                const errData = await res.json().catch(() => ({}));
+                throw new Error(errData.detail || errData.message || `HTTP ${res.status}`);
+            }
+
+            resetModalToAddMode();
+            await svRefreshAdminAirfieldList();
+
+            // 좌측 사이드바 교육장 드롭다운 옵션 값·표시명 동기화
+            const mainGroupSel = document.getElementById('drone-group-select');
+            if (mainGroupSel) {
+                const opt = Array.from(mainGroupSel.options).find(o => o.value === oldGid);
+                if (opt) {
+                    opt.value = newGid;
+                    opt.textContent = newGname;
+                }
+            }
+            if (window.gcsSelectedGroup === oldGid) {
+                window.gcsSelectedGroup = newGid;
+            }
+        } catch (err) {
+            alert(`❌ 비행장 수정 실패: ${err.message}`);
+        }
+    }, true);
+};
+
+// [➕ 새 비행장(그룹) 추가] 버튼 클릭 시 추가 모드로 모달 열기
+window.svOpenAdminAddGroupModal = function () {
+    svBindAdminGroupModalControls();
+    const modal = document.getElementById('gcs_add_group_modal');
+    if (!modal) return;
+
+    window._svAirfieldModalMode = 'add';
+    window._svEditingOldGroupId = '';
+
+    const titleEl = modal.querySelector('span');
+    const submitBtn = document.getElementById('btn-submit-add-group');
+    const nameInput = document.getElementById('input-new-group-name');
+    const idInput = document.getElementById('input-new-group-id');
+
+    if (titleEl) titleEl.textContent = '🛫 새 비행장(그룹) 추가';
+    if (submitBtn) submitBtn.textContent = '✅ 등록 및 이동';
+    if (nameInput) nameInput.value = '';
+    if (idInput) idInput.value = '';
+
+    modal.style.zIndex = '100000';
+    modal.style.display = 'flex';
+    if (nameInput) nameInput.focus();
+};
+
+// [✏️ 수정] 버튼 클릭 시 기존 이름·그룹ID를 채운 상태로 동일 모달 열기
+window.svEditAdminAirfield = function (groupId, currentName) {
+    svBindAdminGroupModalControls();
+    const modal = document.getElementById('gcs_add_group_modal');
+    if (!modal) return;
+
+    window._svAirfieldModalMode = 'edit';
+    window._svEditingOldGroupId = groupId;
+
+    const titleEl = modal.querySelector('span');
+    const submitBtn = document.getElementById('btn-submit-add-group');
+    const nameInput = document.getElementById('input-new-group-name');
+    const idInput = document.getElementById('input-new-group-id');
+
+    if (titleEl) titleEl.textContent = '✏️ 비행장(그룹) 정보 수정';
+    if (submitBtn) submitBtn.textContent = '💾 수정 저장';
+    if (nameInput) nameInput.value = currentName || '';
+    if (idInput) idInput.value = groupId || '';
+
+    modal.style.zIndex = '100000';
+    modal.style.display = 'flex';
+    if (nameInput) {
+        nameInput.focus();
+        nameInput.select();
+    }
+};
 
 // ==========================================================
 // [신규] 펌웨어 기종 선택 · 버전 목록 조회 · 다운로드 · 설치 제어
@@ -4375,4 +4611,67 @@ window.svAutoRefreshPortsAfterFlash = async function () {
             setTimeout(() => rescanOnce(2), 2500);
         }
     }, 2500);
+};
+
+// ==========================================================
+// [복구] Setup 좌측 사이드바 메뉴 전환 (setup.html 실제 ID 100% 매칭)
+// ==========================================================
+window.svSwitchLeftMenu = function (menuKey, clickedBtn) {
+    // 구형/신규 호출 키 정규화
+    const keyAlias = {
+        firmware: 'firmware',
+        calib: 'calib',
+        calibration: 'calib',
+        params: 'params',
+        sim: 'sim',
+        simulator: 'sim'
+    };
+    const target = keyAlias[menuKey] || 'params';
+
+    const menuConfig = {
+        firmware: { btnId: 'sv-menu-firmware', secId: 'sv-section-firmware', display: 'block' },
+        calib:    { btnId: 'sv-menu-calib',    secId: 'sv-section-calibration', display: 'block' },
+        params:   { btnId: 'sv-menu-params',   secId: 'sv-section-params',   display: 'flex' },
+        sim:      { btnId: 'sv-menu-sim',      secId: 'sv-section-sim',      display: 'flex' }
+    };
+
+    // 1) 좌측 버튼 active 클래스 및 인라인 스타일 초기화 후 선택 버튼 강조
+    document.querySelectorAll('.sv-menu-btn').forEach(btn => {
+        btn.classList.remove('active');
+        btn.style.background = '';
+        btn.style.color = '';
+        btn.style.borderColor = '';
+    });
+
+    const activeCfg = menuConfig[target];
+    const activeBtn = clickedBtn || document.getElementById(activeCfg.btnId);
+    if (activeBtn) {
+        activeBtn.classList.add('active');
+        activeBtn.style.background = '#1e293b';
+        activeBtn.style.color = '#38bdf8';
+    }
+
+    // 2) 우측 4개 섹션 display 전환 (풀 파라미터·시뮬레이터는 flex 레이아웃 유지)
+    Object.entries(menuConfig).forEach(([k, cfg]) => {
+        const secEl = document.getElementById(cfg.secId);
+        if (secEl) {
+            secEl.style.display = (k === target) ? cfg.display : 'none';
+        }
+    });
+
+    // 3) 선택한 메뉴별 초기 데이터 로드
+    if (target === 'firmware') {
+        if (typeof window.svRefreshConnectedDeviceInfo === 'function') window.svRefreshConnectedDeviceInfo();
+        if (typeof window.svScanBootloaderPorts === 'function') window.svScanBootloaderPorts();
+        if (typeof window.svRefreshLocalFirmwareList === 'function') window.svRefreshLocalFirmwareList();
+    } else if (target === 'params') {
+        if (!svLoadedOnce && typeof window.svFetchParams === 'function') {
+            window.svFetchParams();
+            svLoadedOnce = true;
+        }
+    } else if (target === 'sim') {
+        if (typeof window.initSetup3DSimulator === 'function') {
+            window.initSetup3DSimulator();
+        }
+    }
 };

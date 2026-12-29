@@ -876,6 +876,14 @@
     let groundHoldStartMs = 0;
 
     function triggerAutoLandingDisarm(groundH) {
+        // 1종 실기 코스(40단계) 중 40단계 미만 중간 착륙(7·8단계)에서는 강제 시동 락킹 및 종료 생략
+        const stepTxt = (document.getElementById("c1-pb-step-num")?.textContent || "").trim();
+        if (stepTxt && stepTxt !== "40 / 40" && (window.gcsManualFlightCourse?.active || window.FlightLogUI?.isRecording)) {
+            hasTakenOffInSession = false;
+            groundHoldStartMs = 0;
+            return;
+        }
+
         const cfg = getDroneModelCfg();
         manualPose.alt = groundH - (cfg.SKID_GROUND_OFFSET_M || 0.0);
         hasTakenOffInSession = false;

@@ -1,0 +1,506 @@
+<!-- frontend/static/setup.html -->
+
+<!-- 전체화면 Setting 창 오버레이 -->
+<div id="sv-setting-fullscreen">
+    <div class="sv-setup-wrap">
+        
+        <!-- 좌측 사이드바 메뉴 (높이 44px 통일) -->
+        <div style="display: flex; flex-direction: column; gap: 8px;">
+            <button id="sv-menu-firmware" class="sv-menu-btn" onclick="svSwitchLeftMenu('firmware')"
+                    style="height: 44px; min-height: 44px; padding: 0 14px; display: flex; align-items: center; gap: 10px; border-radius: 8px; font-size: 13.5px; font-weight: 700; cursor: pointer; text-align: left;">
+                <span>📦</span><span>펌웨어</span>
+            </button>
+            <button id="sv-menu-calib" class="sv-menu-btn active" onclick="svSwitchLeftMenu('calib')"
+                    style="height: 44px; min-height: 44px; padding: 0 14px; display: flex; align-items: center; gap: 10px; border-radius: 8px; font-size: 13.5px; font-weight: 700; cursor: pointer; text-align: left;">
+                <span>🧭</span><span>캘리브레이션</span>
+            </button>
+            <button id="sv-menu-params" class="sv-menu-btn" onclick="svSwitchLeftMenu('params')"
+                    style="height: 44px; min-height: 44px; padding: 0 14px; display: flex; align-items: center; gap: 10px; border-radius: 8px; font-size: 13.5px; font-weight: 700; cursor: pointer; text-align: left;">
+                <span>📋</span><span>풀 파라미터</span>
+            </button>
+            <button id="sv-menu-sim" class="sv-menu-btn" onclick="svSwitchLeftMenu('sim')"
+                    style="height: 44px; min-height: 44px; padding: 0 14px; display: flex; align-items: center; gap: 10px; border-radius: 8px; font-size: 13.5px; font-weight: 700; cursor: pointer; text-align: left;">
+                <span>🚁</span><span>시뮬레이터</span>
+            </button>
+        </div>
+
+        <!-- 우측: 메인 컨텐츠 영역 -->
+        <div class="sv-main-panel">
+            
+            <!-- 좌측 메뉴 0: 펌웨어 관리 (세로 줄 단위 0 -> 1 -> 2 -> 3 구조) -->
+            <div id="sv-section-firmware" style="display: none; padding: 24px 28px; overflow-y: auto; height: 100%;">
+                <!-- 상단 헤더 -->
+                <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px; margin-bottom: 18px;">
+                    <div>
+                        <h2 style="margin: 0 0 6px 0; font-size: 20px; font-weight: 800; color: #f8fafc; display: flex; align-items: center; gap: 8px;">
+                            <span>📦</span>
+                            <span>비행제어기(FC) 펌웨어 다운로드 및 설치</span>
+                        </h2>
+                        <p style="margin: 0; font-size: 13px; color: #94a3b8;">
+                            현재 연결된 장치 상태를 확인한 뒤 기종, 하드웨어 보드, 펌웨어 버전을 선택하여 다운로드하거나 설치합니다.
+                        </p>
+                    </div>
+                    <div id="sv-fw-board-badge" style="background: #1e293b; border: 1px solid #334155; border-radius: 8px; padding: 8px 14px; font-size: 12.5px; color: #facc15; font-weight: 700;">
+                        🔌 USB 부트로더 대기 중 (설치 전 기체 USB 재연결 필요)
+                    </div>
+                </div>
+
+                <!-- [줄 1] 0. 현 연결된 장치 상황 -->
+                <div style="background: #162032; border: 1px solid #26354d; border-radius: 10px; padding: 18px 20px; margin-bottom: 16px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                        <div style="font-size: 15px; font-weight: 700; color: #38bdf8;">
+                            0. 현 연결된 장치 상황
+                        </div>
+                        <button type="button" onclick="svRefreshConnectedDeviceInfo()"
+                                style="background: #1e293b; color: #cbd5e1; border: 1px solid #334155; border-radius: 5px; padding: 4px 10px; font-size: 11.5px; font-weight: 600; cursor: pointer;">
+                            🔄 장치 정보 새로고침
+                        </button>
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px;">
+                        <div style="background: #0f172a; border: 1px solid #1e293b; border-radius: 7px; padding: 11px 14px;">
+                            <div style="font-size: 11.5px; color: #94a3b8; margin-bottom: 4px;">설치된 기종 (Airframe)</div>
+                            <div id="sv-fw-cur-frame" style="font-size: 14px; font-weight: 700; color: #64748b;">없음</div>
+                        </div>
+                        <div style="background: #0f172a; border: 1px solid #1e293b; border-radius: 7px; padding: 11px 14px;">
+                            <div style="font-size: 11.5px; color: #94a3b8; margin-bottom: 4px;">하드웨어 보드 (Board)</div>
+                            <div id="sv-fw-cur-board" style="font-size: 14px; font-weight: 700; color: #64748b;">없음</div>
+                        </div>
+                        <div style="background: #0f172a; border: 1px solid #1e293b; border-radius: 7px; padding: 11px 14px;">
+                            <div style="font-size: 11.5px; color: #94a3b8; margin-bottom: 4px;">설치된 펌웨어 버전</div>
+                            <div id="sv-fw-cur-version" style="font-family: Consolas, monospace; font-size: 14px; font-weight: 700; color: #64748b;">없음</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- [줄 2] 1. 기종(Airframe) 및 하드웨어 보드 선택 -->
+                <div style="background: #162032; border: 1px solid #26354d; border-radius: 10px; padding: 18px 20px; margin-bottom: 16px;">
+                    <div style="font-size: 15px; font-weight: 700; color: #38bdf8; margin-bottom: 12px;">
+                        1. 기종(Airframe) 및 하드웨어 보드 선택
+                    </div>
+
+                    <!-- 6대 기종 가로 1줄 배치 -->
+                    <div id="sv-fw-frame-grid" style="display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin-bottom: 14px;">
+                        <button type="button" class="sv-fw-frame-card active" data-frame="Copter" onclick="svSelectFwFrame('Copter', this)"
+                                style="background: #0284c7; border: 1px solid #38bdf8; border-radius: 8px; padding: 11px 6px; color: #ffffff; cursor: pointer; text-align: center;">
+                            <div style="font-size: 20px; margin-bottom: 4px;">🚁</div>
+                            <div style="font-size: 12px; font-weight: 700;">멀티콥터</div>
+                            <div style="font-size: 10px; color: #e0f2fe;">Quad / Hexa / Octo</div>
+                        </button>
+                        <button type="button" class="sv-fw-frame-card" data-frame="Plane" onclick="svSelectFwFrame('Plane', this)"
+                                style="background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 11px 6px; color: #cbd5e1; cursor: pointer; text-align: center;">
+                            <div style="font-size: 20px; margin-bottom: 4px;">✈️</div>
+                            <div style="font-size: 12px; font-weight: 700;">고정익 (Plane)</div>
+                            <div style="font-size: 10px; color: #64748b;">Fixed-Wing</div>
+                        </button>
+                        <button type="button" class="sv-fw-frame-card" data-frame="QuadPlane" onclick="svSelectFwFrame('QuadPlane', this)"
+                                style="background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 11px 6px; color: #cbd5e1; cursor: pointer; text-align: center;">
+                            <div style="font-size: 20px; margin-bottom: 4px;">🛸</div>
+                            <div style="font-size: 12px; font-weight: 700;">수직이착륙 (VTOL)</div>
+                            <div style="font-size: 10px; color: #64748b;">QuadPlane / Tilt</div>
+                        </button>
+                        <button type="button" class="sv-fw-frame-card" data-frame="Rover" onclick="svSelectFwFrame('Rover', this)"
+                                style="background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 11px 6px; color: #cbd5e1; cursor: pointer; text-align: center;">
+                            <div style="font-size: 20px; margin-bottom: 4px;">🚙</div>
+                            <div style="font-size: 12px; font-weight: 700;">무인차량 (Rover)</div>
+                            <div style="font-size: 10px; color: #64748b;">UGV / Boat</div>
+                        </button>
+                        <button type="button" class="sv-fw-frame-card" data-frame="Heli" onclick="svSelectFwFrame('Heli', this)"
+                                style="background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 11px 6px; color: #cbd5e1; cursor: pointer; text-align: center;">
+                            <div style="font-size: 20px; margin-bottom: 4px;">🚁</div>
+                            <div style="font-size: 12px; font-weight: 700;">싱글로터 (Heli)</div>
+                            <div style="font-size: 10px; color: #64748b;">Traditional Heli</div>
+                        </button>
+                        <button type="button" class="sv-fw-frame-card" data-frame="Sub" onclick="svSelectFwFrame('Sub', this)"
+                                style="background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 11px 6px; color: #cbd5e1; cursor: pointer; text-align: center;">
+                            <div style="font-size: 20px; margin-bottom: 4px;">🚤</div>
+                            <div style="font-size: 12px; font-weight: 700;">무인잠수정 (Sub)</div>
+                            <div style="font-size: 10px; color: #64748b;">ROV / UUV</div>
+                        </button>
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+                        <div>
+                            <label style="display: block; font-size: 12px; color: #94a3b8; margin-bottom: 5px; font-weight: 600;">하드웨어 보드 (Target Board)</label>
+                            <select id="sv-fw-board-select" onchange="svRefreshFirmwareCatalog()"
+                                    style="width: 100%; padding: 8px 10px; background: #0f172a; border: 1px solid #334155; border-radius: 6px; color: #f8fafc; font-size: 12.5px;">
+                                <option value="CubeOrangePlus">CubeOrangePlus (H7)</option>
+                                <option value="CubeOrange">CubeOrange (H7)</option>
+                                <option value="CubeBlack">CubeBlack / Pixhawk2 (F4)</option>
+                                <option value="CubePurple">CubePurple (F4)</option>
+                                <option value="Pixhawk6X">Holybro Pixhawk 6X</option>
+                                <option value="Pixhawk6C">Holybro Pixhawk 6C</option>
+                                <option value="Pixhawk4">Holybro Pixhawk 4 (fmuv5)</option>
+                                <option value="MatekH743">Matek H743-Wing / Slim</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label style="display: block; font-size: 12px; color: #94a3b8; margin-bottom: 5px; font-weight: 600;">플래싱 COM 포트</label>
+                            <div style="display: flex; gap: 6px;">
+                                <select id="sv-fw-port-select"
+                                        style="width: 100%; padding: 8px 10px; background: #0f172a; border: 1px solid #334155; border-radius: 6px; color: #f8fafc; font-size: 12.5px;">
+                                    <option value="AUTO">자동 감지 (Bootloader)</option>
+                                </select>
+                                <button type="button" onclick="svScanBootloaderPorts()" title="포트 새로고침"
+                                        style="background: #334155; color: #f8fafc; border: 1px solid #475569; border-radius: 6px; padding: 0 11px; cursor: pointer;">🔄</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- [줄 3] 2. 펌웨어 버전 선택 및 설치 실행 -->
+                <div style="background: #162032; border: 1px solid #26354d; border-radius: 10px; padding: 18px 20px; margin-bottom: 16px;">
+                    <div style="font-size: 15px; font-weight: 700; color: #38bdf8; margin-bottom: 12px;">
+                        2. 펌웨어 버전 선택 및 설치 실행
+                    </div>
+
+                    <!-- 펌웨어 스택 / 릴리즈 채널 / 세부 버전 1줄 정렬 -->
+                    <div style="display: grid; grid-template-columns: 1fr 1fr 1.6fr; gap: 12px; margin-bottom: 12px;">
+                        <div>
+                            <label style="display: block; font-size: 12px; color: #94a3b8; margin-bottom: 5px; font-weight: 600;">펌웨어 스택</label>
+                            <select id="sv-fw-stack-select" onchange="svRefreshFirmwareCatalog()"
+                                    style="width: 100%; padding: 8px 10px; background: #0f172a; border: 1px solid #334155; border-radius: 6px; color: #f8fafc; font-size: 12.5px;">
+                                <option value="ardupilot">ArduPilot Flight Stack</option>
+                                <option value="px4">PX4 Pro Flight Stack</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label style="display: block; font-size: 12px; color: #94a3b8; margin-bottom: 5px; font-weight: 600;">릴리즈 채널</label>
+                            <select id="sv-fw-channel-select" onchange="svRefreshFirmwareCatalog()"
+                                    style="width: 100%; padding: 8px 10px; background: #0f172a; border: 1px solid #334155; border-radius: 6px; color: #f8fafc; font-size: 12.5px;">
+                                <option value="stable">공식 안정화 (Official Stable)</option>
+                                <option value="beta">베타 테스트 (Beta / RC)</option>
+                                <option value="dev">개발자 최신 (Latest Dev)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label style="display: block; font-size: 12px; color: #94a3b8; margin-bottom: 5px; font-weight: 600;">설치할 펌웨어 버전</label>
+                            <select id="sv-fw-version-select"
+                                    style="width: 100%; padding: 8px 10px; background: #0f172a; border: 1px solid #38bdf8; border-radius: 6px; color: #38bdf8; font-family: Consolas, monospace; font-weight: 700; font-size: 12.5px;">
+                                <option value="4.5.7">ArduCopter v4.5.7 (Official Stable - 권장)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- 로컬 파일 선택 + 다운로드/설치 실행 버튼 1줄 배치 -->
+                    <div style="display: grid; grid-template-columns: 1.4fr 1fr; gap: 12px; align-items: center;">
+                        <div style="background: #0f172a; border: 1px dashed #475569; border-radius: 6px; padding: 8px 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+                            <select id="sv-fw-local-select" onchange="svOnSelectCachedFwFile(this)"
+                                    style="width: 100%; background: #1e293b; border: 1px solid #334155; border-radius: 5px; color: #e2e8f0; padding: 5px 8px; font-size: 12px;">
+                                <option value="">📁 다운로드 폴더(frontend/download)에서 파일 선택...</option>
+                            </select>
+                            <button type="button" onclick="svRefreshLocalFirmwareList()" title="폴더 새로고침"
+                                    style="background: #1e293b; color: #cbd5e1; border: 1px solid #334155; border-radius: 5px; padding: 5px 8px; font-size: 11.5px; cursor: pointer; flex-shrink: 0;">🔄</button>
+                            <label style="background: #334155; color: #f8fafc; padding: 5px 10px; border-radius: 5px; font-size: 11.5px; font-weight: 700; cursor: pointer; flex-shrink: 0;">
+                                📂 직접 찾기
+                                <input type="file" id="sv-fw-custom-file" accept=".apj,.px4,.bin,.hex" style="display: none;" onchange="svOnSelectCustomFwFile(this)">
+                            </label>
+                        </div>
+
+                        <div style="display: grid; grid-template-columns: 1fr 1.3fr; gap: 8px;">
+                            <button type="button" onclick="svDownloadFirmwareFile()"
+                                    style="background: #334155; color: #f8fafc; border: 1px solid #475569; border-radius: 6px; padding: 10px 12px; font-size: 13px; font-weight: 700; cursor: pointer;">
+                                ⬇️ 파일 다운로드
+                            </button>
+                            <button type="button" id="sv-fw-flash-btn" onclick="svStartFirmwareFlash()" disabled
+                                    title="먼저 다운로드 폴더 또는 로컬에서 펌웨어 파일을 선택하세요"
+                                    style="background: #1e293b; color: #64748b; border: 1px solid #334155; border-radius: 6px; padding: 10px 14px; font-size: 13px; font-weight: 700; cursor: not-allowed; opacity: 0.65; transition: all 0.2s ease;">
+                                ⚡ 펌웨어 설치 (Flash)
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- [줄 4] 하단 실시간 플래싱 진행률 및 콘솔 로그 -->
+                <div style="background: #162032; border: 1px solid #26354d; border-radius: 10px; padding: 18px 20px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                        <span id="sv-fw-status-label" style="font-size: 13px; font-weight: 700; color: #e2e8f0;">
+                            상태: 대기 중 (설치 전 안전을 위해 프로펠러를 반드시 제거하세요)
+                        </span>
+                        <span id="sv-fw-progress-pct" style="font-family: Consolas, monospace; font-size: 13px; font-weight: 700; color: #38bdf8;">0%</span>
+                    </div>
+
+                    <div style="height: 10px; background: #0f172a; border: 1px solid #334155; border-radius: 999px; overflow: hidden; margin-bottom: 12px;">
+                        <div id="sv-fw-progress-bar" style="height: 100%; width: 0%; background: linear-gradient(90deg, #0284c7, #10b981); transition: width 0.25s ease;"></div>
+                    </div>
+
+                    <div id="sv-fw-log-console"
+                        style="height: 125px; overflow-y: auto; background: #020617; border: 1px solid #1e293b; border-radius: 6px; padding: 10px 12px; font-family: Consolas, monospace; font-size: 12px; color: #94a3b8; line-height: 1.55;">
+                        <div>[INFO] SunBee Firmware Manager 준비 완료.</div>
+                        <div>[TIP] 펌웨어 설치 시 기존 파라미터가 초기화될 수 있으므로 [풀 파라미터] → [버전 저장]으로 먼저 백업하세요.</div>
+                    </div>
+                </div>
+            </div>
+
+
+
+
+
+
+            <!-- 좌측 메뉴 1: 캘리브레이션 (4대 실측 · 캘리브레이션 마법사 중심) -->
+            <div id="sv-section-calibration" style="padding: 24px 28px; overflow-y: auto; height: 100%;">
+                <!-- 상단 헤더 (기존 포맷 유지) -->
+                <div style="margin-bottom: 20px;">
+                    <h2 style="margin: 0 0 6px 0; font-size: 20px; font-weight: 800; color: #f8fafc; display: flex; align-items: center; gap: 8px;">
+                        <span>🧭</span>
+                        <span>센서 캘리브레이션 및 4대 하드웨어 실측 마법사</span>
+                    </h2>
+                    <p style="margin: 0; font-size: 13px; color: #94a3b8;">
+                        기체 하드웨어 고유 오프셋, 조종기 PWM 범위, 배터리 전압·전류 계수, 비행 호버링 추력을 실시간 텔레메트리와 연동해 측정·적용합니다.
+                    </p>
+                </div>
+
+                <!-- 2열 그리드 카드 레이아웃 (기존 스타일/포맷 그대로 유지) -->
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 16px; margin-bottom: 16px;">
+
+                    <!-- 1. 지상 정적 센서 캘리브레이션 (SENSOR) -->
+                    <div style="background: #162032; border: 1px solid #26354d; border-radius: 10px; padding: 20px; display: flex; flex-direction: column; justify-content: space-between;">
+                        <div>
+                            <div style="font-size: 15.5px; font-weight: 700; color: #38bdf8; margin-bottom: 10px; display: flex; align-items: center; gap: 6px;">
+                                <span>🧭</span>
+                                <span>지상 정적 센서 캘리브레이션</span>
+                            </div>
+                            <p style="margin: 0 0 16px 0; font-size: 12.5px; color: #cbd5e1; line-height: 1.55;">
+                                가속도계(6면 자세), 나침반(3축 회전), 수평 기준점(Level), 자이로 영점을 마법사로 순차 보정합니다.<br>
+                                보정 완료 후 <b style="color:#f8fafc;">보정 전/후 파라미터 비교표</b>를 확인하고 기체에 즉시 반영합니다.
+                            </p>
+                        </div>
+                        <div>
+                            <button type="button"
+                                    onclick="svLaunchMeasureWizardByType('SENSOR', 'INS_ACCOFFS_X')"
+                                    style="width: 100%; background: #d97706; color: #ffffff; border: none; border-radius: 6px; padding: 11px 16px; font-size: 13.5px; font-weight: 700; cursor: pointer;">
+                                🧭 센서 캘리브레이션 마법사 열기
+                            </button>
+                            <div style="margin-top: 10px; background: #0f172a; border: 1px solid #1e293b; border-radius: 6px; padding: 9px; text-align: center; font-size: 12px; color: #94a3b8; font-weight: 600;">
+                                대상: 가속도계 · 나침반 · 수평 기준점 · 자이로
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 2. 조종기(RC) PWM 범위 & 페일세이프 측정 (RC) -->
+                    <div style="background: #162032; border: 1px solid #26354d; border-radius: 10px; padding: 20px; display: flex; flex-direction: column; justify-content: space-between;">
+                        <div>
+                            <div style="font-size: 15.5px; font-weight: 700; color: #38bdf8; margin-bottom: 10px; display: flex; align-items: center; gap: 6px;">
+                                <span>🎮</span>
+                                <span>조종기(RC) PWM 범위 및 페일세이프 실측</span>
+                            </div>
+                            <p style="margin: 0 0 16px 0; font-size: 12.5px; color: #cbd5e1; line-height: 1.55;">
+                                1~8채널 실시간 스틱 게이지를 보며 최소(MIN)·최대(MAX)·중립(TRIM) PWM 값을 자동 캡처합니다.<br>
+                                측정된 최소 스로틀 기준으로 <b style="color:#f8fafc;">FS_THR_VALUE 안전 추천값</b>을 자동 산출합니다.
+                            </p>
+                        </div>
+                        <div>
+                            <button type="button"
+                                    onclick="svLaunchMeasureWizardByType('RC', 'RC1_MIN')"
+                                    style="width: 100%; background: #0284c7; color: #ffffff; border: none; border-radius: 6px; padding: 11px 16px; font-size: 13.5px; font-weight: 700; cursor: pointer;">
+                                🎮 조종기(RC) 실측 캡처 모달 열기
+                            </button>
+                            <div style="margin-top: 10px; background: #0f172a; border: 1px solid #1e293b; border-radius: 6px; padding: 9px; text-align: center; font-size: 12px; color: #94a3b8; font-weight: 600;">
+                                대상: RC1~8 MIN/TRIM/MAX · FS_THR_VALUE
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 3. 배터리 전압 · 전류 멀티미터 실측 보정 (BATTERY) -->
+                    <div style="background: #162032; border: 1px solid #26354d; border-radius: 10px; padding: 20px; display: flex; flex-direction: column; justify-content: space-between;">
+                        <div>
+                            <div style="font-size: 15.5px; font-weight: 700; color: #38bdf8; margin-bottom: 10px; display: flex; align-items: center; gap: 6px;">
+                                <span>🔋</span>
+                                <span>배터리 전압 · 전류 실측 역산 보정</span>
+                            </div>
+                            <p style="margin: 0 0 16px 0; font-size: 12.5px; color: #cbd5e1; line-height: 1.55;">
+                                실시간 텔레메트리 표시 전압과 멀티미터 실측 전압의 오차 비율을 계산해 보정 계수를 자동 역산합니다.<br>
+                                계산된 새 계수(<b style="color:#f8fafc;">BATT_VOLT_MULT</b>)를 클릭 한 번으로 기체에 즉시 적용합니다.
+                            </p>
+                        </div>
+                        <div>
+                            <button type="button"
+                                    onclick="svLaunchMeasureWizardByType('BATTERY', 'BATT_VOLT_MULT')"
+                                    style="width: 100%; background: #059669; color: #ffffff; border: none; border-radius: 6px; padding: 11px 16px; font-size: 13.5px; font-weight: 700; cursor: pointer;">
+                                🔋 배터리 멀티미터 역산기 열기
+                            </button>
+                            <div style="margin-top: 10px; background: #0f172a; border: 1px solid #1e293b; border-radius: 6px; padding: 9px; text-align: center; font-size: 12px; color: #94a3b8; font-weight: 600;">
+                                대상: BATT_VOLT_MULT · BATT_AMP_PERVLT
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 4. 비행 중 호버링 스로틀 실측 & AutoTune 검증 (FLIGHT) -->
+                    <div style="background: #162032; border: 1px solid #26354d; border-radius: 10px; padding: 20px; display: flex; flex-direction: column; justify-content: space-between;">
+                        <div>
+                            <div style="font-size: 15.5px; font-weight: 700; color: #38bdf8; margin-bottom: 10px; display: flex; align-items: center; gap: 6px;">
+                                <span>🚁</span>
+                                <span>비행 중 호버링 스로틀 실측 & AutoTune 검증</span>
+                            </div>
+                            <p style="margin: 0 0 16px 0; font-size: 12.5px; color: #cbd5e1; line-height: 1.55;">
+                                제자리 호버링 비행 중 평균 스로틀 샘플을 자동 수집해 최적의 <b style="color:#f8fafc;">MOT_THST_HOVER</b> 값을 추천합니다.<br>
+                                또한 <b style="color:#f8fafc;">AutoTune</b> 자동 PID 튜닝 전/후 변경분을 Diff 창으로 즉시 검증합니다.
+                            </p>
+                        </div>
+                        <div>
+                            <button type="button"
+                                    onclick="svLaunchMeasureWizardByType('FLIGHT', 'MOT_THST_HOVER')"
+                                    style="width: 100%; background: #7c3aed; color: #ffffff; border: none; border-radius: 6px; padding: 11px 16px; font-size: 13.5px; font-weight: 700; cursor: pointer;">
+                                🚁 호버링 실측 & AutoTune 모달 열기
+                            </button>
+                            <div style="margin-top: 10px; background: #0f172a; border: 1px solid #1e293b; border-radius: 6px; padding: 9px; text-align: center; font-size: 12px; color: #94a3b8; font-weight: 600;">
+                                대상: MOT_THST_HOVER · ATC_RAT_* (PID)
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- 하단 보조 바: 기존 기압계 0m 즉시 영점 초기화 유지 -->
+                <div style="background: #162032; border: 1px solid #26354d; border-radius: 10px; padding: 14px 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
+                    <div>
+                        <div style="font-size: 13.5px; font-weight: 700; color: #e2e8f0;">🌡 현장 출동 직전 기압계(상대고도 0.0m) 즉시 영점 초기화</div>
+                        <div style="font-size: 12px; color: #94a3b8; margin-top: 2px;">날씨나 기압 변화로 지상 고도가 0m에서 벗어났을 때 클릭 한 번으로 영점을 맞춥니다.</div>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 12px;">
+                        <span id="sv-calib-res-baro" style="font-size: 12px; color: #94a3b8; font-weight: 600;">대기 중</span>
+                        <button type="button"
+                                onclick="svRunQuickCalib('baro')"
+                                style="background: #047857; color: #ffffff; border: none; border-radius: 6px; padding: 9px 16px; font-size: 12.5px; font-weight: 700; cursor: pointer; white-space: nowrap;">
+                            기압 고도 영점 초기화
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            
+
+            <!-- [메뉴 2] 풀 파라미터 (그룹 트리 + 파라미터 목록 통합 화면) -->
+            <div id="sv-section-params" style="display:flex; flex-direction:column; height:100%; overflow:hidden;">
+                <!-- frontend/static/setup.html 의 .sv-toolbar 교체 -->
+                <div class="sv-toolbar" style="flex-direction: column; align-items: stretch; gap: 10px;">
+                    
+                    <!-- [1번째 줄] 기체 & 펌웨어 메타정보 분류 (연결 시 자동 세팅 / 신규 자동 추가) -->
+                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; flex-wrap: wrap;">
+                        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                            <span style="font-size: 13px; font-weight: 700; color: #38bdf8; margin-right: 4px;">🧭 기체 프로파일 메타정보</span>
+                            
+                            <select id="sv-meta-autopilot" class="sv-param-input" style="width: 140px; cursor: pointer;" onchange="svOnMetaChange()">
+                                <option value="ardupilot">ArduPilot</option>
+                                <option value="px4">PX4</option>
+                            </select>
+
+                            <select id="sv-meta-fw" class="sv-param-input" style="width: 150px; cursor: pointer;" onchange="svOnMetaChange()">
+                                <option value="v4.5.0">v4.5.0</option>
+                            </select>
+
+                            <select id="sv-meta-frame" class="sv-param-input" style="width: 170px; cursor: pointer;" onchange="svOnMetaChange()">
+                                <option value="Quadcopter">Quadcopter</option>
+                                <option value="Hexacopter">Hexacopter</option>
+                                <option value="Octorotor">Octorotor</option>
+                                <option value="VTOL_QuadRotor">VTOL (QuadPlane)</option>
+                            </select>
+
+                            <!-- [신규] 기체 고유 시리얼 번호 & 별칭(Alias) 편집 버튼 -->
+                            <select id="sv-meta-serial" class="sv-search" style="width:auto; max-width:240px; padding:6px 10px; border-color:#38bdf8;" onchange="svOnMetaChange()" title="기체 하드웨어 고유 시리얼 번호">
+                                <option value="SITL_DEFAULT">🆔 SITL_DEFAULT</option>
+                            </select>
+                            <button class="sv-btn sv-btn-secondary" style="padding:6px 10px; font-size:12px;" onclick="svEditSerialAlias()" title="현재 기체 시리얼 번호에 별칭(예: 소방1호기) 부여">
+                                🏷️ 별칭
+                            </button>
+                        </div>
+                        <span id="sv-meta-badge" style="font-size: 12px; color: #94a3b8;">기체 정보 동기화 대기중</span>
+                    </div>
+
+                    <!-- [2번째 줄] 파라미터 버전 관리 (위 메타정보 선택과 실시간 연동) -->
+                    <!-- setup.html 의 2번째 줄 툴바 버튼 영역 수정 -->
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                        <button class="sv-btn sv-btn-save" onclick="svSaveVersionSnapshot()">💾 버전 저장</button>
+                        <select id="sv-version-select" class="sv-param-input" style="width: 250px; padding: 6px 10px; cursor: pointer;">
+                            <option value="">저장된 버전 없음</option>
+                        </select>
+                        
+                        <!-- 2행: 파라미터 버전 관리 (기존 버전 드롭다운 바로 왼쪽에 '같은 기종 전체 보기' 체크박스 추가) -->
+                        <label style="display:inline-flex; align-items:center; gap:5px; font-size:12.5px; color:#cbd5e1; cursor:pointer; background:#0f172a; padding:6px 10px; border-radius:6px; border:1px solid #475569;" title="체크 시 동일 펌웨어/프레임의 다른 기체(시리얼) 버전도 함께 조회합니다">
+                            <input type="checkbox" id="sv-include-peers" onchange="svFetchVersions()" style="cursor:pointer;">
+                            <span>🔗 같은 기종 전체 보기</span>
+                        </label>
+
+                        <button class="sv-btn" style="background: #0284c7;" onclick="svOpenDiffModal()">🔍 Diff 비교</button>
+                        <button class="sv-btn" style="background: #d97706;" onclick="svRollbackVersion()">⏪ 롤백 적용</button>
+                        <!-- [⏪ 롤백 적용] 버튼 옆에 추가 -->
+                        <button id="sv-btn-delete-ver" class="sv-btn" style="background:#dc2626;" onclick="svDeleteVersion()" title="선택된 버전 스냅샷 삭제">
+                            🗑️ 삭제
+                        </button>
+                        <!-- 2번째 줄 툴바 내부, [⏪ 롤백 적용] 버튼 오른쪽에 추가 -->
+                        <div style="display:flex; align-items:center; gap:6px; margin-left:8px; padding-left:10px; border-left:1px solid #475569;">
+                            <select id="sv-export-fmt" class="sv-search" style="width:auto; padding:6px 10px; font-size:12.5px;">
+                                <option value="param">.param (ArduPilot)</option>
+                                <option value="params">.params (PX4)</option>
+                                <option value="json">.json (표준 JSON)</option>
+                            </select>
+                            <button class="sv-btn sv-btn-secondary" onclick="svExportParamFile()" title="현재 기체(또는 선택 버전) 파라미터를 로컬 파일로 저장">
+                                📤 파일 내보내기
+                            </button>
+                            <button class="sv-btn" style="background:#7c3aed;" onclick="document.getElementById('sv-import-file').click()" title="로컬 .param / .params / .json 파일 불러오기">
+                                📥 파일 불러오기
+                            </button>
+                            <input type="file" id="sv-import-file" accept=".param,.params,.json,.txt" style="display:none;" onchange="svImportParamFile(this)">
+                        </div>
+                    </div>
+
+                    
+
+                    <!-- [3번째 줄] 검색박스 + 상태 + 모두펼치기 + 새로고침 -->
+                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; padding-top: 8px; border-top: 1px solid #334155;">
+                        <input type="text" id="sv-search-input" class="sv-search" style="max-width: none; flex: 1;" placeholder="🔍 파라미터 이름 또는 그룹 검색 (예: ARMING, WP, RC)..." oninput="svRenderIntegratedTree()">
+                        
+                        <div style="display: flex; align-items: center; gap: 8px; flex-shrink: 0;">
+                            <span id="sv-status-text" style="font-size: 13px; color: #94a3b8; margin-right: 4px;">대기중</span>
+                            <button id="sv-btn-toggle-all" class="sv-btn sv-btn-secondary" onclick="svToggleAllGroups()">📂 모두 펼치기</button>
+                            <button class="sv-btn" onclick="svFetchParams()">🔄 새로고침</button>
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- 통합된 그룹 트리 & 파라미터 테이블 리스트 -->
+                <div id="sv-tree-container" class="sv-tree-container"></div>
+            </div>
+
+            <!-- [메뉴 3]2) 우측 메인 컨텐츠 영역 내부에 시뮬레이터 섹션 추가 -->
+            <div id="sv-section-sim" style="display: none; flex-direction: column; width: 100%; height: 100%; padding: 20px; box-sizing: border-box;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                    <h2 style="margin: 0; color: #f8fafc; font-size: 1.25rem;">🚁 3D 드론 시뮬레이터 뷰어</h2>
+                    <span id="sv-sim-status" style="color: #38bdf8; font-size: 0.9rem;">모델 대기 중...</span>
+                </div>
+
+                <!-- Three.js 캔버스가 마운트될 컨테이너 -->
+                <div id="sv-sim-canvas-container" style="flex: 1; width: 100%; min-height: 500px; background: #0f172a; border: 1px solid #334155; border-radius: 8px; overflow: hidden; position: relative;">
+                </div>
+            </div>
+
+
+        </div>
+    </div>
+    <!-- 파라미터 Diff 미리보기 모달 -->
+    <div id="sv-diff-modal" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.85); z-index:1000000; align-items:center; justify-content:center; padding:24px;">
+        <div style="background:#1e293b; border:1px solid #475569; border-radius:10px; width:100%; max-width:780px; max-height:85vh; display:flex; flex-direction:column; box-shadow:0 20px 40px rgba(0,0,0,0.6);">
+            
+            <!-- 모달 헤더 -->
+            <div style="padding:16px 20px; background:#273549; border-bottom:1px solid #334155; display:flex; justify-content:space-between; align-items:center; border-radius:10px 10px 0 0;">
+                <div>
+                    <h3 id="sv-diff-title" style="margin:0; font-size:16px; color:#38bdf8;">🔍 파라미터 버전 비교 (Diff)</h3>
+                    <div id="sv-diff-subtitle" style="font-size:12.5px; color:#94a3b8; margin-top:4px;"></div>
+                </div>
+                <button onclick="svCloseDiffModal()" style="background:transparent; border:none; color:#94a3b8; font-size:20px; cursor:pointer;">✖</button>
+            </div>
+
+            <!-- 모달 본문 (비교 테이블) -->
+            <div id="sv-diff-body" style="flex:1; overflow-y:auto; padding:16px 20px; background:#0f172a;">
+                <!-- JS에서 동적 렌더링 -->
+            </div>
+
+            <!-- 모달 푸터 -->
+            <div style="padding:14px 20px; background:#1e293b; border-top:1px solid #334155; display:flex; justify-content:flex-end; gap:10px; border-radius:0 0 10px 10px;">
+                <button class="sv-btn sv-btn-secondary" onclick="svCloseDiffModal()">닫기</button>
+                <button id="sv-diff-apply-btn" class="sv-btn" style="background:#d97706;" onclick="svConfirmRollbackFromModal()">⏪ 이 버전으로 롤백 적용</button>
+            </div>
+        </div>
+    </div>
+</div>

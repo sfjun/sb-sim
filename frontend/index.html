@@ -247,6 +247,94 @@
         font-size: 32px;
       }
     }
+    @keyframes pulseSelectWarn {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.6); }
+      50% { box-shadow: 0 0 0 5px rgba(250, 204, 21, 0); }
+    }
+
+    .select-warn-highlight {
+      border-color: #facc15 !important;
+      animation: pulseSelectWarn 0.8s ease-in-out 2;
+    }
+
+    /* 모바일 런처 카드 & 터치 UI 최적화 */
+        @media (max-width: 1150px) {
+      html, body {
+        height: auto !important;
+        min-height: 100dvh;
+        overflow-y: auto !important;
+        -webkit-overflow-scrolling: touch;
+      }
+      .launcher-main-grid {
+        grid-template-columns: 1fr;
+        flex: none;
+        height: auto;
+        padding: 14px 12px calc(24px + env(safe-area-inset-bottom));
+        gap: 14px;
+        overflow: visible;
+      }
+      .portal-card {
+        overflow: visible;
+        height: auto;
+        min-height: auto;
+        padding: 20px 16px;
+        gap: 14px;
+        border-radius: 14px;
+      }
+      /* 모바일 터치 시 불필요한 호버 점프 방지 */
+      .portal-card:hover {
+        transform: none;
+      }
+      .card-center-content {
+        margin: 0;
+      }
+      .card-big-icon {
+        font-size: 36px;
+        margin-bottom: 8px;
+      }
+      .card-title-en {
+        font-size: 26px;
+      }
+      .card-subtitle-ko {
+        font-size: 15px;
+        margin-bottom: 10px;
+      }
+      .card-desc-list {
+        font-size: 13px;
+        gap: 6px;
+      }
+      .card-bottom-action {
+        flex-wrap: wrap;
+        gap: 10px;
+        padding-top: 12px;
+      }
+      .action-btn-pill {
+        width: 100%;
+        justify-content: center;
+        min-height: 44px;
+        font-size: 15px;
+      }
+    }
+
+    /* 스마트폰 세로 화면(640px 이하): 교육장 검색·선택 박스 1열 스택 & iOS 자동 줌 방지(16px) */
+    @media (max-width: 640px) {
+      #launcher-academy-search,
+      #launcher-academy-select {
+        font-size: 16px !important;
+        min-height: 42px;
+      }
+      #launcher-academy-search {
+        margin-bottom: 6px;
+      }
+      #launcher-academy-select {
+        grid-column: 1 / -1;
+      }
+      .portal-card div[style*="grid-template-columns: 1fr 1.15fr"] {
+        display: flex !important;
+        flex-direction: column !important;
+        gap: 8px !important;
+      }
+    }
   </style>
 </head>
 <body>
@@ -283,8 +371,11 @@
               id="launcher-academy-select"
               style="width: 100%; background: #0f172a; color: #38bdf8; border: 1px solid #38bdf8; border-radius: 7px; padding: 7px 9px; font-size: 12.5px; font-weight: 800; cursor: pointer; outline: none;"
             >
-              <option value="sedong">새동드론 (기본)</option>
+              <option value="">-- 교육장 불러오는 중 --</option>
             </select>
+          </div>
+          <div id="launcher-academy-warn" style="display: none; margin-top: 6px; font-size: 11.5px; font-weight: 700; color: #facc15;">
+            ⚠️ 소속비행장이 없는 경우는 기본비행장(baseport)을 선택해 주세요.
           </div>
         </div>
 
@@ -299,7 +390,7 @@
         <button type="button" id="btn-launch-simulator" class="action-btn-pill" style="border: none; cursor: pointer;">
           🚀 Simulator 시작하기 →
         </button>
-        <span id="launcher-sim-route-hint" class="card-route-hint">group=sedong</span>
+        <span id="launcher-sim-route-hint" class="card-route-hint">교육장 미선택</span>
       </div>
     </div>
 
@@ -351,19 +442,30 @@
     </div>
 
   </main>
-  <script>
+   <script>
     (function initLauncherAcademySelector() {
       const searchInput = document.getElementById("launcher-academy-search");
       const selectEl = document.getElementById("launcher-academy-select");
       const countEl = document.getElementById("launcher-academy-count");
+      const warnEl = document.getElementById("launcher-academy-warn");
       const launchBtn = document.getElementById("btn-launch-simulator");
       const tourBtn = document.getElementById("btn-launch-tour");
       const setupBtn = document.getElementById("btn-launch-setup");
       const routeHint = document.getElementById("launcher-sim-route-hint");
 
-      let allGroups = [
-        { group_id: "sedong", group_name: "새동드론" }
-      ];
+      let allGroups = [];
+
+      function showSelectWarning(show) {
+        if (warnEl) warnEl.style.display = show ? "block" : "none";
+        if (selectEl) {
+          selectEl.classList.remove("select-warn-highlight");
+          if (show) {
+            void selectEl.offsetWidth;
+            selectEl.classList.add("select-warn-highlight");
+            selectEl.focus();
+          }
+        }
+      }
 
       function renderSelectOptions(keyword = "") {
         const kw = keyword.trim().toLowerCase();
@@ -380,59 +482,91 @@
         if (filtered.length === 0) {
           const opt = document.createElement("option");
           opt.value = "";
-          opt.textContent = "검색 결과 없음";
+          opt.textContent = allGroups.length === 0 ? "등록된 교육장 없음" : "검색 결과 없음";
           selectEl.appendChild(opt);
         } else {
+          if (!kw) {
+            const placeholder = document.createElement("option");
+            placeholder.value = "";
+            placeholder.textContent = "-- 교육장을 선택하세요 --";
+            selectEl.appendChild(placeholder);
+          }
+
           filtered.forEach(g => {
             const opt = document.createElement("option");
             opt.value = g.group_id;
             opt.textContent = `${g.group_name} (${g.group_id})`;
             selectEl.appendChild(opt);
           });
+
           if (filtered.some(g => g.group_id === prevVal)) {
             selectEl.value = prevVal;
+          } else if (kw && filtered.length === 1) {
+            selectEl.value = filtered[0].group_id;
           }
         }
         updateRouteHint();
       }
 
       function updateRouteHint() {
-        const gid = selectEl.value || "sedong";
-        if (routeHint) routeHint.textContent = `group=${gid}`;
+        const gid = selectEl.value;
+        if (gid) {
+          showSelectWarning(false);
+          if (routeHint) {
+            routeHint.textContent = `group=${gid}`;
+            routeHint.style.color = "#38bdf8";
+          }
+        } else {
+          if (routeHint) {
+            routeHint.textContent = "교육장 미선택";
+            routeHint.style.color = "#64748b";
+          }
+        }
       }
 
       async function loadGroups() {
         try {
-          const res = await fetch("/api/gcs/groups");
+          const res = await fetch(`/api/gcs/groups?_t=${Date.now()}`, { cache: "no-store" });
           if (res.ok) {
             const list = await res.json();
-            if (Array.isArray(list) && list.length > 0) {
+            if (Array.isArray(list)) {
               allGroups = list;
             }
           }
         } catch (e) {
-          console.warn("교육장 목록 로드 폴백:", e);
+          console.warn("교육장 목록 로드 실패:", e);
         }
         if (countEl) countEl.textContent = `총 ${allGroups.length}개 교육장`;
-        renderSelectOptions();
+        renderSelectOptions(searchInput ? searchInput.value : "");
       }
+
+      // 부모 창(관리자 탭 수정/삭제/추가 또는 로고 복귀)에서 즉시 갱신 호출 가능하도록 노출
+      window.reloadLauncherGroups = loadGroups;
 
       searchInput.addEventListener("input", (e) => {
         renderSelectOptions(e.target.value);
       });
 
       searchInput.addEventListener("keydown", (e) => {
-        if (e.key === "Enter" && selectEl.value) {
+        if (e.key === "Enter") {
           e.preventDefault();
-          launchBtn.click();
+          if (selectEl.value) {
+            launchBtn.click();
+          } else {
+            showSelectWarning(true);
+          }
         }
       });
 
       selectEl.addEventListener("change", updateRouteHint);
 
-      // 1. Simulator 시작하기
+      // 1. Simulator 시작하기 (교육장 필수 선택 검증)
       launchBtn.addEventListener("click", () => {
-        const selectedGroup = selectEl.value || "sedong";
+        const selectedGroup = selectEl.value;
+        if (!selectedGroup) {
+          showSelectWarning(true);
+          return;
+        }
         if (window.parent && typeof window.parent.switchMainView === "function") {
           window.parent.switchMainView("simulator", selectedGroup);
         } else {
@@ -440,7 +574,7 @@
         }
       });
 
-      // 2. Tour 입장하기 -> 구형 sb-tour.html 대신 index-sim.html 통합 Tour 탭 즉시 실행
+      // 2. Tour 입장하기
       if (tourBtn) {
         tourBtn.addEventListener("click", (e) => {
           e.preventDefault();
@@ -452,7 +586,7 @@
         });
       }
 
-      // 3. 선비-GCS -> 상단 Setup 탭 화면으로 즉시 연결
+      // 3. 선비-GCS -> 상단 Setup 탭 화면 연결
       if (setupBtn) {
         setupBtn.addEventListener("click", () => {
           if (window.parent && typeof window.parent.svSwitchTab === "function") {
