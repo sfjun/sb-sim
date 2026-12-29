@@ -10,3 +10,4 @@ terrain/
 metadata_cache/
 params/ardupilot/
 !data/default_ports.json
+logs/
