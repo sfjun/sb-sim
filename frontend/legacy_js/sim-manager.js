@@ -1,10 +1,12 @@
-// 드론 3D 모델(hexa-sb-logo.glb) 패드 접지 및 허브 오프셋 단일 기준 상수
+// 드론 3D 모델(hexa-sb-logo.glb) 패드 접지 · 허브 오프셋 · 기본 크기 단일 기준 상수
 window.GCS_DRONE_MODEL_CFG = {
     SKID_GROUND_OFFSET_M: 0.0,
     HUB_CENTER_OFFSET_M: 0.35,
-    LABEL_PIXEL_OFFSET: [44, -10]
+    LABEL_PIXEL_OFFSET: [44, -10],
+    BASE_SCALE: 0.24,           // 중형(1.0) 표준 모델 스케일 (기존 0.16의 1.5배)
+    BASE_MIN_PIXEL_SIZE: 57,    // 중형(1.0) 표준 최소 픽셀 크기 (기존 38의 1.5배)
+    BASE_MAX_SCALE: 72          // 중형(1.0) 표준 최대 스케일 (기존 48의 1.5배)
 };
-
 
 // 기존 소방차 전용구역 레이어(toggleStreetlightPoiLayer) 강제 비활성화
 window.toggleStreetlightPoiLayer = function () { return false; };
@@ -1470,9 +1472,9 @@ if (typeof window.handleLogin !== 'function') {
                 }, false),
                 model: {
                     uri: "/static/assets/hexa-sb-logo.glb",
-                    scale: 0.16,
-                    minimumPixelSize: 38,
-                    maximumScale: 48,
+                    scale: Number(((modelCfg.BASE_SCALE || 0.24) * (window._gcsDroneSizeMultiplier || 1.0)).toFixed(3)),
+                    minimumPixelSize: Math.round((modelCfg.BASE_MIN_PIXEL_SIZE || 57) * (window._gcsDroneSizeMultiplier || 1.0)),
+                    maximumScale: Math.round((modelCfg.BASE_MAX_SCALE || 72) * (window._gcsDroneSizeMultiplier || 1.0)),
                     heightReference: Cesium.HeightReference.NONE,
                     runAnimations: true,
                     disableDepthTestDistance: Number.POSITIVE_INFINITY
@@ -3028,82 +3030,58 @@ window.generateClass1TestCourseWaypoints = function (options) {
         return steps;
     }
 
-    function renderManualCurrentStepGuide(stepIdx) {
-        if (typeof ws3d !== "undefined" && ws3d?.viewer) {
-            ws3d.viewer.entities.values
-                .filter(e => e && e.id && (String(e.id).includes("MANUAL_TUBE") || String(e.id).includes("MANUAL_RING") || String(e.id).includes("MANUAL_STEP")))
-                .forEach(e => ws3d.viewer.entities.remove(e));
-        }
-        
-        window._isManualStepGuideActive = true;
-        window._refreshManualStep3DGuide = () => renderManualCurrentStepGuide(currentManualStepIdx);
-        clearManualStepGuideEntities();
+    // [개선] 정점(A, B, C, D, E, F, H) 2.0m 전 근접 신호음 (음량 라디오 설정 연동)
+    let _lastProximityBeepAt = 0;
+    let _lastOkSpokenStepKey = "";
 
-        const uiOpts = typeof window.getGcsGuideLineOptions === "function" ? window.getGcsGuideLineOptions() : { gateRing: true, solid3D: false };
-        if (!uiOpts.gateRing && !uiOpts.solid3D) {
-            if (typeof ws3d !== "undefined" && ws3d?.viewer?.scene) ws3d.viewer.scene.requestRender();
-            return;
-        }
+    function playVertexProximityBeep(distM) {
+        const volMult = typeof window.getGcsAudioVolumeMultiplier === "function"
+            ? window.getGcsAudioVolumeMultiplier()
+            : 1.0;
+        if (volMult <= 0) return; // 무음(X) 선택 시 출력 차단
 
-        if (typeof ws3d === "undefined" || !ws3d || !ws3d.viewer || manual40Steps.length === 0) return;
+        if (distM > 2.0 || distM <= 1.15) return;
+        const now = performance.now();
+        // 2.0m일 때 550ms 간격 -> 1.15m 근접 시 150ms 간격으로 빠르게 울림
+        const ratio = Math.max(0, Math.min(1, (distM - 1.15) / 0.85));
+        const intervalMs = 150 + ratio * 400;
+        if (now - _lastProximityBeepAt < intervalMs) return;
+        _lastProximityBeepAt = now;
 
-        const idx = Math.max(1, Math.min(manual40Steps.length, stepIdx));
-        // 1번(시동 대기) 단계일 때는 1번(지상) -> 2번(이륙 목표고도) 구간을 미리 펼쳐서 시작부터 가이드라인·게이트링이 보이게 함
-        const fromStep = (idx === 1) ? manual40Steps[0] : manual40Steps[idx - 2];
-        const toStep   = (idx === 1 && manual40Steps.length >= 2) ? manual40Steps[1] : manual40Steps[idx - 1];
-        const viewer = ws3d.viewer;
+        try {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) return;
+            if (!window._gcsAudioCtx) window._gcsAudioCtx = new AudioCtx();
+            const ctx = window._gcsAudioCtx;
+            if (ctx.state === "suspended") ctx.resume();
 
-        // 1) 시작점 -> 목표점 3D 입체 가이드(발광 코어 + 3D 입체 + 게이트 링) 렌더링
-        const segPts = [fromStep.pos3D, toStep.pos3D];
-        if (typeof window.build3DVolumetricGuide === "function") {
-            window.build3DVolumetricGuide(viewer, segPts, toStep.color, manualStepGuideEntities, {
-                showGates: true,
-                showCurtain: true,
-                gateRadius: 0.75
+            const t = ctx.currentTime;
+            const peakGain = Math.min(0.55, 0.18 * volMult);
+
+            // 게이트 통과음(PASS)과 동일한 맑은 사인파 이중음(미5 -> 도6)
+            [659.25, 1046.50].forEach((freq, idx) => {
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = "sine";
+                osc.frequency.setValueAtTime(freq, t + idx * 0.06);
+                gain.gain.setValueAtTime(0.001, t + idx * 0.06);
+                gain.gain.exponentialRampToValueAtTime(peakGain, t + idx * 0.06 + 0.015);
+                gain.gain.exponentialRampToValueAtTime(0.001, t + idx * 0.06 + 0.14);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start(t + idx * 0.06);
+                osc.stop(t + idx * 0.06 + 0.15);
             });
-        }
-        window._gcsActiveGuideSegments.push({ a: fromStep.pos3D, b: toStep.pos3D });
-
-        // 2) 현재 목표 포인트 3D 비콘 마커 및 단계 라벨
-        const targetEnt = viewer.entities.add({
-            position: toStep.pos3D,
-            point: {
-                pixelSize: 15,
-                color: toStep.color,
-                outlineColor: Cesium.Color.WHITE,
-                outlineWidth: 3.0,
-                disableDepthTestDistance: Number.POSITIVE_INFINITY
-            },
-            label: {
-                text: `🎯 [${idx}/40] ${toStep.title}`,
-                font: 'bold 13px "Malgun Gothic", sans-serif',
-                fillColor: toStep.color,
-                outlineColor: Cesium.Color.BLACK,
-                outlineWidth: 3.5,
-                style: Cesium.LabelStyle.FILL_AND_OUTLINE,
-                pixelOffset: new Cesium.Cartesian2(0, -22),
-                disableDepthTestDistance: Number.POSITIVE_INFINITY
-            }
-        });
-        manualStepGuideEntities.push(targetEnt);
-
-        // 3) 목표 지점 지상 수직 기준선
-        const groundRefPos = Cesium.Cartesian3.fromDegrees(toStep.lon, toStep.lat, evalSession.groundH + 0.05);
-        const pillarEnt = viewer.entities.add({
-            polyline: {
-                positions: [groundRefPos, toStep.pos3D],
-                width: 2.0,
-                material: new Cesium.PolylineDashMaterialProperty({ color: toStep.color.withAlpha(0.6), dashLength: 8.0 }),
-                arcType: Cesium.ArcType.NONE,
-                disableDepthTestDistance: Number.POSITIVE_INFINITY
-            }
-        });
-        manualStepGuideEntities.push(pillarEnt);
-        viewer.scene.requestRender();
+        } catch (_) { }
     }
 
+        // [복구] 단일 40칸 세그먼트 바(#c1-pb-40-segments) 생성 및 동기화 보장
     window.ensurePlaybackBar40Segments = function (bar) {
         if (!bar) return;
+
+        // 중복 생성되던 구형 #c1-pb-segments 제거
+        const dupSeg = bar.querySelector("#c1-pb-segments");
+        if (dupSeg) dupSeg.remove();
 
         bar.querySelectorAll(".c1-stage-jump-btn").forEach(btn => {
             const stKey = btn.getAttribute("data-stage");
@@ -3128,7 +3106,7 @@ window.generateClass1TestCourseWaypoints = function (options) {
                 const cell = document.createElement("div");
                 cell.className = "c1-seg-cell";
                 cell.dataset.step = String(i);
-                cell.style.cssText = "flex:1; height:100%; background:#1e293b; border-radius:1.5px; transition:background 0.15s;";
+                cell.style.cssText = "flex:1; height:100%; background:#1e293b; border-radius:1.5px; transition:background 0.12s;";
                 segWrap.appendChild(cell);
             }
 
@@ -3136,6 +3114,101 @@ window.generateClass1TestCourseWaypoints = function (options) {
             row.appendChild(segWrap);
         }
     };
+
+    window.resetPlaybackBarToCleanStart = function () {
+        currentManualStepIdx = 1;
+        window._isManualBarPreviewMode = false;
+        if (evalSession) {
+            evalSession.score = 100;
+            evalSession.breachCount = 0;
+            evalSession.passedPoints?.clear();
+        }
+        const bar = document.getElementById("gcs_class1_playback_bar");
+        if (!bar) return;
+
+        window.ensurePlaybackBar40Segments(bar);
+        bar.querySelectorAll(".c1-seg-cell").forEach((cell, idx) => {
+            cell.style.background = (idx === 0) ? "#34d399" : "#1e293b";
+        });
+        bar.querySelectorAll(".c1-stage-jump-btn").forEach((btn, idx) => {
+            const isFirst = idx === 0;
+            btn.style.background = isFirst ? "#059669" : "#1e293b";
+            btn.style.borderColor = isFirst ? "#34d399" : "#334155";
+            btn.style.color = isFirst ? "#ffffff" : "#94a3b8";
+            btn.style.boxShadow = isFirst ? "0 3px 0 #10b981" : "none";
+        });
+        const numEl = bar.querySelector("#c1-pb-step-num");
+        if (numEl) numEl.textContent = "1 / 40";
+        const lbl = bar.querySelector("#c1-pb-label");
+        if (lbl && manual40Steps[0]) {
+            lbl.textContent = `🕹️ [조종] ${manual40Steps[0].title} | 점수 100점`;
+            lbl.style.color = "#34d399";
+        }
+    };
+
+    // [개편] 전 단계(1~9단계) 가이드라인과 게이트링만 표시 (수직 보조선 및 공중 타겟 마커·라벨 전 구간 제거)
+    function renderManualCurrentStepGuide(stepIdx) {
+        if (typeof ws3d !== "undefined" && ws3d?.viewer) {
+            ws3d.viewer.entities.values
+                .filter(e => e && e.id && (String(e.id).includes("MANUAL_TUBE") || String(e.id).includes("MANUAL_RING") || String(e.id).includes("MANUAL_STEP")))
+                .forEach(e => ws3d.viewer.entities.remove(e));
+        }
+
+        window._isManualStepGuideActive = true;
+        window._refreshManualStep3DGuide = () => renderManualCurrentStepGuide(currentManualStepIdx);
+        clearManualStepGuideEntities();
+
+        const uiOpts = typeof window.getGcsGuideLineOptions === "function" ? window.getGcsGuideLineOptions() : { gateRing: true, solid3D: false };
+        if (!uiOpts.gateRing && !uiOpts.solid3D) {
+            if (typeof ws3d !== "undefined" && ws3d?.viewer?.scene) ws3d.viewer.scene.requestRender();
+            return;
+        }
+
+        if (typeof ws3d === "undefined" || !ws3d || !ws3d.viewer || manual40Steps.length === 0) return;
+
+        const idx = Math.max(1, Math.min(manual40Steps.length, stepIdx));
+        const curTarget = manual40Steps[idx - 1];
+        const stageRange = STAGE_STEP_RANGES[curTarget.stageKey] || { start: idx, end: idx };
+        const viewer = ws3d.viewer;
+
+        // 현재 칸의 시작점부터 해당 단계의 마지막 칸까지 남은 전체 경로 구성 (지나온 구간은 자동 제외)
+        const startIdx = Math.max(1, idx);
+        const endIdx = Math.min(manual40Steps.length, stageRange.end);
+        const remainingPts = [];
+
+        const prevAnchor = (startIdx === 1) ? manual40Steps[0] : manual40Steps[startIdx - 2];
+        if (prevAnchor) remainingPts.push(prevAnchor.pos3D);
+
+        for (let k = startIdx; k <= endIdx; k++) {
+            const st = manual40Steps[k - 1];
+            if (!st) continue;
+            const lastPt = remainingPts[remainingPts.length - 1];
+            if (!lastPt || Cesium.Cartesian3.distance(lastPt, st.pos3D) > 0.15) {
+                remainingPts.push(st.pos3D);
+            }
+        }
+
+        const isCircleStage = (curTarget.stageKey === "STAGE_6");
+        const remainCircleGates = Math.max(1, Math.round((endIdx - startIdx + 1) * 0.8));
+
+        if (remainingPts.length >= 2 && typeof window.build3DVolumetricGuide === "function") {
+            window.build3DVolumetricGuide(viewer, remainingPts, curTarget.color, manualStepGuideEntities, {
+                showGates: true,
+                showCurtain: true,
+                gateRadius: 0.75,
+                fixedGateCount: isCircleStage ? remainCircleGates : 0
+            });
+            for (let i = 0; i < remainingPts.length - 1; i++) {
+                window._gcsActiveGuideSegments.push({ a: remainingPts[i], b: remainingPts[i + 1] });
+            }
+        }
+
+        viewer.scene.requestRender();
+    }
+
+    let _stepMinDistSeen = Infinity;
+    let _lastTrackedStepIdx = -1;
+    let _stepHoldStartMs = 0;
 
     function syncManualModeToPlaybackBar(local, relAlt, isArmed) {
         if (window._isClass1AutoFlightActive) return;
@@ -3146,7 +3219,9 @@ window.generateClass1TestCourseWaypoints = function (options) {
             bar.style.display = "flex";
         }
 
-        window.ensurePlaybackBar40Segments(bar);
+        if (typeof window.ensurePlaybackBar40Segments === "function") {
+            window.ensurePlaybackBar40Segments(bar);
+        }
         bar.querySelectorAll(".c1-spd-btn").forEach(b => b.style.display = "");
 
         const stepNumEl = bar.querySelector("#c1-pb-step-num");
@@ -3154,16 +3229,86 @@ window.generateClass1TestCourseWaypoints = function (options) {
         if (stepNumEl) stepNumEl.style.display = "";
         if (sliderEl) sliderEl.style.pointerEvents = "none";
 
+        let holdStatusBadge = "";
+
         if (isArmed && manual40Steps.length > 0 && currentManualStepIdx <= manual40Steps.length) {
+            if (_lastTrackedStepIdx !== currentManualStepIdx) {
+                _lastTrackedStepIdx = currentManualStepIdx;
+                _stepMinDistSeen = Infinity;
+                _stepHoldStartMs = 0;
+            }
+
+            const nowMs = performance.now();
             const targetStep = manual40Steps[currentManualStepIdx - 1];
+            const prevStep = (currentManualStepIdx >= 2) ? manual40Steps[currentManualStepIdx - 2] : null;
             const horizDist = Math.hypot(local.fwd - targetStep.fwd, local.right - targetStep.right);
             const altDiff = Math.abs(relAlt - targetStep.relAlt);
+            const dist3D = Math.hypot(horizDist, altDiff);
+
+            if (dist3D < _stepMinDistSeen) {
+                _stepMinDistSeen = dist3D;
+            }
+
+            // 이전 칸과 좌표가 다른 '실제 이동 목표 정점'인지 판별
+            const isMovingStep = !prevStep ||
+                Math.hypot(targetStep.fwd - prevStep.fwd, targetStep.right - prevStep.right) > 0.5 ||
+                Math.abs(targetStep.relAlt - prevStep.relAlt) > 0.5;
+
+            // 원주 중간 경유점(210°~150°)을 제외한 최종 정점(A, B, C, D, E, F, H) 여부
+            const isFinalVertex = isMovingStep && !String(targetStep.title || "").includes("구간)");
+
+            // 1) 정점 2.0m 전 ~ 1.15m 구간에서 게이트 통과음 톤의 접근 신호음 출력
+            if (isMovingStep && dist3D <= 2.0 && dist3D > 1.15) {
+                playVertexProximityBeep(dist3D);
+            }
 
             const isStep1Ready = (currentManualStepIdx === 1 && isArmed);
-            const isArrived = isStep1Ready || (horizDist <= targetStep.tolM && altDiff <= 0.85);
+            const isVertexArrived = isMovingStep && (horizDist <= 1.15 && altDiff <= 0.85);
+            const isIntermediatePassed = !isFinalVertex && (horizDist <= targetStep.tolM && altDiff <= 0.85);
+            const isBypassedPast = (_stepMinDistSeen <= 2.8 && dist3D > _stepMinDistSeen + 1.2 && currentManualStepIdx > 2);
 
-            if (isArrived && currentManualStepIdx < manual40Steps.length) {
+            let canAdvanceStep = false;
+
+            if (isStep1Ready) {
+                canAdvanceStep = true;
+            } else if (!isMovingStep) {
+                // [제자리 회전·호버링·조작점검 단계] 2.5초간 위치 유지 후 다음 단계 전환
+                if (horizDist <= targetStep.tolM && altDiff <= 0.85) {
+                    if (_stepHoldStartMs === 0) _stepHoldStartMs = nowMs;
+                    const heldSec = (nowMs - _stepHoldStartMs) / 1000.0;
+                    if (heldSec >= 2.5) {
+                        canAdvanceStep = true;
+                    } else {
+                        holdStatusBadge = ` · 호버링 유지 ${(2.5 - heldSec).toFixed(1)}s`;
+                    }
+                } else {
+                    _stepHoldStartMs = 0;
+                }
+            } else if (isFinalVertex && (isVertexArrived || isBypassedPast)) {
+                // [마지막 정점 도달] "오케이" 음성 먼저 출력 후 1.8초 한 템포 여유를 두고 다음 가이드 생성
+                const stepUniqueKey = `${currentManualStepIdx}_${targetStep.title}`;
+                if (_lastOkSpokenStepKey !== stepUniqueKey) {
+                    _lastOkSpokenStepKey = stepUniqueKey;
+                    if (typeof window.speakGcsVoice === "function") {
+                        window.speakGcsVoice("오케이");
+                    }
+                }
+                if (_stepHoldStartMs === 0) _stepHoldStartMs = nowMs;
+                const heldSec = (nowMs - _stepHoldStartMs) / 1000.0;
+                if (heldSec >= 1.8) {
+                    canAdvanceStep = true;
+                } else {
+                    holdStatusBadge = ` · 정지 안정화 ${(1.8 - heldSec).toFixed(1)}s`;
+                }
+            } else if (isIntermediatePassed || isBypassedPast) {
+                // [원주 중간 경유점] 흐름이 끊기지 않도록 즉시 다음 구간 연결
+                canAdvanceStep = true;
+            }
+
+            if (canAdvanceStep && currentManualStepIdx < manual40Steps.length) {
                 currentManualStepIdx += 1;
+                _stepMinDistSeen = Infinity;
+                _stepHoldStartMs = 0;
                 renderManualCurrentStepGuide(currentManualStepIdx);
                 const nextObj = manual40Steps[currentManualStepIdx - 1];
                 if (nextObj && nextObj.stageKey !== targetStep.stageKey && typeof showPortToast === "function") {
@@ -3178,7 +3323,7 @@ window.generateClass1TestCourseWaypoints = function (options) {
 
         const lbl = bar.querySelector("#c1-pb-label");
         if (lbl) {
-            lbl.textContent = `🕹️ [조종] ${activeTitle} | 점수 ${evalSession.score}점`;
+            lbl.textContent = `🕹️ [조종] ${activeTitle}${holdStatusBadge} | 점수 ${evalSession.score}점`;
             lbl.style.color = "#34d399";
         }
         if (stepNumEl) {
@@ -3288,31 +3433,17 @@ window.generateClass1TestCourseWaypoints = function (options) {
             }
         };
 
-        // [완전 수정] 이전 단계 잔상(터널·링·파선·라벨) 강제 소거 + 정확한 단계 시작 칸 및 전체 가이드 출력
+        // [완전 수정] 모든 단계(1~9단계) 전환 시 이전 가이드라인·게이트링 100% 소거 후 해당 단계만 단독 출력
         window.jumpManualCourseToStep = function (step1to40OrStageKey) {
             if (!Array.isArray(manual40Steps) || manual40Steps.length === 0) return;
 
-            // 1) 이전 단계에서 그려진 모든 동적 가이드·터널·링·라벨 잔상 강제 제거
-            if (typeof ws3d !== "undefined" && ws3d?.viewer) {
-                const viewer = ws3d.viewer;
-                const staleEntities = viewer.entities.values.filter(e => {
-                    if (!e || !e.id) return false;
-                    const id = String(e.id);
-                    return (
-                        id.includes("STEP") ||
-                        id.includes("MANUAL_GUIDE") ||
-                        id.includes("MANUAL_STAGE") ||
-                        id.includes("MANUAL_TUBE") ||
-                        id.includes("MANUAL_RING") ||
-                        id.includes("MANUAL_TARGET") ||
-                        id.includes("REPLAY") ||
-                        id.includes("GATE")
-                    );
-                });
-                staleEntities.forEach(e => viewer.entities.remove(e));
+            // 1) 이전 단계의 수동 타겟 및 모든 공중 3D 가이드라인·게이트링 잔상 100% 제거
+            clearManualStepGuideEntities();
+            if (typeof window.clearStage3DGuideLines === "function") {
+                window.clearStage3DGuideLines();
             }
 
-            // 2) 상황바 9개 단계 버튼의 정확한 시작 인덱스(0-based) 매핑 (1칸 밀림 원천 차단)
+            // 2) 상황바 9개 단계 버튼의 정확한 시작 인덱스(0-based) 매핑
             const exactStageStartIdx = {
                 STAGE_1: 0,  // [1/40]  1. 시동
                 STAGE_2: 1,  // [2/40]  2. 이륙
@@ -3327,79 +3458,98 @@ window.generateClass1TestCourseWaypoints = function (options) {
 
             let targetIdx = 0;
             if (typeof step1to40OrStageKey === "string" && step1to40OrStageKey.startsWith("STAGE_")) {
-                if (exactStageStartIdx[step1to40OrStageKey] !== undefined) {
-                    targetIdx = exactStageStartIdx[step1to40OrStageKey];
-                } else {
-                    const found = manual40Steps.findIndex(s => s && s.stageKey === step1to40OrStageKey);
-                    targetIdx = (found >= 0) ? found : 0;
-                }
+                targetIdx = (exactStageStartIdx[step1to40OrStageKey] !== undefined)
+                    ? exactStageStartIdx[step1to40OrStageKey]
+                    : Math.max(0, manual40Steps.findIndex(s => s && s.stageKey === step1to40OrStageKey));
             } else {
                 targetIdx = Math.max(0, Math.min(manual40Steps.length - 1, (Number(step1to40OrStageKey) || 1) - 1));
             }
 
-            currentManualStepIdx = targetIdx;
-            stepHoldStartMs = 0;
+            // 3) 1-based 인덱스(1 ~ 40)로 정확히 동기화
+            currentManualStepIdx = targetIdx + 1;
+            const targetStepObj = manual40Steps[targetIdx];
+            const activeStageKey = (typeof step1to40OrStageKey === "string" && step1to40OrStageKey.startsWith("STAGE_"))
+                ? step1to40OrStageKey
+                : (targetStepObj?.stageKey || "STAGE_1");
 
-            // 3) 현재 칸의 목표 링·라벨 렌더링
-            renderManualCurrentStepGuide(currentManualStepIdx);
-
-            // 4) 해당 단계 전체 구간(예: 5.삼각 4구간 전체, 6.원주 15구간 전체) 파선 가이드 작도
-            const stageBounds = {
-                STAGE_1:,
-                STAGE_2:,
-                STAGE_3:,
-                STAGE_4:,
-                STAGE_5:,
-                STAGE_6:,
-                STAGE_7:,
-                STAGE_8:,
-                STAGE_9: [35, 39]
-            };
-
-            let activeRange = null;
-            for (const [k, range] of Object.entries(stageBounds)) {
-                if (targetIdx >= range[0] && targetIdx <= range[1]) {
-                    activeRange = range;
-                    break;
-                }
+            // 4) 선택한 해당 단계의 3D 가이드라인과 게이트링만 단독 렌더링
+            window._isManualStepGuideActive = false;
+            window._gcsStage12GuideDrawn = false;
+            if (typeof window.renderStage3DGuideLine === "function") {
+                window.renderStage3DGuideLine(activeStageKey);
             }
 
-            if (activeRange && typeof ws3d !== "undefined" && ws3d?.viewer) {
-                const viewer = ws3d.viewer;
-                const startIdx = Math.max(0, activeRange[0] - 1);
-                const endIdx = Math.min(manual40Steps.length - 1, activeRange[1]);
-
-                const overviewPts = [];
-                for (let i = startIdx; i <= endIdx; i++) {
-                    const st = manual40Steps[i];
-                    if (st) {
-                        overviewPts.push(Cesium.Cartesian3.fromDegrees(st.lon, st.lat, st.alt));
-                    }
-                }
-
-                if (overviewPts.length >= 2) {
-                    viewer.entities.add({
-                        id: "GCS_TS1_MANUAL_STAGE_OVERVIEW_LINE",
-                        polyline: {
-                            positions: overviewPts,
-                            width: 5.0,
-                            material: new Cesium.PolylineDashMaterialProperty({
-                                color: Cesium.Color.CYAN.withAlpha(0.95),
-                                dashLength: 14.0
-                            }),
-                            disableDepthTestDistance: Number.POSITIVE_INFINITY
-                        }
-                    });
-                }
-            }
-
+            // 5) 상황바 UI(단계 버튼 점등 및 40칸 세그먼트 바) 동기화
             if (typeof window.syncManualModeToPlaybackBar === "function") {
-                window.syncManualModeToPlaybackBar(currentManualStepIdx + 1);
+                window.syncManualModeToPlaybackBar(currentManualStepIdx);
             }
-            if (typeof ws3d !== "undefined" && ws3d?.viewer) {
+            if (typeof ws3d !== "undefined" && ws3d?.viewer?.scene) {
                 ws3d.viewer.scene.requestRender();
             }
         };
+
+        // [수정] jumpManualCourseToStep 끝에 미리보기 플래그 설정 추가
+        // (기존 jumpManualCourseToStep 내부 currentManualStepIdx = targetIdx + 1; 바로 아래에 추가)
+        window._isManualBarPreviewMode = true;
+
+        // [신규] 조종기(키보드/패드/스틱) 또는 드론 실제 신호 유입 감지기
+        (function bindLiveSignalResetForPlaybackBar() {
+            if (window._liveSignalResetBound) return;
+            window._liveSignalResetBound = true;
+
+            const handleIncomingControlSignal = () => {
+                if (!window._isManualBarPreviewMode) return;
+                if (window._isClass1AutoFlightActive) return;
+
+                // 미리보기 상태였다면 상황바와 40개 비트를 즉시 1/40으로 클리어
+                window.resetPlaybackBarToCleanStart();
+                if (typeof renderManualCurrentStepGuide === "function") {
+                    renderManualCurrentStepGuide(1);
+                }
+            };
+
+            // 1) 키보드 수동 조종 입력 감지
+            window.addEventListener("keydown", (e) => {
+                if (["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) {
+                    handleIncomingControlSignal();
+                }
+            }, true);
+
+            // 2) 가상조종기 버튼/조이스틱 터치·클릭 감지
+            document.addEventListener("pointerdown", (e) => {
+                if (e.target && e.target.closest("#virtual-gamepad")) {
+                    handleIncomingControlSignal();
+                }
+            }, true);
+
+            // 3) 물리 USB 조종기(FlySky 등) 스틱 움직임 및 실전 드론 텔레메트리 감시
+            let lastPoseSig = "";
+            setInterval(() => {
+                if (!window._isManualBarPreviewMode || window._isClass1AutoFlightActive) return;
+
+                // 물리 게임패드 축 입력 체크
+                if (navigator.getGamepads) {
+                    const pads = navigator.getGamepads();
+                    for (let i = 0; i < pads.length; i++) {
+                        const gp = pads[i];
+                        if (gp && gp.axes && gp.axes.some(v => Math.abs(v) > 0.18)) {
+                            handleIncomingControlSignal();
+                            return;
+                        }
+                    }
+                }
+
+                // 드론 실시간 위치/고도 변화 체크
+                const pose = window._gcsManualPoseRef;
+                if (pose && pose.active) {
+                    const sig = `${Number(pose.lon).toFixed(6)}_${Number(pose.lat).toFixed(6)}_${Number(pose.alt).toFixed(2)}`;
+                    if (lastPoseSig && sig !== lastPoseSig) {
+                        handleIncomingControlSignal();
+                    }
+                    lastPoseSig = sig;
+                }
+            }, 150);
+        })();
 
     };
 
@@ -3573,23 +3723,67 @@ window.generateClass1TestCourseWaypoints = function (options) {
 // =========================================================================
 window.clearStage3DGuideLines = function () {
     window._gcsActiveGateList = [];
+    window._gcsStage12GuideDrawn = false;
     if (typeof ws3d === "undefined" || !ws3d || !ws3d.viewer) return;
+
     const viewer = ws3d.viewer;
     if (Array.isArray(window._gcsStageGuideEntities)) {
         window._gcsStageGuideEntities.forEach(ent => {
             if (ent && viewer.entities.contains(ent)) viewer.entities.remove(ent);
         });
     }
+
+    // 모든 단계별 공중 가이드 선·입체·게이트링·경사면·수동 타겟 잔상을 일괄 탐색 후 완전 삭제
+    const leftovers = viewer.entities.values.filter(ent => {
+        const id = String(ent?.id || "");
+        return (
+            id.startsWith("GCS_TS1_GATE_") ||
+            id.startsWith("GCS_TS1_LINE_") ||
+            id.startsWith("GCS_TS1_CYL_") ||
+            id.startsWith("GCS_TS1_VOL_") ||
+            id.startsWith("GCS_TS1_SLOPE_") ||
+            id.startsWith("GCS_TS1_MANUAL_") ||
+            id.includes("MANUAL_TUBE") ||
+            id.includes("MANUAL_RING") ||
+            id.includes("MANUAL_STEP") ||
+            id.includes("MANUAL_GUIDE") ||
+            id.includes("MANUAL_TARGET")
+        );
+    });
+    leftovers.forEach(ent => viewer.entities.remove(ent));
+
     window._gcsStageGuideEntities = [];
-    window._gcsActiveGuideSegments = []; // 향후 수동비행 오차 측정용 3D 선분 데이터
+    window._gcsActiveGuideSegments = [];
 };
 
 
 // =========================================================================
-// [Part 9-2] 3D 입체 가이드라인 · 얇은 쥐색 28° 게이트링 · 음성 안내("오케이" / "이탈")
+// [Part 9-2] 가이드라인·게이트링·3D입체 / 드론사이즈 / 음량 통합 제어
 // =========================================================================
-// 음성 안내 · 체크박스 옵션 · 초기화 함수
+window.getGcsAudioVolumeMultiplier = function () {
+    const checked = document.querySelector('input[name="gcs_audio_volume_level"]:checked');
+    const val = checked ? parseFloat(checked.value) : 1.0;
+    return isNaN(val) ? 1.0 : Math.max(0, val);
+};
+
+window.applyGcsDroneSizeScale = function (scaleMult) {
+    const mult = parseFloat(scaleMult) || 1.0;
+    window._gcsDroneSizeMultiplier = mult;
+    if (typeof ws3d === "undefined" || !ws3d || !ws3d.viewer) return;
+
+    const cfg = window.GCS_DRONE_MODEL_CFG || { BASE_SCALE: 0.24, BASE_MIN_PIXEL_SIZE: 57, BASE_MAX_SCALE: 72 };
+    const droneEnt = window.gcsSimulatedDroneEntity || ws3d.viewer.entities.getById("GCS_HOME_GROUND_DRONE_MODEL");
+    if (droneEnt && droneEnt.model) {
+        droneEnt.model.scale = Number((cfg.BASE_SCALE * mult).toFixed(3));
+        droneEnt.model.minimumPixelSize = Math.round(cfg.BASE_MIN_PIXEL_SIZE * mult);
+        droneEnt.model.maximumScale = Math.round(cfg.BASE_MAX_SCALE * mult);
+    }
+    ws3d.viewer.scene.requestRender();
+};
+
 window.speakGcsVoice = function (text) {
+    const volMult = window.getGcsAudioVolumeMultiplier();
+    if (volMult <= 0) return; // 무음(X)
     if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
     try {
         window.speechSynthesis.cancel();
@@ -3598,6 +3792,7 @@ window.speakGcsVoice = function (text) {
             utter.lang = "ko-KR";
             utter.rate = 1.2;
             utter.pitch = 1.05;
+            utter.volume = Math.min(1.0, 0.85 * volMult);
             const voices = window.speechSynthesis.getVoices();
             const koVoice = voices.find(v => v.lang && v.lang.includes("ko"));
             if (koVoice) utter.voice = koVoice;
@@ -3607,6 +3802,9 @@ window.speakGcsVoice = function (text) {
 };
 
 window.playGcsGateSound = function (type) {
+    const volMult = window.getGcsAudioVolumeMultiplier();
+    if (volMult <= 0) return; // 무음(X)
+
     try {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         if (!AudioCtx) return;
@@ -3616,14 +3814,14 @@ window.playGcsGateSound = function (type) {
 
         const now = ctx.currentTime;
         if (type === "PASS") {
-            // 맑은 "띵동" (미5 659Hz -> 도6 1046Hz)
+            const peakGain = Math.min(0.6, 0.22 * volMult);
             [659.25, 1046.50].forEach((freq, idx) => {
                 const osc = ctx.createOscillator();
                 const gain = ctx.createGain();
                 osc.type = "sine";
                 osc.frequency.setValueAtTime(freq, now + idx * 0.11);
                 gain.gain.setValueAtTime(0.001, now + idx * 0.11);
-                gain.gain.exponentialRampToValueAtTime(0.22, now + idx * 0.11 + 0.02);
+                gain.gain.exponentialRampToValueAtTime(peakGain, now + idx * 0.11 + 0.02);
                 gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.11 + 0.28);
                 osc.connect(gain);
                 gain.connect(ctx.destination);
@@ -3631,16 +3829,14 @@ window.playGcsGateSound = function (type) {
                 osc.stop(now + idx * 0.11 + 0.30);
             });
         } else if (type === "FAIL") {
-            // 수동비행 평가 중일 때만 경로 이탈 음성("이탈") 및 실시간 감점 적용 (자율비행 시 오발동 차단)
             if (!window._isManualFlightActive) return;
-
-            // 불통음 "삑삑" (낮은 경고 사각파 2회)
+            const peakGain = Math.min(0.5, 0.18 * volMult);
             [0, 0.14].forEach((offset) => {
                 const osc = ctx.createOscillator();
                 const gain = ctx.createGain();
                 osc.type = "sawtooth";
                 osc.frequency.setValueAtTime(360, now + offset);
-                gain.gain.setValueAtTime(0.18, now + offset);
+                gain.gain.setValueAtTime(peakGain, now + offset);
                 gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.10);
                 osc.connect(gain);
                 gain.connect(ctx.destination);
@@ -3656,58 +3852,34 @@ window._gcsStageGuideEntities = window._gcsStageGuideEntities || [];
 window._gcsActiveGuideSegments = window._gcsActiveGuideSegments || [];
 
 window.getGcsGuideLineOptions = function () {
-    const findExactCheckbox = (keyword, exactId) => {
-        const byId = document.getElementById(exactId);
-        if (byId) return byId;
-
-        const inputs = Array.from(document.querySelectorAll('input[type="checkbox"]'));
-        return inputs.find(inp => {
-            // 1) label[for="id"] 확인
-            if (inp.id) {
-                const forLbl = document.querySelector(`label[for="${inp.id}"]`);
-                if (forLbl && forLbl.textContent.trim() === keyword) return true;
-            }
-            // 2) 바로 다음 형제 노드(텍스트/span) 확인
-            let sib = inp.nextSibling;
-            while (sib && sib.nodeType === 3 && !sib.textContent.trim()) sib = sib.nextSibling;
-            if (sib && (sib.textContent || '').trim().startsWith(keyword)) return true;
-
-            // 3) 자기 자신만 감싼 좁은 label 확인 (다른 체크박스가 포함되지 않은 경우만)
-            const wrapLbl = inp.closest('label');
-            if (wrapLbl && wrapLbl.querySelectorAll('input').length === 1 && wrapLbl.textContent.trim().includes(keyword)) {
-                return true;
-            }
-            return false;
-        }) || null;
-    };
-
-    const gateChk = findExactCheckbox('게이트링', 'chk-guide-gate-ring');
-    const solidChk = findExactCheckbox('3D 입체', 'chk-guide-3d-solid');
+    const lineChk = document.getElementById("chk-guide-line");
+    const gateChk = document.getElementById("chk-guide-gate-ring");
+    const solidChk = document.getElementById("chk-guide-3d-solid");
 
     return {
-        gateRing: gateChk ? Boolean(gateChk.checked) : false,
+        guideLine: lineChk ? Boolean(lineChk.checked) : true,
+        gateRing: gateChk ? Boolean(gateChk.checked) : true,
         solid3D: solidChk ? Boolean(solidChk.checked) : false
     };
 };
 
+// 가이드 체크박스 / 드론사이즈 라디오 / 음량 라디오 실시간 변경 리스너
 document.addEventListener("change", function (e) {
     const el = e.target;
-    if (!el || el.tagName !== "INPUT" || el.type !== "checkbox") return;
+    if (!el || el.tagName !== "INPUT") return;
 
-    const lbl = (el.closest("label")?.textContent || el.parentElement?.textContent || "").trim();
-    const isGuideToggle = (
-        el.id === "chk-guide-gate-ring" ||
-        el.id === "chk-guide-3d-solid" ||
-        lbl.includes("게이트링") ||
-        lbl.includes("3D 입체")
-    );
-
-    if (isGuideToggle) {
+    if (el.id === "chk-guide-line" || el.id === "chk-guide-gate-ring" || el.id === "chk-guide-3d-solid") {
         window._gcsStage12GuideDrawn = false;
         if (window._isManualStepGuideActive && typeof window._refreshManualStep3DGuide === "function") {
             window._refreshManualStep3DGuide();
         } else if (window._gcsCurrentGuideStageKey && typeof window.renderStage3DGuideLine === "function") {
             window.renderStage3DGuideLine(window._gcsCurrentGuideStageKey);
+        }
+    } else if (el.name === "gcs_drone_size_scale" && el.checked) {
+        window.applyGcsDroneSizeScale(el.value);
+    } else if (el.name === "gcs_audio_volume_level" && el.checked) {
+        if (parseFloat(el.value) === 0 && "speechSynthesis" in window) {
+            window.speechSynthesis.cancel();
         }
     }
 });
@@ -3737,17 +3909,19 @@ window.clearStage3DGuideLines = function () {
     window._gcsActiveGuideSegments = [];
 };
 
-// (3D 입체 볼륨 · 중앙선 · 28° 쥐색 게이트링)
+// 가이드라인, 게이트링, 3D 입체 3개 체크박스가 각각 독립적으로 작동하
 window.build3DVolumetricGuide = function (viewer, pts3D, color, targetEntityList, options = {}) {
     if (!viewer || !Array.isArray(pts3D) || pts3D.length < 2) return;
 
     const uiOpts = window.getGcsGuideLineOptions();
+    const enableGuideLine = (uiOpts.guideLine !== false);
     const enableGateRing = uiOpts.gateRing && (options.showGates !== false);
     const enable3DSolid = uiOpts.solid3D;
 
-    if (!enableGateRing && !enable3DSolid) return;
+    // 3가지 가이드 옵션이 모두 꺼져 있을 때만 렌더링 생략
+    if (!enableGuideLine && !enableGateRing && !enable3DSolid) return;
 
-    const gateRadius = options.gateRadius || 0.75;  // 반경 0.75m로 축소
+    const gateRadius = options.gateRadius || 0.75;
     const fixedGateCount = options.fixedGateCount || 0;
     const roadHalfWidth = options.roadHalfWidth || 0.7;
     const roadThickness = options.roadThickness || 0.16;
@@ -3761,6 +3935,7 @@ window.build3DVolumetricGuide = function (viewer, pts3D, color, targetEntityList
     const altSpanM = Math.abs(cEnd.height - cStart.height);
     const isVerticalColumn = (pts3D.length === 2 && horizSpanM < 0.8 && altSpanM >= 0.4);
 
+    // 1) [3D 입체] 체크 시 반투명 입체 통로/원기둥 렌더링
     if (enable3DSolid) {
         if (isVerticalColumn) {
             const midCart = Cesium.Cartesian3.lerp(pts3D[0], pts3D[1], 0.5, new Cesium.Cartesian3());
@@ -3799,18 +3974,20 @@ window.build3DVolumetricGuide = function (viewer, pts3D, color, targetEntityList
         }
     }
 
-    // 2) 중앙 가이드라인 (원본 Entity 구조 유지 + 비동기 배칭 지연 제거)
-    const linePositions = pts3D.slice();
-    const centerLineEnt = viewer.entities.add({
-        id: `GCS_TS1_LINE_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-        polyline: {
-            positions: new Cesium.CallbackProperty(() => linePositions, false),
-            width: 5.0,
-            material: enable3DSolid ? Cesium.Color.WHITE.withAlpha(0.88) : color.withAlpha(0.92),
-            clampToGround: false
-        }
-    });
-    targetEntityList.push(centerLineEnt);
+    // 2) [가이드라인] 체크 시에만 중앙 가이드 선(centerLineEnt) 생성
+    if (enableGuideLine) {
+        const linePositions = pts3D.slice();
+        const centerLineEnt = viewer.entities.add({
+            id: `GCS_TS1_LINE_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            polyline: {
+                positions: new Cesium.CallbackProperty(() => linePositions, false),
+                width: 5.0,
+                material: enable3DSolid ? Cesium.Color.WHITE.withAlpha(0.88) : color.withAlpha(0.92),
+                clampToGround: false
+            }
+        });
+        targetEntityList.push(centerLineEnt);
+    }
 
 
     // 3) [게이트링] 테이퍼드 초승달 링 (Tapered Crescent Ring: 한쪽 끝은 뾰족하고 반대쪽은 볼록하게 넓어지는 3D 고리)
@@ -4097,9 +4274,9 @@ setTimeout(() => { if (viewer && !viewer.isDestroyed()) viewer.scene.requestRend
                     if (typeof window.playGcsGateSound === "function") {
                         window.playGcsGateSound("PASS");
                     }
-                    if (targetGate.isLastInStage && typeof window.speakGcsVoice === "function") {
-                        setTimeout(() => window.speakGcsVoice("오케이"), 220);
-                    }
+                    // if (targetGate.isLastInStage && typeof window.speakGcsVoice === "function") {
+                    //     setTimeout(() => window.speakGcsVoice("오케이"), 220);
+                    // }
 
                     const afterGate = window._gcsActiveGateList[nextIdx + 1];
                     if (afterGate && afterGate.entity && afterGate.entity.polygon) {
@@ -5079,8 +5256,13 @@ window.renderStage3DGuideLine = function (stageKey) {
             if (!ent) return false;
             const id = String(ent.id || "");
 
-            // 단계 전환 시 지워지고 새로 그려져야 하는 동적 가이드/게이트링은 보호에서 제외
+            // [Part 11] isProtectedFacilityOrDrone 내부의 동적 가이드 제외 조건에 아래 5줄 추가
             if (
+                id.startsWith("GCS_TS1_LINE_") ||
+                id.startsWith("GCS_TS1_VOL_") ||
+                id.startsWith("GCS_TS1_CYL_") ||
+                id.startsWith("GCS_TS1_SLOPE_") ||
+                id.startsWith("GCS_TS1_GATE_") ||
                 id.includes("STEP") ||
                 id.includes("MANUAL") ||
                 id.includes("REPLAY") ||

@@ -1450,15 +1450,23 @@ class SaveSimLogReq(BaseModel):
     line: str = ""
     student_name: str = ""
     phone_last4: str = ""
-    duration_sec: int
-    frames: list
+    flight_mode: str = "SIM_MANUAL"
+    final_score: int = 100
+    duration_sec: int = 0
+    base_alt: float = 4.0
+    tri_dir: str = "CW"
+    frames: list = []
 
 @app.post("/api/logs/record/save-sim")
 def save_simulated_flight_log(req: SaveSimLogReq):
+    from datetime import timedelta
     os.makedirs(LOGS_DIR, exist_ok=True)
-    # 1. 확장자를 .json으로 통일
     base_name = os.path.splitext(os.path.basename(req.filename))[0] + ".json"
     filepath = os.path.join(LOGS_DIR, base_name)
+
+    resolved_mode = (req.flight_mode or "").strip() or (
+        "SIM_MANUAL" if base_name.lower().startswith("sim_manual_") else "LIVE_LINK"
+    )
 
     payload = {
         "log_id": req.log_id,
@@ -1466,7 +1474,11 @@ def save_simulated_flight_log(req: SaveSimLogReq):
         "line": req.line,
         "student_name": req.student_name,
         "phone_last4": req.phone_last4,
+        "flight_mode": resolved_mode,
+        "final_score": req.final_score,
         "duration_sec": req.duration_sec,
+        "base_alt": req.base_alt,
+        "tri_dir": req.tri_dir,
         "frame_count": len(req.frames),
         "frames": req.frames
     }
@@ -1474,8 +1486,11 @@ def save_simulated_flight_log(req: SaveSimLogReq):
     with open(filepath, "w", encoding="utf-8") as f:
         json.dump(payload, f, ensure_ascii=False, separators=(",", ":"))
 
-    # 2. DB에도 .json 파일명으로 직접 등록 및 완료 시간 업데이트 (.jsonl 생성 원천 차단)
-    now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    end_dt = datetime.now()
+    start_dt = end_dt - timedelta(seconds=max(0, int(req.duration_sec or 0)))
+    start_str = start_dt.strftime("%Y-%m-%d %H:%M:%S")
+    end_str = end_dt.strftime("%Y-%m-%d %H:%M:%S")
+
     insert_log_start({
         "log_id": req.log_id,
         "filename": base_name,
@@ -1483,13 +1498,22 @@ def save_simulated_flight_log(req: SaveSimLogReq):
         "line": req.line,
         "student_name": req.student_name,
         "phone_last4": req.phone_last4,
+        "flight_mode": resolved_mode,
         "align_lat": 0.0,
         "align_lon": 0.0,
         "align_alt": 0.0,
         "align_heading": 0.0,
-        "start_time": now_str
+        "start_time": start_str
     })
-    updated_meta = update_log_stop(req.log_id, now_str, req.duration_sec)
+    updated_meta = update_log_stop(
+        log_id=req.log_id,
+        end_time=end_str,
+        duration_sec=req.duration_sec,
+        student_name=req.student_name,
+        phone_last4=req.phone_last4,
+        filename=base_name,
+        flight_mode=resolved_mode
+    )
     return {"status": "saved", "filename": base_name, "meta": updated_meta}
 
 

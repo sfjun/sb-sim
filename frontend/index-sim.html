@@ -816,8 +816,12 @@
                         </div>
 
                         <!-- 5줄: 가이드 -->
-                        <div style="grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; white-space: nowrap;">
-                            <span style="font-weight: 700; color: #94a3b8; min-width: 44px;">가이드:</span>
+                        <div style="grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; white-space: nowrap;">
+                            <span style="font-weight: 700; color: #94a3b8; min-width: 58px;">가이드:</span>
+                            <label style="display: inline-flex; align-items: center; gap: 4px; cursor: pointer; margin: 0;">
+                                <input type="checkbox" id="chk-guide-line" checked style="accent-color: #38bdf8; cursor: pointer; margin: 0;">
+                                <span>가이드라인</span>
+                            </label>
                             <label style="display: inline-flex; align-items: center; gap: 4px; cursor: pointer; margin: 0;">
                                 <input type="checkbox" id="chk-guide-gate-ring" checked style="accent-color: #38bdf8; cursor: pointer; margin: 0;">
                                 <span>게이트링</span>
@@ -825,6 +829,44 @@
                             <label style="display: inline-flex; align-items: center; gap: 4px; cursor: pointer; margin: 0;">
                                 <input type="checkbox" id="chk-guide-3d-solid" style="accent-color: #34d399; cursor: pointer; margin: 0;">
                                 <span>3D 입체</span>
+                            </label>
+                        </div>
+
+                        <!-- 6줄: 드론사이즈 -->
+                        <div style="grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; white-space: nowrap;">
+                            <span style="font-weight: 700; color: #94a3b8; min-width: 58px;">드론사이즈:</span>
+                            <label style="display: inline-flex; align-items: center; gap: 4px; cursor: pointer; margin: 0;">
+                                <input type="radio" name="gcs_drone_size_scale" value="0.8" style="accent-color: #38bdf8; cursor: pointer; margin: 0;">
+                                <span>소형(0.8)</span>
+                            </label>
+                            <label style="display: inline-flex; align-items: center; gap: 4px; cursor: pointer; margin: 0;">
+                                <input type="radio" name="gcs_drone_size_scale" value="1.0" checked style="accent-color: #38bdf8; cursor: pointer; margin: 0;">
+                                <span>중형(1.0)</span>
+                            </label>
+                            <label style="display: inline-flex; align-items: center; gap: 4px; cursor: pointer; margin: 0;">
+                                <input type="radio" name="gcs_drone_size_scale" value="1.5" style="accent-color: #38bdf8; cursor: pointer; margin: 0;">
+                                <span>대형(1.5)</span>
+                            </label>
+                        </div>
+
+                        <!-- 7줄: 음량 -->
+                        <div style="grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; white-space: nowrap;">
+                            <span style="font-weight: 700; color: #94a3b8; min-width: 58px;">음량:</span>
+                            <label style="display: inline-flex; align-items: center; gap: 3px; cursor: pointer; margin: 0;">
+                                <input type="radio" name="gcs_audio_volume_level" value="0" style="accent-color: #f87171; cursor: pointer; margin: 0;">
+                                <span>무음(X)</span>
+                            </label>
+                            <label style="display: inline-flex; align-items: center; gap: 3px; cursor: pointer; margin: 0;">
+                                <input type="radio" name="gcs_audio_volume_level" value="0.8" style="accent-color: #38bdf8; cursor: pointer; margin: 0;">
+                                <span>작게(0.8)</span>
+                            </label>
+                            <label style="display: inline-flex; align-items: center; gap: 3px; cursor: pointer; margin: 0;">
+                                <input type="radio" name="gcs_audio_volume_level" value="1.0" checked style="accent-color: #38bdf8; cursor: pointer; margin: 0;">
+                                <span>보통</span>
+                            </label>
+                            <label style="display: inline-flex; align-items: center; gap: 3px; cursor: pointer; margin: 0;">
+                                <input type="radio" name="gcs_audio_volume_level" value="1.5" style="accent-color: #38bdf8; cursor: pointer; margin: 0;">
+                                <span>크게(1.5)</span>
                             </label>
                         </div>
                     </div> <!-- ◀ 테두리 박스 닫는 태그 -->
@@ -1025,6 +1067,86 @@
 
         <!-- 3D 지도 -->
         <div id="vmap"></div>
+
+
+        <!-- [정적 UI] 홈카드 하단 일자별 · 비행종류별(연동/수동) 비행기록 대시보드 -->
+        <div id="fl-home-summary-board"
+            style="display: none; position: absolute; width: 740px; max-height: 255px; background: rgba(15, 23, 42, 0.92); backdrop-filter: blur(8px); border: 1.5px solid rgba(56, 189, 248, 0.65); border-radius: 8px; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.7); z-index: 1500; pointer-events: auto; flex-direction: column; overflow: hidden; font-family: 'Malgun Gothic', sans-serif; color: #f8fafc;">
+            <!-- 헤더 바 -->
+            <div style="background: #1e293b; padding: 6px 10px; border-bottom: 1px solid #334155; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-shrink: 0;">
+                <span id="fl-board-academy-title" style="font-size: 12px; font-weight: 800; color: #facc15; white-space: nowrap;">
+                    🏠 교육장 · 일자별 비행기록 (연동 / 수동)
+                </span>
+
+                <!-- 일자별 양쪽 화살표 조회 컨트롤 -->
+                <div style="display: flex; align-items: center; gap: 6px;">
+                    <button type="button" id="fl-btn-prev-date" title="하루 전 날짜 보기"
+                        style="width: 26px !important; min-width: 26px !important; height: 24px !important; border-radius: 4px; border: 1px solid #38bdf8; background: #0f172a; color: #38bdf8; font-size: 12px; font-weight: bold; cursor: pointer; padding: 0; margin: 0; display: inline-flex; align-items: center; justify-content: center;">
+                        ◀
+                    </button>
+                    <span id="fl-board-date-label" style="font-size: 11.5px; font-weight: 800; color: #f8fafc; min-width: 132px; text-align: center; background: #020617; border: 1px solid #334155; border-radius: 4px; padding: 3px 8px;">
+                        📅 0000-00-00 (0건)
+                    </span>
+                    <button type="button" id="fl-btn-next-date" title="다음 날짜 보기"
+                        style="width: 26px !important; min-width: 26px !important; height: 24px !important; border-radius: 4px; border: 1px solid #38bdf8; background: #0f172a; color: #38bdf8; font-size: 12px; font-weight: bold; cursor: pointer; padding: 0; margin: 0; display: inline-flex; align-items: center; justify-content: center;">
+                        ▶
+                    </button>
+                </div>
+
+                <div style="display: flex; align-items: center; gap: 6px;">
+                    <button type="button" id="fl-btn-refresh-board" title="DB 새로고침"
+                        style="width: 24px !important; height: 24px !important; background: none; border: none; color: #38bdf8; font-size: 12px; cursor: pointer; padding: 0; margin: 0;">🔄</button>
+                    <button type="button" id="fl-btn-close-board" title="현황창 닫기"
+                        style="width: 24px !important; height: 24px !important; background: none; border: none; color: #94a3b8; font-size: 14px; font-weight: bold; cursor: pointer; padding: 0; margin: 0;">✕</button>
+                </div>
+            </div>
+
+            <!-- 본문: 좌측 [연동비행] | 중앙 구분선 | 우측 [수동비행] -->
+            <div style="padding: 8px; display: grid; grid-template-columns: 1fr 1px 1fr; gap: 8px; overflow-y: auto; align-items: stretch;">
+                <!-- 좌측: 연동비행 -->
+                <div style="background: rgba(2, 6, 23, 0.72); border: 1px solid #1e293b; border-radius: 6px; padding: 6px; display: flex; flex-direction: column; gap: 5px; min-width: 0;">
+                    <div style="font-size: 11.5px; font-weight: 800; color: #38bdf8; border-bottom: 1px solid #1e293b; padding-bottom: 4px; display: flex; justify-content: space-between; align-items: center;">
+                        <span>📡 연동비행</span>
+                        <span id="fl-live-count-badge" style="color: #94a3b8; font-size: 10.5px;">0건</span>
+                    </div>
+                    <div id="fl-board-live-list" style="display: flex; flex-direction: column; gap: 5px;"></div>
+                </div>
+
+                <!-- 중앙 세로 구분선 -->
+                <div style="background: #334155; width: 1px; height: 100%;"></div>
+
+                <!-- 우측: 수동비행 -->
+                <div style="background: rgba(2, 6, 23, 0.72); border: 1px solid #1e293b; border-radius: 6px; padding: 6px; display: flex; flex-direction: column; gap: 5px; min-width: 0;">
+                    <div style="font-size: 11.5px; font-weight: 800; color: #34d399; border-bottom: 1px solid #1e293b; padding-bottom: 4px; display: flex; justify-content: space-between; align-items: center;">
+                        <span>🎮 수동비행</span>
+                        <span id="fl-manual-count-badge" style="color: #94a3b8; font-size: 10.5px;">0건</span>
+                    </div>
+                    <div id="fl-board-manual-list" style="display: flex; flex-direction: column; gap: 5px;"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- [정적 템플릿] 비행기록 개별 항목 카드 -->
+        <template id="fl-log-item-template">
+            <div class="fl-log-card-item" title="클릭 시 해당 라인으로 얼라인 후 3D 리플레이 재생"
+                style="background: rgba(15, 23, 42, 0.92); border: 1px solid #334155; border-radius: 6px; padding: 6px 8px; cursor: pointer; transition: 0.15s;">
+                <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 3px;">
+                    <div style="display: flex; align-items: center; gap: 5px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                        <span class="tpl-log-line"
+                            style="background: rgba(56, 189, 248, 0.16); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.45); border-radius: 4px; padding: 1px 5px; font-size: 10px; font-weight: 800; flex-shrink: 0;">
+                            #1라인
+                        </span>
+                        <strong class="tpl-log-student" style="color: #f8fafc; font-size: 11.5px;">이름</strong>
+                        <span class="tpl-log-phone" style="color: #facc15; font-size: 11px; font-weight: 700;">(0000)</span>
+                        <span class="tpl-log-score" style="color: #34d399; font-size: 10px; display: none;"></span>
+                    </div>
+                    <span style="color: #34d399; font-size: 10.5px; font-weight: 800; flex-shrink: 0;">▶ 재생</span>
+                </div>
+                <div class="tpl-log-time" style="font-size: 10.5px; color: #cbd5e1; font-family: Consolas, monospace;">
+                    🕒 00:00 ~ 00:00 (0초)
+                </div>
+            </div>
+        </template>
         
         <!-- [정적 UI] 3D 지도 우측 상단 콤팩트 기상 & 상대 풍향계 바 -->
         <div id="gcs_map_weather_overlay" style="position:absolute; top:10px; right:12px; z-index:1010; display:flex; align-items:center; gap:10px; padding:5px 12px; background:rgba(15,23,42,0.88); backdrop-filter:blur(6px); border:1px solid rgba(56,189,248,0.45); border-radius:8px; box-shadow:0 4px 14px rgba(0,0,0,0.45); font-size:12px; color:#e2e8f0; white-space:nowrap; pointer-events:auto;">

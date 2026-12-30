@@ -86,21 +86,21 @@
       "lat": 37.40584973,
       "roofBase": 6,
       "alt": 16,
-      "camHeight": 7,
-      "camPitch": 5,
+      "camHeight": 8,
+      "camPitch": 6,
       "heading_deg": 204,
       "exactCam": {
-        "lon": 126.75996165103633,
-        "lat": 37.406031040882624,
-        "alt": 12.986889926352463,
-        "headingDeg": 200.1984667790388,
-        "pitchDeg": -4.553722974837294
+        "lon": 126.75998536731956,
+        "lat": 37.4060940285342,
+        "alt": 13.97555623261005,
+        "headingDeg": 199.86932624253402,
+        "pitchDeg": -5.651782184205135
       },
-      "cam_lon": 126.7599617,
-      "cam_lat": 37.406031,
-      "cam_alt": 12.99,
-      "cam_heading_deg": 200.2,
-      "cam_pitch_deg": -4.55
+      "cam_lon": 126.7599854,
+      "cam_lat": 37.406094,
+      "cam_alt": 13.98,
+      "cam_heading_deg": 199.87,
+      "cam_pitch_deg": -5.65
     },
     {
       "id": "port_1796971953720",

@@ -209,13 +209,13 @@
 
     let lastCh6ArmSwitchState = null;
 
-    // CH5(3단 스위치): GPS / ATTI / STABILIZE 비행모드 전환
-    // CH6(2단 스위치): 시동 ON / OFF 연동
+    // CH5(3단 스위치, Ax4 또는 버튼): GPS / ATTI / STABILIZE 비행모드 전환
+    // CH6(2단 스위치, Ax5 또는 버튼): 시동 ON / OFF 연동
     function updateFlightModeFromSwitch(activePad, modeCfg) {
         if (!activePad || !modeCfg) return;
 
-        // 1. CH5: 스위치/버튼(100 이상)으로 매핑된 경우에만 비행모드 전환 (스틱 축 간섭 원천 차단)
-        if (modeCfg.ch5 >= 100) {
+        // 1. CH5: 아날로그 축(Ax4=4 등)과 버튼/스위치(100 이상) 모두 지원하여 비행모드 전환
+        if (typeof modeCfg.ch5 === "number" && modeCfg.ch5 >= 0) {
             const ch5Val = readUnifiedInputChannel(activePad, modeCfg.ch5, modeCfg.invCh5);
             let nextMode = "GPS";
             if (ch5Val < -0.35) nextMode = "GPS";
@@ -227,14 +227,15 @@
             }
         }
 
-        // 2. CH6: 2단 시동 ON / OFF 스위치 (100 이상 버튼 매핑 시 동작)
-        if (modeCfg.ch6 >= 100) {
+        // 2. CH6: 아날로그 축(Ax5=5 등)과 버튼/스위치(100 이상) 모두 지원하여 시동 ON / OFF 연동
+        if (typeof modeCfg.ch6 === "number" && modeCfg.ch6 >= 0) {
             const ch6Val = readUnifiedInputChannel(activePad, modeCfg.ch6, modeCfg.invCh6);
-            const wantArmed = (ch6Val > 0);
+            // 히스테리시스 적용 (+0.30 초과 시 시동 ON, -0.30 미만 시 시동 OFF)
+            let wantArmed = lastCh6ArmSwitchState;
+            if (ch6Val > 0.30) wantArmed = true;
+            else if (ch6Val < -0.30) wantArmed = false;
 
-            if (lastCh6ArmSwitchState === null) {
-                lastCh6ArmSwitchState = wantArmed;
-            } else if (lastCh6ArmSwitchState !== wantArmed) {
+            if (wantArmed !== null && lastCh6ArmSwitchState !== wantArmed) {
                 lastCh6ArmSwitchState = wantArmed;
                 if (isMotorArmed !== wantArmed) {
                     isMotorArmed = wantArmed;
@@ -611,10 +612,14 @@
             window.gcsSimulatedDroneEntity.show = true;
             window.gcsSimulatedDroneEntity.availability = undefined;
 
+            // [승계부] groundIdleDrone.model 블록 내부
             if (window.gcsSimulatedDroneEntity.model) {
+                const cfg = getDroneModelCfg();
+                const mult = window._gcsDroneSizeMultiplier || 1.0;
                 window.gcsSimulatedDroneEntity.model.show = true;
-                window.gcsSimulatedDroneEntity.model.minimumPixelSize = 56;
-                window.gcsSimulatedDroneEntity.model.maximumScale = 80;
+                window.gcsSimulatedDroneEntity.model.scale = Number(((cfg.BASE_SCALE || 0.24) * mult).toFixed(3));
+                window.gcsSimulatedDroneEntity.model.minimumPixelSize = Math.round((cfg.BASE_MIN_PIXEL_SIZE || 57) * mult);
+                window.gcsSimulatedDroneEntity.model.maximumScale = Math.round((cfg.BASE_MAX_SCALE || 72) * mult);
                 window.gcsSimulatedDroneEntity.model.disableDepthTestDistance = Number.POSITIVE_INFINITY;
                 window.gcsSimulatedDroneEntity.model.distanceDisplayCondition = undefined;
             }
@@ -666,7 +671,14 @@
                     new Cesium.HeadingPitchRoll(manualPose.heading, 0.0, 0.0)
                 );
             }, false),
-            model: { uri: "/static/assets/hexa-sb-logo.glb", scale: 0.15, minimumPixelSize: 35, maximumScale: 50, runAnimations: true },
+            // [폴백 생성부] viewer.entities.add 내부 model 속성
+            model: {
+                uri: "/static/assets/hexa-sb-logo.glb",
+                scale: Number(((getDroneModelCfg().BASE_SCALE || 0.24) * (window._gcsDroneSizeMultiplier || 1.0)).toFixed(3)),
+                minimumPixelSize: Math.round((getDroneModelCfg().BASE_MIN_PIXEL_SIZE || 57) * (window._gcsDroneSizeMultiplier || 1.0)),
+                maximumScale: Math.round((getDroneModelCfg().BASE_MAX_SCALE || 72) * (window._gcsDroneSizeMultiplier || 1.0)),
+                runAnimations: true
+            },            
             label: {
                 text: "🕹️ 비행 대기",
                 font: 'bold 14px "Malgun Gothic", sans-serif',

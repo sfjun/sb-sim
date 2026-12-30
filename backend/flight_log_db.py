@@ -18,6 +18,7 @@ def init_flight_log_db():
                 line TEXT NOT NULL,
                 student_name TEXT NOT NULL,
                 phone_last4 TEXT NOT NULL,
+                flight_mode TEXT DEFAULT 'LIVE_LINK',
                 align_lat REAL DEFAULT 0.0,
                 align_lon REAL DEFAULT 0.0,
                 align_alt REAL DEFAULT 0.0,
@@ -28,19 +29,28 @@ def init_flight_log_db():
                 status TEXT DEFAULT 'RECORDING'
             )
         """)
+        # 기존 DB 호환용 flight_mode 컬럼 자동 마이그레이션
+        try:
+            conn.execute("ALTER TABLE flight_logs ADD COLUMN flight_mode TEXT DEFAULT 'LIVE_LINK'")
+        except sqlite3.OperationalError:
+            pass
         conn.commit()
 
 def insert_log_start(meta: Dict[str, Any]) -> Dict[str, Any]:
     init_flight_log_db()
+    fname = str(meta.get("filename", "")).lower()
+    default_mode = "SIM_MANUAL" if fname.startswith("sim_manual_") else "LIVE_LINK"
+    flight_mode = (meta.get("flight_mode") or default_mode).strip()
+
     with sqlite3.connect(DB_PATH) as conn:
         conn.execute("""
             INSERT OR REPLACE INTO flight_logs (
-                log_id, filename, academy, line, student_name, phone_last4,
+                log_id, filename, academy, line, student_name, phone_last4, flight_mode,
                 align_lat, align_lon, align_alt, align_heading, start_time, status
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'RECORDING')
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'RECORDING')
         """, (
             meta["log_id"], meta["filename"], meta["academy"], meta["line"],
-            meta["student_name"], meta["phone_last4"],
+            meta["student_name"], meta["phone_last4"], flight_mode,
             meta.get("align_lat", 0.0), meta.get("align_lon", 0.0),
             meta.get("align_alt", 0.0), meta.get("align_heading", 0.0),
             meta["start_time"]
@@ -54,7 +64,8 @@ def update_log_stop(
     duration_sec: int,
     student_name: str = "",
     phone_last4: str = "",
-    filename: str = ""
+    filename: str = "",
+    flight_mode: str = ""
 ) -> Optional[Dict[str, Any]]:
     init_flight_log_db()
     with sqlite3.connect(DB_PATH) as conn:
@@ -66,15 +77,17 @@ def update_log_stop(
         final_name = student_name.strip() or row["student_name"]
         final_phone = phone_last4.strip() or row["phone_last4"]
         final_file = os.path.basename(filename.strip()) if filename.strip() else row["filename"]
+        final_mode = flight_mode.strip() or (row["flight_mode"] if "flight_mode" in row.keys() and row["flight_mode"] else "LIVE_LINK")
 
         conn.execute("""
             UPDATE flight_logs
-            SET end_time = ?, duration_sec = ?, student_name = ?, phone_last4 = ?, filename = ?, status = 'COMPLETED'
+            SET end_time = ?, duration_sec = ?, student_name = ?, phone_last4 = ?, filename = ?, flight_mode = ?, status = 'COMPLETED'
             WHERE log_id = ?
-        """, (end_time, duration_sec, final_name, final_phone, final_file, log_id))
+        """, (end_time, duration_sec, final_name, final_phone, final_file, final_mode, log_id))
         conn.commit()
         updated = conn.execute("SELECT * FROM flight_logs WHERE log_id = ?", (log_id,)).fetchone()
         return dict(updated) if updated else None
+
 
 # 1. query_flight_logs 내부 (완료된 로그만 조회)
 def query_flight_logs(academy: str = "", line: str = "", keyword: str = "") -> List[Dict[str, Any]]:

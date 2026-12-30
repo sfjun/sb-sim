@@ -439,6 +439,10 @@
         const orientation = Cesium.Transforms.headingPitchRollQuaternion(posCartesian, hpr);
         const isEmergencyMode = (t.flight_mode === 'RTL' || t.flight_mode === 'LAND');
 
+        const _dSpec = (typeof window.getUnifiedDroneModelScaleSpec === 'function')
+            ? window.getUnifiedDroneModelScaleSpec()
+            : { scale: 0.24, minimumPixelSize: 57, maximumScale: 72 };
+
         // 1) 3D 드론 엔티티 업데이트
         if (!sitlDroneEntity || !viewer.entities.contains(sitlDroneEntity)) {
             sitlDroneEntity = viewer.entities.add({
@@ -447,9 +451,9 @@
                 orientation: orientation,
                 model: {
                     uri: '/static/assets/drone.glb',
-                    scale: 0.25,
-                    minimumPixelSize: 55,
-                    maximumScale: 80
+                    scale: _dSpec.scale,
+                    minimumPixelSize: _dSpec.minimumPixelSize,
+                    maximumScale: _dSpec.maximumScale
                 },
                 point: {
                     pixelSize: 12,

@@ -2609,12 +2609,21 @@ window.startGcsDroneSimulation = function () {
     window.gcsLiveLandingTimeRef = landingCompleteTimeRef;
     window.gcsLiveTimeSumRef = timeSum;
 
+    var _dSpec = (typeof window.getUnifiedDroneModelScaleSpec === "function")
+        ? window.getUnifiedDroneModelScaleSpec()
+        : { scale: 0.24, minimumPixelSize: 57, maximumScale: 72 };
+
     window.gcsSimulatedDroneEntity = mainViewer.entities.add({
         availability: new Cesium.TimeIntervalCollection([new Cesium.TimeInterval({ start: startTime, stop: finalPovEndTime })]),
         position: propertyPosition,
         orientation: propertyOrientation,
-        // model: { uri: "/static/assets/drone.glb", scale: 0.15, minimumPixelSize: 35, maximumScale: 50, runAnimations: true },
-        model: { uri: "/static/assets/hexa-sb-logo.glb", scale: 0.15, minimumPixelSize: 35, maximumScale: 50, runAnimations: true },
+        model: {
+            uri: "/static/assets/hexa-sb-logo.glb",
+            scale: _dSpec.scale,
+            minimumPixelSize: _dSpec.minimumPixelSize,
+            maximumScale: _dSpec.maximumScale,
+            runAnimations: true
+        },
         label: {
             text: "UAV 자율 항행 시동",
             font: 'bold 14px "Malgun Gothic", sans-serif',
@@ -2628,6 +2637,8 @@ window.startGcsDroneSimulation = function () {
             disableDepthTestDistance: Number.POSITIVE_INFINITY
         }
     });
+
+
     var oldHeadingArrow = mainViewer.entities.getById("GCS_DRONE_LIVE_HEADING_ARROW");
     if (oldHeadingArrow) mainViewer.entities.remove(oldHeadingArrow);
 
