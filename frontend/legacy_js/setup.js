@@ -451,9 +451,44 @@ window.GCS_RC_PROFILES = {
     }
 };
 
+// 현재 연결된 USB 조종기의 고유 저장 키 생성 헬퍼
+function svGetConnectedGamepadDeviceKey() {
+    if (!navigator.getGamepads) return '';
+    const pads = navigator.getGamepads();
+    for (let i = 0; i < pads.length; i++) {
+        if (pads[i] && pads[i].axes && pads[i].axes.length > 0) {
+            const cleanId = String(pads[i].id || '')
+                .toLowerCase()
+                .replace(/[^a-z0-9]/g, '')
+                .slice(0, 28);
+            if (cleanId) return `gcs_rc_map_dev_${cleanId}`;
+        }
+    }
+    return '';
+}
+
+// 연결된 조종기 장치별 저장된 축/반전 설정 불러오기
+function svLoadSavedRcMapForDevice(fallbackProfileKey) {
+    const devKey = svGetConnectedGamepadDeviceKey();
+    const profKey = `gcs_rc_map_prof_${fallbackProfileKey || svRcProfileKey || 'AUTO'}`;
+    try {
+        const raw = (devKey && localStorage.getItem(devKey)) || localStorage.getItem(profKey);
+        if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && Array.isArray(parsed.axes) && parsed.axes.length >= 6) {
+                // 8채널 미만 구형 저장본이면 7, 8번 채널 기본 보완
+                while (parsed.axes.length < 8) parsed.axes.push(parsed.axes.length);
+                while (parsed.inv.length < 8) parsed.inv.push(false);
+                return parsed;
+            }
+        }
+    } catch (_) {}
+    return null;
+}
+
 let svRcProfileKey = localStorage.getItem('gcs_rc_profile_key') || 'AUTO';
-let svRcStickMode = localStorage.getItem('gcs_rc_stick_mode') || 'MODE2'; // 'MODE2' | 'MODE1'
-let svRcChannelMap = JSON.parse(localStorage.getItem('gcs_rc_channel_map') || 'null') || {
+let svRcStickMode = localStorage.getItem('gcs_rc_stick_mode') || 'MODE2';
+let svRcChannelMap = svLoadSavedRcMapForDevice(svRcProfileKey) || {
     axes: [...window.GCS_RC_PROFILES.AUTO.axes],
     inv:  [...window.GCS_RC_PROFILES.AUTO.inv]
 };
@@ -462,20 +497,24 @@ window.svApplyRcProfilePreset = function(profileKey, stickMode) {
     if (profileKey) svRcProfileKey = profileKey;
     if (stickMode) svRcStickMode = stickMode;
 
-    const base = window.GCS_RC_PROFILES[svRcProfileKey] || window.GCS_RC_PROFILES.AUTO;
-    const nextAxes = [...base.axes];
-    const nextInv = [...base.inv];
+    // 프로필을 바꿀 때 해당 프로필에 이전에 저장해 둔 커스텀 매핑이 있으면 우선 복원
+    const savedForProf = !stickMode ? svLoadSavedRcMapForDevice(svRcProfileKey) : null;
+    if (savedForProf && profileKey) {
+        svRcChannelMap = savedForProf;
+    } else {
+        const base = window.GCS_RC_PROFILES[svRcProfileKey] || window.GCS_RC_PROFILES.AUTO;
+        const nextAxes = [...base.axes];
+        const nextInv = [...base.inv];
 
-    // Mode 1 선택 시 Pitch(CH2)와 Throttle(CH3) 물리 축/반전 스왑
-    if (svRcStickMode === 'MODE1') {
-        [nextAxes[1], nextAxes[2]] = [nextAxes[2], nextAxes[1]];
-        [nextInv[1], nextInv[2]] = [nextInv[2], nextInv[1]];
+        if (svRcStickMode === 'MODE1') {
+            [nextAxes[1], nextAxes[2]] = [nextAxes[2], nextAxes[1]];
+            [nextInv[1], nextInv[2]] = [nextInv[2], nextInv[1]];
+        }
+        svRcChannelMap = { axes: nextAxes, inv: nextInv };
     }
 
-    svRcChannelMap = { axes: nextAxes, inv: nextInv };
     svSaveRcMapToStorage();
 
-    // 모달 내 채널별 드롭다운 및 반전 체크박스 UI 즉시 동기화
     for (let ch = 1; ch <= 8; ch++) {
         const axSel = document.getElementById(`sv-rc-axis-sel-${ch}`);
         const invChk = document.getElementById(`sv-rc-inv-chk-${ch}`);
@@ -493,11 +532,19 @@ window.svUpdateSingleChannelMap = function(ch) {
 };
 
 function svSaveRcMapToStorage() {
+    const payloadStr = JSON.stringify(svRcChannelMap);
     localStorage.setItem('gcs_rc_profile_key', svRcProfileKey);
     localStorage.setItem('gcs_rc_stick_mode', svRcStickMode);
-    localStorage.setItem('gcs_rc_channel_map', JSON.stringify(svRcChannelMap));
+    localStorage.setItem('gcs_rc_channel_map', payloadStr);
 
-    // gamepad.js가 바로 참조할 수 있도록 전역 및 서버 동기화
+    // 1) 현재 연결된 USB 조종기 고유 장치 슬롯에 영구 저장
+    const devKey = svGetConnectedGamepadDeviceKey();
+    if (devKey) {
+        localStorage.setItem(devKey, payloadStr);
+    }
+    // 2) 선택한 조종기 메이커 프로필 슬롯에도 영구 저장
+    localStorage.setItem(`gcs_rc_map_prof_${svRcProfileKey}`, payloadStr);
+
     window.GCS_SHARED_RC_CONFIG = {
         profileKey: svRcProfileKey,
         stickMode: svRcStickMode,
@@ -507,10 +554,12 @@ function svSaveRcMapToStorage() {
         yaw: svRcChannelMap.axes[3],
         ch5: svRcChannelMap.axes[4],
         ch6: svRcChannelMap.axes[5],
+        ch8: svRcChannelMap.axes[7] ?? 7,
         invRoll: svRcChannelMap.inv[0],
         invPitch: svRcChannelMap.inv[1],
         invThrottle: svRcChannelMap.inv[2],
-        invYaw: svRcChannelMap.inv[3]
+        invYaw: svRcChannelMap.inv[3],
+        invCh8: Boolean(svRcChannelMap.inv[7])
     };
 }
 
@@ -767,6 +816,12 @@ window.svOpenMeasureModal = function(key) {
     }
 
     if (mType === 'RC') {
+        // 그 조종기에 마지막으로 저장했던 축/반전 설정이 자동으로 채워집니다.
+        const restored = svLoadSavedRcMapForDevice(svRcProfileKey);
+        if (restored) {
+            svRcChannelMap = restored;
+        }
+
         const chLabels = ['CH1 (Roll)', 'CH2 (Pitch)', 'CH3 (Throttle)', 'CH4 (Yaw)', 'CH5 (Mode)', 'CH6 (Aux1)', 'CH7 (Aux2)', 'CH8 (Aux3)'];
         const profileOpts = Object.entries(window.GCS_RC_PROFILES).map(([k, p]) =>
             `<option value="${k}" ${svRcProfileKey === k ? 'selected' : ''}>${p.label}</option>`

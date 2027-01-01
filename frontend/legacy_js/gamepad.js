@@ -22,18 +22,18 @@
     }
 
     // 조종기 프로필(메이커/축배열) 정의 (new Array 사용)
-    // axes 순서: [CH1(Roll), CH2(Pitch), CH3(Throttle), CH4(Yaw), CH5(Mode), CH6(Arm)]
+    // axes 순서: [CH1(Roll), CH2(Pitch), CH3(Throttle), CH4(Yaw), CH5(Mode), CH6(Arm), CH7(Aux2), CH8(Aux3-카메라각도)]
     const CONTROLLER_PROFILES = {
         OFF:         { label: "🕹️ 물리조종: OFF", enabled: false },
-        AUTO:        { label: "🔌 자동 인식 (USB HID)", enabled: true, axes: new Array(0, 1, 2, 3, 4, 5), inv: new Array(false, true, false, false, false, false) },
-        INTERLINK:   { label: "🎮 InterLink DX / Spektrum", enabled: true, axes: new Array(1, 2, 0, 4, 203, 100), inv: new Array(false, true, true, false, false, false) },
-        FLYSKY_STD:  { label: "📡 FlySky (FS-i6X / PL18)", enabled: true, axes: new Array(0, 1, 2, 3, 4, 5), inv: new Array(false, true, false, false, false, false) },
-        RADIOMASTER: { label: "📻 RadioMaster / Jumper", enabled: true, axes: new Array(0, 1, 2, 3, 4, 5), inv: new Array(false, true, true, false, false, false) },
-        FRSKY:       { label: "🛰️ FrSky (Taranis / Horus)", enabled: true, axes: new Array(0, 1, 2, 3, 4, 5), inv: new Array(false, true, true, false, false, false) },
-        FUTABA:      { label: "🎛️ Futaba / JR (TAER)", enabled: true, axes: new Array(1, 2, 0, 3, 4, 5), inv: new Array(false, true, true, false, false, false) },
-        SIYI:        { label: "🛸 SIYI / JIYI / Herelink", enabled: true, axes: new Array(0, 1, 2, 3, 4, 5), inv: new Array(false, true, false, false, false, false) },
-        GAMEPAD:     { label: "🎮 표준 게임패드 (Xbox/PS)", enabled: true, axes: new Array(2, 3, 1, 0, 4, 5), inv: new Array(false, true, true, false, false, false) },
-        CUSTOM:      { label: "⚙️ Setup 매핑 동기화 (커스텀)", enabled: true, axes: new Array(0, 1, 2, 3, 4, 5), inv: new Array(false, true, false, false, false, false) }
+        AUTO:        { label: "🔌 자동 인식 (USB HID)", enabled: true, axes: new Array(0, 1, 2, 3, 4, 5, 6, 7), inv: new Array(false, true, false, false, false, false, false, false) },
+        INTERLINK:   { label: "🎮 InterLink DX / Spektrum", enabled: true, axes: new Array(1, 2, 0, 4, 203, 100, 6, 7), inv: new Array(false, true, true, false, false, false, false, false) },
+        FLYSKY_STD:  { label: "📡 FlySky (FS-i6X / PL18)", enabled: true, axes: new Array(0, 1, 2, 3, 4, 5, 6, 7), inv: new Array(false, true, false, false, false, false, false, false) },
+        RADIOMASTER: { label: "📻 RadioMaster / Jumper", enabled: true, axes: new Array(0, 1, 2, 3, 4, 5, 6, 7), inv: new Array(false, true, true, false, false, false, false, false) },
+        FRSKY:       { label: "🛰️ FrSky (Taranis / Horus)", enabled: true, axes: new Array(0, 1, 2, 3, 4, 5, 6, 7), inv: new Array(false, true, true, false, false, false, false, false) },
+        FUTABA:      { label: "🎛️ Futaba / JR (TAER)", enabled: true, axes: new Array(1, 2, 0, 3, 4, 5, 6, 7), inv: new Array(false, true, true, false, false, false, false, false) },
+        SIYI:        { label: "🛸 SIYI / JIYI / Herelink", enabled: true, axes: new Array(0, 1, 2, 3, 4, 5, 6, 7), inv: new Array(false, true, false, false, false, false, false, false) },
+        GAMEPAD:     { label: "🎮 표준 게임패드 (Xbox/PS)", enabled: true, axes: new Array(2, 3, 1, 0, 4, 5, 6, 7), inv: new Array(false, true, true, false, false, false, false, false) },
+        CUSTOM:      { label: "⚙️ Setup 매핑 동기화 (커스텀)", enabled: true, axes: new Array(0, 1, 2, 3, 4, 5, 6, 7), inv: new Array(false, true, false, false, false, false, false, false) }
     };
 
     let currentControllerKey = localStorage.getItem("gcs_rc_profile_key") || "OFF";
@@ -72,20 +72,42 @@
         return norm * (isInv ? -1 : 1);
     }
 
-    // Setup 모달(localStorage) 또는 현재 프로필을 조합해 CH1~CH6 매핑 반환
-    function getResolvedAxisMapping() {
+    // 조종기별 고유 저장 키 생성 헬퍼
+    function getControllerStorageKey(padId, profileKey) {
+        const cleanPad = String(padId || "")
+            .toLowerCase()
+            .replace(/[^a-z0-9]/g, "")
+            .slice(0, 28);
+        return cleanPad
+            ? `gcs_rc_map_dev_${cleanPad}`
+            : `gcs_rc_map_prof_${profileKey || "CUSTOM"}`;
+    }
+
+    // Setup 모달(localStorage) 또는 현재 연결된 조종기 장치(activePad.id)별 매핑 반환
+    function getResolvedAxisMapping(activePad) {
         const prof = CONTROLLER_PROFILES[currentControllerKey] || CONTROLLER_PROFILES.OFF;
         if (!prof.enabled) return { enabled: false };
 
         let savedMap = null;
         try {
-            savedMap = JSON.parse(localStorage.getItem("gcs_rc_channel_map") || "null");
+            // ▼ 바로 이 위치에 들어갑니다! (연결된 USB 조종기 장치 ID 및 프로필별 저장 슬롯 우선 조회)
+            const cleanId = activePad
+                ? String(activePad.id || "").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 28)
+                : "";
+            const devKey = cleanId ? `gcs_rc_map_dev_${cleanId}` : "";
+            const profKey = `gcs_rc_map_prof_${currentControllerKey}`;
+
+            savedMap = JSON.parse(
+                (devKey && localStorage.getItem(devKey)) ||
+                localStorage.getItem(profKey) ||
+                localStorage.getItem("gcs_rc_channel_map") ||
+                "null"
+            );
         } catch (_) {}
 
         const hasValidSavedMap = savedMap && Array.isArray(savedMap.axes) && savedMap.axes.length >= 6;
 
-        // 1) CUSTOM(Setup 매핑 동기화)이거나, Setup에서 저장한 프로필과 일치하면 Setup 매핑을 100% 그대로 사용
-        if (hasValidSavedMap && (currentControllerKey === "CUSTOM" || localStorage.getItem("gcs_rc_profile_key") === currentControllerKey)) {
+        if (hasValidSavedMap) {
             return {
                 enabled: true,
                 roll: savedMap.axes[0],
@@ -94,16 +116,18 @@
                 yaw: savedMap.axes[3],
                 ch5: savedMap.axes[4],
                 ch6: savedMap.axes[5],
+                ch8: typeof savedMap.axes[7] === "number" ? savedMap.axes[7] : 7,
                 invRoll: Boolean(savedMap.inv[0]),
                 invPitch: Boolean(savedMap.inv[1]),
                 invThrottle: Boolean(savedMap.inv[2]),
                 invYaw: Boolean(savedMap.inv[3]),
                 invCh5: Boolean(savedMap.inv[4]),
-                invCh6: Boolean(savedMap.inv[5])
+                invCh6: Boolean(savedMap.inv[5]),
+                invCh8: Boolean(savedMap.inv[7])
             };
         }
 
-        // 2) 저장된 커스텀 매핑이 없을 때는 선택한 메이커 프리셋 사용
+        // 저장된 커스텀 매핑이 없을 때는 선택한 메이커 프리셋 사용
         const baseAxes = [...prof.axes];
         const baseInv  = [...prof.inv];
 
@@ -120,12 +144,14 @@
             yaw: baseAxes[3],
             ch5: baseAxes[4],
             ch6: baseAxes[5],
+            ch8: typeof baseAxes[7] === "number" ? baseAxes[7] : 7,
             invRoll: Boolean(baseInv[0]),
             invPitch: Boolean(baseInv[1]),
             invThrottle: Boolean(baseInv[2]),
             invYaw: Boolean(baseInv[3]),
             invCh5: Boolean(baseInv[4]),
-            invCh6: Boolean(baseInv[5])
+            invCh6: Boolean(baseInv[5]),
+            invCh8: Boolean(baseInv[7])
         };
     }
 
@@ -246,7 +272,8 @@
 
                     if (isMotorArmed) {
                         takeOver3DManualControl();
-                        if (typeof window.startManualFlightEvaluation === "function") {
+                        // gamepad.js 내 startManualFlightEvaluation 호출부 3곳 모두 아래처럼 수정
+                        if (!window._isTourFreeCameraMode && typeof window.startManualFlightEvaluation === "function") {
                             window.startManualFlightEvaluation();
                         }
                     } else {
@@ -258,6 +285,54 @@
             }
         }
     }
+
+    let lastCh8CameraNorm = null;
+
+    function updateCameraPitchFromCh8(activePad, modeCfg) {
+        if (!activePad || !modeCfg || typeof modeCfg.ch8 !== "number" || modeCfg.ch8 < 0) return;
+        if (typeof ws3d === "undefined" || !ws3d || !ws3d.viewer || typeof Cesium === "undefined") return;
+
+        const ch8Val = readUnifiedInputChannel(activePad, modeCfg.ch8, modeCfg.invCh8);
+        if (isNaN(ch8Val)) return;
+
+        if (lastCh8CameraNorm !== null && Math.abs(ch8Val - lastCh8CameraNorm) < 0.02) return;
+        lastCh8CameraNorm = ch8Val;
+
+        // ch8Val(-1.0 ~ +1.0) -> 오프셋(-40° 하향 ~ +35° 상향)
+        // gamepad.js -> updateCameraPitchFromCh8 내부 오프셋 계산 줄 수정
+window._gcsCameraGimbalPitchOffsetDeg = ch8Val >= 0 ? (ch8Val * 90.0) : (ch8Val * 40.0);
+
+        if (window._gcsViewpointMode === "FOLLOW_45" && typeof window.applyFollow45CameraPose === "function") {
+            window.applyFollow45CameraPose();
+            ws3d.viewer.scene.requestRender();
+            return;
+        }
+        if (window._gcsViewpointMode === "FPV" && typeof window.applyFpvCameraPose === "function") {
+            window.applyFpvCameraPose();
+            ws3d.viewer.scene.requestRender();
+            return;
+        }
+
+        // 조종자 고정 시점 / 투어 선회 중일 때 카메라 Pitch 직접 조절
+        const ratio = Math.max(0, Math.min(1, (ch8Val + 1.0) * 0.5));
+        const targetPitchDeg = -85.0 + (ratio * 80.0);
+
+        if (window.TourSidebarMgr && typeof window.TourSidebarMgr.setExternalPitchDeg === "function") {
+            window.TourSidebarMgr.setExternalPitchDeg(targetPitchDeg);
+        }
+
+        const cam = ws3d.viewer.camera;
+        cam.setView({
+            destination: cam.position,
+            orientation: {
+                heading: cam.heading,
+                pitch: Cesium.Math.toRadians(targetPitchDeg),
+                roll: cam.roll
+            }
+        });
+        ws3d.viewer.scene.requestRender();
+    }
+
 
     let _propSpinTimerId = null;
     let _propSpinAngleRad = 0;
@@ -474,6 +549,15 @@
 
 
     function getSitlConfiguredSpeeds() {
+        if (window._isTourFreeCameraMode) {
+            const ms = Math.max(2.0, Number(window.GcsApp?.state?.manualMaxSpeedMs) || 20);
+            return {
+                cruise: ms,
+                climb: Math.max(2.0, ms * 0.6),
+                descend: Math.max(2.0, ms * 0.5),
+                yawRate: 1.1
+            };
+        }
         const readMps = (id, defCm) => {
             const el = document.getElementById("sitl-p-" + id);
             const raw = el ? parseFloat(el.value) : (window.svParams ? parseFloat(window.svParams[id]) : NaN);
@@ -484,7 +568,7 @@
             cruise: readMps("WPNAV_SPEED", 500),
             climb: readMps("WPNAV_SPEED_UP", 250),
             descend: readMps("WPNAV_SPEED_DN", 150),
-            yawRate: 0.55 // 정밀 조종을 위한 부드러운 회전 각속도 (rad/s)
+            yawRate: 0.55
         };
     }
 
@@ -584,9 +668,13 @@
         }, false);
 
         let headingEnt = viewer.entities.getById("GCS_MANUAL_HEADING_LINE");
+        
+        const shouldShowHeadingArrow = !window._isTourFreeCameraMode && window._gcsViewpointMode !== "FPV";
+        
         if (!headingEnt) {
             viewer.entities.add({
                 id: "GCS_MANUAL_HEADING_LINE",
+                show: shouldShowHeadingArrow,
                 polyline: {
                     positions: headingPositions,
                     width: 9.0,
@@ -596,7 +684,7 @@
             });
         } else {
             headingEnt.polyline.positions = headingPositions;
-            headingEnt.show = true;
+            headingEnt.show = shouldShowHeadingArrow;
         }
     }
 
@@ -875,7 +963,7 @@
         const terrainH = getUnifiedGroundHeight(viewer, nextLon, nextLat);
         const cfg = getDroneModelCfg();
         const minSafeAlt = terrainH - (cfg.SKID_GROUND_OFFSET_M || 0.0);
-        const maxSafeAlt = terrainH + 50.0;
+        const maxSafeAlt = window._isTourFreeCameraMode ? (terrainH + 1500.0) : (terrainH + 50.0);
 
         return {
             safeAlt: Math.max(minSafeAlt, Math.min(maxSafeAlt, nextAlt)),
@@ -888,6 +976,8 @@
     let groundHoldStartMs = 0;
 
     function triggerAutoLandingDisarm(groundH) {
+        // 투어모드 착륙 시 1종 실기 채점/DB 저장 모달이 뜨는 것도 방지
+        if (window._isTourFreeCameraMode) { hasTakenOffInSession = false; groundHoldStartMs = 0; return; }
         // 1종 실기 코스(40단계) 중 40단계 미만 중간 착륙(7·8단계)에서는 강제 시동 락킹 및 종료 생략
         const stepTxt = (document.getElementById("c1-pb-step-num")?.textContent || "").trim();
         if (stepTxt && stepTxt !== "40 / 40" && (window.gcsManualFlightCourse?.active || window.FlightLogUI?.isRecording)) {
@@ -1057,10 +1147,18 @@
             }
         }
 
-        ["GCS_MANUAL_DROP_LINE", "GCS_MANUAL_HEADING_LINE"].forEach(guideId => {
-            const gEnt = viewer.entities.getById(guideId);
-            if (gEnt) gEnt.show = true;
-        });
+        // ["GCS_MANUAL_DROP_LINE", "GCS_MANUAL_HEADING_LINE"].forEach(guideId => {
+        //     const gEnt = viewer.entities.getById(guideId);
+        //     if (gEnt) gEnt.show = true;
+        // });
+
+        const dropEnt = viewer.entities.getById("GCS_MANUAL_DROP_LINE");
+        if (dropEnt) dropEnt.show = true;
+
+        const headingEnt = viewer.entities.getById("GCS_MANUAL_HEADING_LINE");
+        if (headingEnt) {
+            headingEnt.show = !window._isTourFreeCameraMode && window._gcsViewpointMode !== "FPV";
+        }
 
         const groundH = (safety.groundHeight !== undefined && !isNaN(safety.groundHeight)) ? safety.groundHeight : baseH;
         const actualSkidAlt = manualPose.alt + (cfg.SKID_GROUND_OFFSET_M || 0.0);
@@ -1083,6 +1181,13 @@
 
          // ▼ [추가] 수동조종 좌표 갱신 직후 1인칭(FPV) 카메라 즉시 동기화
         if (window._gcsViewpointMode === "FPV" && typeof window.applyFpvCameraPose === "function") {
+            window.applyFpvCameraPose();
+        }
+
+        // 수동조종 좌표 갱신 직후 현재 선택된 추적 관점(45도 상공뷰 / 1인칭 FPV) 즉시 동기화
+        if (window._gcsViewpointMode === "FOLLOW_45" && typeof window.applyFollow45CameraPose === "function") {
+            window.applyFollow45CameraPose();
+        } else if (window._gcsViewpointMode === "FPV" && typeof window.applyFpvCameraPose === "function") {
             window.applyFpvCameraPose();
         }
         viewer.scene.requestRender();
@@ -1116,7 +1221,8 @@
             }
         }
 
-        const modeCfg = getResolvedAxisMapping();
+        // ▼ activePad를 인자로 전달해야 현재 연결된 조종기(InterLinkDX vs FlySky)의 저장 슬롯을 정확히 읽습니다!
+        const modeCfg = getResolvedAxisMapping(activePad);
         const hwInfoEl = document.getElementById("hw-gamepad-status-line");
 
         if (!activePad) {
@@ -1153,6 +1259,8 @@
 
         const spd = getSitlConfiguredSpeeds();
         updateFlightModeFromSwitch(activePad, modeCfg);
+        updateCameraPitchFromCh8(activePad, modeCfg); // ◀ 바로 이 줄을 추가하세요!
+
 
         // [안전 잠금] 시동이 걸려 있지 않으면 물리 조종기 스틱 조작 전면 차단
         if (!isMotorArmed) {
@@ -1191,11 +1299,14 @@
         const safeThrottleInput = window._throttleSafeArmed ? rawThrottleAxis : Math.min(0, rawThrottleAxis);
         const smoothThrottle = applyStickExpo(safeThrottleInput, 0.35);
 
-        // 좌·우 스틱 최대 속도 밸런스 통일 (1종 실기장 정밀 조종 기준)
-        const manualClimbMax = 2.5;    // 상승 최대 2.5 m/s
-        const manualDescendMax = 2.0;  // 하강 최대 2.0 m/s
-        const manualHorizMax = 2.5;    // 전후·좌우 최대 2.5 m/s (기존 4.5 m/s에서 하향 평준화)
-        const manualYawMax = 0.65;     // 좌·우 회전 각속도 (약 37도/초)
+        // 투어모드에서는 속도 슬라이더(2 ~ 50 m/s) 반영, 교육모드(1종실기)는 기존 정밀 속도(2.5 m/s) 유지
+        const sliderSpeedMs = Number(window.GcsApp?.state?.manualMaxSpeedMs) || 20;
+        const isTourMode = Boolean(window._isTourFreeCameraMode);
+
+        const manualClimbMax   = isTourMode ? Math.max(2.5, sliderSpeedMs * 0.6) : 2.5;
+        const manualDescendMax = isTourMode ? Math.max(2.0, sliderSpeedMs * 0.5) : 2.0;
+        const manualHorizMax   = isTourMode ? Math.max(2.5, sliderSpeedMs) : 2.5;
+        const manualYawMax     = isTourMode ? 1.1 : 0.65;
 
         const cfg = getDroneModelCfg();
         const padGroundH = getUnifiedGroundHeight(ws3d?.viewer, manualPose.lon, manualPose.lat);
@@ -1261,7 +1372,8 @@
 
             if (isMotorArmed) {
                 takeOver3DManualControl();
-                if (typeof window.startManualFlightEvaluation === "function") {
+                // gamepad.js 내 startManualFlightEvaluation 호출부 3곳 모두 아래처럼 수정
+                if (!window._isTourFreeCameraMode && typeof window.startManualFlightEvaluation === "function") {
                     window.startManualFlightEvaluation();
                 }
             } else {
@@ -1295,7 +1407,8 @@
                     manualPose.alt = baseH + 5.0; // 지면 위 5m 호버링 이륙
                 }
 
-                if (typeof window.startManualFlightEvaluation === "function") {
+                // gamepad.js 내 startManualFlightEvaluation 호출부 3곳 모두 아래처럼 수정
+                if (!window._isTourFreeCameraMode && typeof window.startManualFlightEvaluation === "function") {
                     window.startManualFlightEvaluation();
                 }
             }
@@ -1361,222 +1474,8 @@
         }
     }
 
-
-
-    // function createGamepadDOM() {
-    //     if (document.getElementById("virtual-gamepad")) return;
-
-    //     if (!document.getElementById("gcs-gamepad-big-stick-style")) {
-    //         const st = document.createElement("style");
-    //         st.id = "gcs-gamepad-big-stick-style";
-    //         st.textContent = `
-    //             #virtual-gamepad {
-    //                 width: 376px !important;
-    //                 box-sizing: border-box !important;
-    //             }
-    //             #virtual-gamepad .gamepad-body {
-    //                 display: flex !important;
-    //                 align-items: center !important;
-    //                 justify-content: space-between !important;
-    //                 gap: 4px !important;
-    //                 padding: 8px 8px !important;
-    //                 box-sizing: border-box !important;
-    //             }
-    //             #virtual-gamepad .pad-group {
-    //                 display: flex !important;
-    //                 flex-direction: column !important;
-    //                 align-items: center !important;
-    //                 flex-shrink: 0 !important;
-    //             }
-    //             #virtual-gamepad .pad-label {
-    //                 font-size: 10.5px !important;
-    //                 white-space: nowrap !important;
-    //                 margin-bottom: 4px !important;
-    //             }
-    //             #virtual-gamepad .pad-center-controls {
-    //                 width: 82px !important;
-    //                 min-width: 82px !important;
-    //                 flex-shrink: 0 !important;
-    //                 display: flex !important;
-    //                 flex-direction: column !important;
-    //                 gap: 5px !important;
-    //             }
-    //             #virtual-gamepad .pad-center-controls button {
-    //                 width: 100% !important;
-    //                 padding: 5px 2px !important;
-    //                 font-size: 11px !important;
-    //                 white-space: nowrap !important;
-    //             }
-    //             #virtual-gamepad .d-pad {
-    //                 display: grid !important;
-    //                 grid-template-columns: 20px 76px 20px !important;
-    //                 grid-template-rows: 20px 76px 20px !important;
-    //                 gap: 2px !important;
-    //                 align-items: center !important;
-    //                 justify-items: center !important;
-    //             }
-    //             #virtual-gamepad .pad-btn {
-    //                 width: 20px !important;
-    //                 height: 20px !important;
-    //                 min-width: 20px !important;
-    //                 min-height: 20px !important;
-    //                 padding: 0 !important;
-    //                 font-size: 9px !important;
-    //                 line-height: 20px !important;
-    //                 border-radius: 4px !important;
-    //             }
-    //             #virtual-gamepad .joy-container-mini {
-    //                 width: 76px !important;
-    //                 height: 76px !important;
-    //                 border-radius: 50% !important;
-    //                 border: 2px solid #38bdf8 !important;
-    //                 background: radial-gradient(circle, rgba(30,41,59,0.95) 0%, rgba(15,23,42,0.98) 100%) !important;
-    //                 box-shadow: inset 0 0 10px rgba(56,189,248,0.28) !important;
-    //                 display: flex !important;
-    //                 align-items: center !important;
-    //                 justify-content: center !important;
-    //                 position: relative !important;
-    //             }
-    //             #virtual-gamepad .joy-stick-mini {
-    //                 width: 30px !important;
-    //                 height: 30px !important;
-    //                 border-radius: 50% !important;
-    //                 background: radial-gradient(circle at 35% 35%, #60a5fa, #1d4ed8) !important;
-    //                 border: 2px solid #bfdbfe !important;
-    //                 box-shadow: 0 2px 8px rgba(0,0,0,0.65) !important;
-    //             }
-    //         `;
-    //         document.head.appendChild(st);
-    //     }
-
-
-    //     const pad = document.createElement("div");
-    //     pad.id = "virtual-gamepad";
-    //     pad.className = "virtual-gamepad collapsed";
-    //     applyDefaultDockPosition(pad);
-
-    //     pad.innerHTML = `
-    //         <div class="gamepad-header" id="gamepad-drag-header">
-    //             <span class="gamepad-title">🎮 가상 조종기</span>
-    //             <div class="gamepad-header-actions">
-    //                 <button type="button" class="gamepad-btn" id="btn-pad-reset" title="원위치로 복귀">↺</button>
-    //                 <button type="button" class="gamepad-btn" id="btn-pad-collapse" title="펼치기/접기">+</button>
-    //             </div>
-    //         </div>
-    //         <div class="hw-gamepad-bar" style="display:flex; flex-direction:column; gap:5px; padding:6px 10px; background:rgba(2,6,23,0.94); border-bottom:1px solid #1e293b; font-size:11px;">
-    //             <div style="display:flex; justify-content:space-between; align-items:center; gap:5px;">
-    //                 <span id="hw-gamepad-status-line" style="color:#94a3b8; max-width:115px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="연결된 USB 조종기">⚪ 미연결</span>
-    //                 <select id="select-hw-controller" title="조종기 메이커 / 프로필 선택" style="flex:1; background:#1e293b; color:#38bdf8; border:1px solid #334155; border-radius:4px; padding:2px 5px; font-size:10.5px; font-weight:700; cursor:pointer;">
-    //                     <option value="OFF" selected>🕹️ 물리조종: OFF</option>
-    //                     <option value="AUTO">🔌 자동 인식 (USB)</option>
-    //                     <option value="FLYSKY_STD">📡 FlySky / 표준 RC</option>
-    //                     <option value="GAMEPAD">🎮 표준 게임패드</option>
-    //                     <option value="CUSTOM">⚙️ 커스텀 조종기</option>
-    //                 </select>
-    //                 <button type="button" id="btn-calibrate-gamepad" title="새 조종기 스틱 축 자동 감지" style="background:#334155; color:#facc15; border:1px solid #475569; border-radius:4px; padding:2px 6px; font-size:10px; font-weight:700; cursor:pointer; white-space:nowrap;">⚙️축설정</button>
-    //             </div>
-    //             <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
-    //                 <div style="display:flex; align-items:center; gap:4px; flex:1;">
-    //                     <span style="color:#94a3b8; font-size:10px; white-space:nowrap;">조작:</span>
-    //                     <select id="select-stick-mode" title="조종기 스틱 배열(Mode 1 / Mode 2)" style="width:100%; background:#0f172a; color:#e2e8f0; border:1px solid #334155; border-radius:4px; padding:2px 4px; font-size:10.5px; font-weight:700; cursor:pointer;">
-    //                         <option value="MODE2" selected>Mode 2 (좌:고도)</option>
-    //                         <option value="MODE1">Mode 1 (좌:전진)</option>
-    //                     </select>
-    //                 </div>
-    //                 <div style="display:flex; align-items:center; gap:4px; flex:1;">
-    //                     <span style="color:#94a3b8; font-size:10px; white-space:nowrap;">비행:</span>
-    //                     <select id="select-flight-mode" title="비행 모드 전환 (GPS / ATTI / STABILIZE)" style="width:100%; background:#0f172a; color:#34d399; border:1px solid #334155; border-radius:4px; padding:2px 4px; font-size:10.5px; font-weight:700; cursor:pointer;">
-    //                         <option value="GPS" selected>🛰️ GPS (위치유지)</option>
-    //                         <option value="ATTI">⚖️ ATTI (자세제어)</option>
-    //                         <option value="STABILIZE">🕹️ STAB (수동)</option>
-    //                     </select>
-    //                 </div>
-    //             </div>
-    //         </div>
-
-    //         <div class="gamepad-body">
-    //             <div class="pad-container">
-    //                 <div class="pad-label">고도 / 회전 (WASD)</div>
-    //                 <div class="d-pad">
-    //                     <div></div>
-    //                     <button type="button" class="pad-btn" data-cmd="RC_THROTTLE_UP" title="상승 (W)">▲</button>
-    //                     <div></div>
-
-    //                     <button type="button" class="pad-btn" data-cmd="RC_YAW_LEFT" title="좌회전 (A)">◀</button>
-    //                     <div class="joy-container-mini" id="joy-left" title="드래그: 고도/회전">
-    //                         <div class="joy-stick-mini"></div>
-    //                     </div>
-    //                     <button type="button" class="pad-btn" data-cmd="RC_YAW_RIGHT" title="우회전 (D)">▶</button>
-
-    //                     <div></div>
-    //                     <button type="button" class="pad-btn" data-cmd="RC_THROTTLE_DOWN" title="하강 (S)">▼</button>
-    //                     <div></div>
-    //                 </div>
-    //             </div>
-
-    //             <div class="pad-center-controls">
-    //                 <button type="button" class="btn-green" data-action="ARM_TOGGLE">🟢 시동</button>
-    //                 <button type="button" class="btn-red" data-action="RC_STOP">정지</button>
-    //                 <button type="button" class="btn-orange" data-action="RTH">복귀(RTH)</button>
-    //                 <button type="button" class="btn-blue" data-action="LAND">착륙</button>
-    //                 <button type="button" class="btn-kill" data-action="EMERGENCY_KILL">🚨 비상정지</button>
-    //             </div>
-
-    //             <div class="pad-container">
-    //                 <div class="pad-label">전후 / 좌우 (방향키)</div>
-    //                 <div class="d-pad">
-    //                     <div></div>
-    //                     <button type="button" class="pad-btn" data-cmd="RC_PITCH_DOWN" title="전진 (↑)">▲</button>
-    //                     <div></div>
-
-    //                     <button type="button" class="pad-btn" data-cmd="RC_ROLL_LEFT" title="좌측 이동 (←)">◀</button>
-    //                     <div class="joy-container-mini" id="joy-right" title="드래그: 전후/좌우">
-    //                         <div class="joy-stick-mini"></div>
-    //                     </div>
-    //                     <button type="button" class="pad-btn" data-cmd="RC_ROLL_RIGHT" title="우측 이동 (→)">▶</button>
-
-    //                     <div></div>
-    //                     <button type="button" class="pad-btn" data-cmd="RC_PITCH_UP" title="후진 (↓)">▼</button>
-    //                     <div></div>
-    //                 </div>
-    //             </div>
-    //         </div>
-    //     `;
-
-    //     // createGamepadDOM 하단부:
-    //     // 기존: const rightPanel = document.querySelector(".panel.right") || document.body; rightPanel.appendChild(pad);
-    //     // 변경:
-    //     const mapHost = window._gcsOriginalMapHost || document.getElementById("gcs-map-panel-host") || document.getElementById("vmap")?.parentElement || document.body;
-    //     mapHost.appendChild(pad);
-    //     bindGamepadEvents(pad);
-
-    //     if (!hwPollRafId) {
-    //         hwPollRafId = requestAnimationFrame(pollPhysicalGamepad);
-    //     }
-
-    //     // 상황바 배속 버튼(.c1-spd-btn) 클릭 시 수동조종 반응 속도 배속 실시간 반영
-    //     document.addEventListener("click", function (e) {
-    //         const spdBtn = e.target.closest(".c1-spd-btn");
-    //         if (!spdBtn) return;
-    //         const nextSpd = parseInt(spdBtn.getAttribute("data-spd"), 10) || 1;
-    //         window._gcsManualSpeedMultiplier = nextSpd;
-
-    //         const bar = document.getElementById("gcs_class1_playback_bar");
-    //         if (bar) {
-    //             bar.querySelectorAll(".c1-spd-btn").forEach(b => {
-    //                 const active = parseInt(b.getAttribute("data-spd"), 10) === nextSpd;
-    //                 b.style.background = active ? "#0284c7" : "#1e293b";
-    //                 b.style.borderColor = active ? "#38bdf8" : "#475569";
-    //                 b.style.color = active ? "#ffffff" : "#cbd5e1";
-    //             });
-    //         }
-    //     }, true);
-
-    // }
-
+    
     // index-sim.html에 정적 선언된 #virtual-gamepad 요소 초기화 및 이벤트 바인딩
-    
-    
     function initVirtualGamepad() {
         const pad = document.getElementById("virtual-gamepad");
         if (!pad || pad.dataset.eventsBound === "true") return;

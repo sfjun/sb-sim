@@ -254,6 +254,60 @@ app.add_middleware(
 from routers import gcs_storage
 app.include_router(gcs_storage.router)
 
+# main.py -> app.include_router(gcs_storage.router) 바로 아래에 추가
+import secrets
+from fastapi import Header, Depends
+
+ADMIN_PASSWORD = os.getenv("GCS_ADMIN_PW", "1234")
+ACTIVE_ADMIN_TOKENS = set()
+
+class AdminLoginReq(BaseModel):
+    password: str
+
+@app.post("/api/admin/login")
+def admin_login(req: AdminLoginReq):
+    if not secrets.compare_digest(req.password, ADMIN_PASSWORD):
+        raise HTTPException(status_code=401, detail="관리자 비밀번호가 일치하지 않습니다.")
+    token = secrets.token_urlsafe(32)
+    ACTIVE_ADMIN_TOKENS.add(token)
+    return {"status": "ok", "token": token}
+
+@app.post("/api/admin/logout")
+def admin_logout(x_admin_token: str = Header(default="")):
+    ACTIVE_ADMIN_TOKENS.discard(x_admin_token)
+    return {"status": "ok"}
+
+@app.get("/api/admin/verify")
+def admin_verify(x_admin_token: str = Header(default="")):
+    return {"is_admin": bool(x_admin_token and x_admin_token in ACTIVE_ADMIN_TOKENS)}
+
+@app.middleware("http")
+async def protect_admin_write_endpoints(request: Request, call_next):
+    # 포트 저장(/api/gcs/ports/*) 및 비행장 그룹 추가(/api/gcs/groups) POST 요청만 관리자 토큰 필수 검증
+    if request.method == "POST" and (
+        request.url.path.startswith("/api/gcs/ports/") or request.url.path == "/api/gcs/groups"
+    ):
+        token = request.headers.get("X-Admin-Token", "")
+        if not token or token not in ACTIVE_ADMIN_TOKENS:
+            return JSONResponse(status_code=403, content={"detail": "관리자 권한이 필요합니다."})
+    return await call_next(request)
+
+@app.middleware("http")
+async def protect_admin_write_endpoints(request: Request, call_next):
+    is_protected_post = request.method == "POST" and (
+        request.url.path.startswith("/api/gcs/ports/")
+        or request.url.path == "/api/gcs/groups"
+        or request.url.path == "/api/admin/users"
+    )
+    is_protected_delete = request.method == "DELETE" and (
+        request.url.path.startswith("/api/admin/users/")
+    )
+    if is_protected_post or is_protected_delete:
+        token = request.headers.get("X-Admin-Token", "")
+        if not token or token not in ACTIVE_ADMIN_TOKENS:
+            return JSONResponse(status_code=403, content={"detail": "관리자 권한이 필요합니다."})
+    return await call_next(request)
+
 class ParamUpdateReq(BaseModel):
     param_id: str
     value: float
@@ -1515,6 +1569,236 @@ def save_simulated_flight_log(req: SaveSimLogReq):
         flight_mode=resolved_mode
     )
     return {"status": "saved", "filename": base_name, "meta": updated_meta}
+
+import sqlite3
+import hashlib
+
+USER_DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "gcs_users.db")
+ACTIVE_USER_SESSIONS: Dict[str, Dict[str, Any]] = {}
+
+def _hash_pw(raw_pw: str) -> str:
+    return hashlib.sha256(raw_pw.strip().encode("utf-8")).hexdigest()
+
+def _init_user_db():
+    now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    with sqlite3.connect(USER_DB_PATH) as conn:
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS gcs_members (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                role TEXT NOT NULL,
+                name TEXT NOT NULL,
+                email TEXT UNIQUE NOT NULL,
+                password_hash TEXT NOT NULL,
+                phone TEXT NOT NULL,
+                airfield TEXT DEFAULT 'NONE',
+                created_at TEXT NOT NULL
+            )
+        """)
+        # 기본 관리자 계정(정순환) 자동 등록 및 최신화
+        conn.execute("""
+            INSERT INTO gcs_members (role, name, email, password_hash, phone, airfield, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(email) DO UPDATE SET
+                role = excluded.role,
+                name = excluded.name,
+                password_hash = excluded.password_hash,
+                phone = excluded.phone
+        """, ("ADMIN", "정순환", "sfjun@naver.com", _hash_pw("12563"), "010-2365-2750", "ALL", now_str))
+        conn.commit()
+
+_init_user_db()
+
+class MemberRegisterReq(BaseModel):
+    role: str = "USER"
+    name: str
+    email: str
+    password: str
+    phone: str
+    airfield: str = "NONE"
+
+class MemberLoginReq(BaseModel):
+    identifier: str
+    password: str
+
+class MemberResetPwReq(BaseModel):
+    name: str
+    email: str
+    phone: str
+    new_password: str
+
+class AdminMemberUpsertReq(BaseModel):
+    member_id: Optional[int] = None
+    role: str = "USER"
+    name: str
+    email: str
+    password: str = ""
+    phone: str
+    airfield: str = "NONE"
+
+@app.post("/api/auth/register")
+def register_member(req: MemberRegisterReq):
+    role = "INSTRUCTOR" if req.role.strip().upper() == "INSTRUCTOR" else "USER"
+    name = req.name.strip()
+    email = req.email.strip().lower()
+    phone = req.phone.strip()
+    pw = req.password.strip()
+    airfield = (req.airfield or "NONE").strip()
+
+    if not name or not email or not pw or not phone:
+        raise HTTPException(status_code=400, detail="이름, 이메일, 비밀번호, 전화번호를 모두 입력해 주세요.")
+
+    now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    try:
+        with sqlite3.connect(USER_DB_PATH) as conn:
+            conn.execute("""
+                INSERT INTO gcs_members (role, name, email, password_hash, phone, airfield, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+            """, (role, name, email, _hash_pw(pw), phone, airfield, now_str))
+            conn.commit()
+    except sqlite3.IntegrityError:
+        raise HTTPException(status_code=409, detail="이미 등록된 이메일입니다.")
+    return {"status": "ok"}
+
+@app.post("/api/auth/login")
+def login_member(req: MemberLoginReq):
+    ident = req.identifier.strip()
+    pw = req.password.strip()
+    if not ident or not pw:
+        raise HTTPException(status_code=400, detail="계정 정보와 비밀번호를 입력해 주세요.")
+
+    # 백업용 admin / 1234 마스터 접속
+    if ident.lower() in ("admin", "관리자") and secrets.compare_digest(pw, ADMIN_PASSWORD):
+        token = secrets.token_urlsafe(32)
+        ACTIVE_ADMIN_TOKENS.add(token)
+        user_info = {"id": 0, "role": "ADMIN", "name": "관리자", "email": "admin", "phone": "", "airfield": "ALL"}
+        ACTIVE_USER_SESSIONS[token] = user_info
+        return {"status": "ok", "token": token, "user": user_info}
+
+    pw_hash = _hash_pw(pw)
+    ident_digits = re.sub(r"[^0-9]", "", ident)
+    with sqlite3.connect(USER_DB_PATH) as conn:
+        conn.row_factory = sqlite3.Row
+        rows = conn.execute("""
+            SELECT * FROM gcs_members
+            WHERE password_hash = ?
+              AND (LOWER(email) = LOWER(?) OR name = ? OR REPLACE(phone, '-', '') = ?)
+        """, (pw_hash, ident, ident, ident_digits or ident)).fetchall()
+
+    if not rows:
+        raise HTTPException(status_code=401, detail="일치하는 회원 정보가 없거나 비밀번호가 틀렸습니다.")
+
+    member = dict(rows[0])
+    token = secrets.token_urlsafe(32)
+    if member["role"] == "ADMIN":
+        ACTIVE_ADMIN_TOKENS.add(token)
+    user_info = {
+        "id": member["id"],
+        "role": member["role"],
+        "name": member["name"],
+        "email": member["email"],
+        "phone": member["phone"],
+        "airfield": member["airfield"]
+    }
+    ACTIVE_USER_SESSIONS[token] = user_info
+    return {"status": "ok", "token": token, "user": user_info}
+
+@app.post("/api/auth/reset-password")
+def reset_member_password(req: MemberResetPwReq):
+    name = req.name.strip()
+    email = req.email.strip().lower()
+    phone_digits = re.sub(r"[^0-9]", "", req.phone.strip())
+    new_pw = req.new_password.strip()
+
+    if not name or not email or not phone_digits or not new_pw:
+        raise HTTPException(status_code=400, detail="이름, 이메일, 전화번호, 새 비밀번호를 모두 입력해 주세요.")
+
+    with sqlite3.connect(USER_DB_PATH) as conn:
+        conn.row_factory = sqlite3.Row
+        row = conn.execute("""
+            SELECT id FROM gcs_members
+            WHERE name = ? AND LOWER(email) = ? AND REPLACE(phone, '-', '') = ?
+        """, (name, email, phone_digits)).fetchone()
+
+        if not row:
+            raise HTTPException(status_code=404, detail="이름, 이메일, 전화번호가 모두 일치하는 회원이 없습니다.")
+
+        conn.execute("UPDATE gcs_members SET password_hash = ? WHERE id = ?", (_hash_pw(new_pw), row["id"]))
+        conn.commit()
+    return {"status": "ok"}
+
+@app.post("/api/auth/logout")
+def logout_member(x_admin_token: str = Header(default="")):
+    ACTIVE_ADMIN_TOKENS.discard(x_admin_token)
+    ACTIVE_USER_SESSIONS.pop(x_admin_token, None)
+    return {"status": "ok"}
+
+@app.get("/api/auth/me")
+def get_current_member(x_admin_token: str = Header(default="")):
+    user = ACTIVE_USER_SESSIONS.get(x_admin_token)
+    if not user:
+        return {"logged_in": False, "user": None}
+    return {"logged_in": True, "user": user}
+
+@app.get("/api/admin/users")
+def list_gcs_members(role: str = ""):
+    with sqlite3.connect(USER_DB_PATH) as conn:
+        conn.row_factory = sqlite3.Row
+        if role and role != "ALL":
+            rows = conn.execute(
+                "SELECT id, role, name, email, phone, airfield, created_at FROM gcs_members WHERE role = ? ORDER BY id DESC",
+                (role.upper(),)
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                "SELECT id, role, name, email, phone, airfield, created_at FROM gcs_members ORDER BY id DESC"
+            ).fetchall()
+        return {"users": [dict(r) for r in rows]}
+
+@app.post("/api/admin/users")
+def admin_upsert_member(req: AdminMemberUpsertReq):
+    role = req.role.strip().upper()
+    if role not in ("USER", "INSTRUCTOR", "ADMIN"):
+        role = "USER"
+    name = req.name.strip()
+    email = req.email.strip().lower()
+    phone = req.phone.strip()
+    airfield = (req.airfield or "NONE").strip()
+    pw = req.password.strip()
+
+    if not name or not email or not phone:
+        raise HTTPException(status_code=400, detail="이름, 이메일, 전화번호는 필수 입력 항목입니다.")
+
+    now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    with sqlite3.connect(USER_DB_PATH) as conn:
+        if req.member_id:
+            if pw:
+                conn.execute("""
+                    UPDATE gcs_members SET role=?, name=?, email=?, password_hash=?, phone=?, airfield=? WHERE id=?
+                """, (role, name, email, _hash_pw(pw), phone, airfield, req.member_id))
+            else:
+                conn.execute("""
+                    UPDATE gcs_members SET role=?, name=?, email=?, phone=?, airfield=? WHERE id=?
+                """, (role, name, email, phone, airfield, req.member_id))
+        else:
+            if not pw:
+                raise HTTPException(status_code=400, detail="신규 등록 시 비밀번호를 입력해 주세요.")
+            try:
+                conn.execute("""
+                    INSERT INTO gcs_members (role, name, email, password_hash, phone, airfield, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                """, (role, name, email, _hash_pw(pw), phone, airfield, now_str))
+            except sqlite3.IntegrityError:
+                raise HTTPException(status_code=409, detail="이미 등록된 이메일입니다.")
+        conn.commit()
+    return {"status": "ok"}
+
+@app.delete("/api/admin/users/{member_id}")
+def admin_delete_member(member_id: int):
+    with sqlite3.connect(USER_DB_PATH) as conn:
+        conn.execute("DELETE FROM gcs_members WHERE id = ?", (member_id,))
+        conn.commit()
+    return {"status": "deleted", "id": member_id}
+
 
 
 if __name__ == "__main__":

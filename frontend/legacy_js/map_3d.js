@@ -536,6 +536,19 @@ document.addEventListener("mousemove", function (e) {
 }, { passive: true });
 
 window.triggerGcsCommand = function (numLon, numLat, actionType) {
+    const isAdmin = Boolean(window.GCS_AUTH && window.GCS_AUTH.isAdmin());
+    const isTourAllowed = (actionType === "newport" && window._isTourFreeCameraMode === true);
+    
+    if (!isAdmin && !isTourAllowed) {
+        alert("⚠️ 관리자 권한이 필요합니다.");
+        return;
+    }
+    
+    if (actionType !== "newport" && window.GCS_AUTH && !window.GCS_AUTH.isAdmin()) {
+        alert("⚠️ 관리자 권한이 필요합니다.");
+        return;
+    }
+
     if (typeof ws3d === "undefined" || !ws3d || !ws3d.viewer) return;
     var mainViewer = ws3d.viewer;
     var scene = mainViewer.scene;
@@ -916,93 +929,112 @@ window.triggerGcsCommand = function (numLon, numLat, actionType) {
             }
         }, Cesium.ScreenSpaceEventType.LEFT_CLICK);
 
-        // 우클릭: 컨텍스트 메뉴 (홈/경유지/목적지)
+        // 우클릭: 컨텍스트 메뉴 (홈 / 새포트 / 경유지 / 목적지 / 비행옵션)
         handler.setInputAction(function (rightClickEvent) {
-            if (!rightClickEvent.position) return;
+            if (!rightClickEvent || !rightClickEvent.position) return;
             var contextMousePosition = rightClickEvent.position;
             var ctxMenu = document.getElementById("gcs_context_menu");
             if (!ctxMenu) return;
 
             var pickedFeature = scene.pick(contextMousePosition);
-            var isTargetIsBuilding = Cesium.defined(pickedFeature) && pickedFeature.primitive && !(pickedFeature.primitive instanceof Cesium.Globe);
-            var canvasRect = scene.canvas.getBoundingClientRect();
+            var isBuildingTarget = Cesium.defined(pickedFeature) &&
+                pickedFeature.primitive &&
+                !(pickedFeature.primitive instanceof Cesium.Globe) &&
+                window.GcsApp.state.isRightClickOnBuilding === true &&
+                window.GcsApp.state.lastRightClickRoofHeight > 0;
 
-            if (isTargetIsBuilding) {
-                if (window.GcsApp.state.isRightClickOnBuilding !== true || pickedFeature !== window.GcsApp.state.gcsSelectedFeature) {
-                    ctxMenu.style.display = "none";
-                    return;
-                }
+            var targetLon = 0;
+            var targetLat = 0;
 
-                ctxMenu.style.position = "fixed";
-                ctxMenu.style.left = (canvasRect.left + contextMousePosition.x) + "px";
-                ctxMenu.style.top = (canvasRect.top + contextMousePosition.y) + "px";
-                ctxMenu.style.display = "block";
-                ctxMenu.style.zIndex = "999999";
-
-                var menuItems = ctxMenu.children;
-                for (var i = 0; i < menuItems.length; i++) {
-                    let item = menuItems[i];
-                    item.style.cursor = "pointer";
-                    var text = item.textContent || "";
-                    if (text.includes("홈") || i === 0) {
-                        item.onclick = function (e) {
-                            e.stopPropagation();
-                            window.triggerGcsCommand(window.GcsApp.state.lastRightClickRoofLon, window.GcsApp.state.lastRightClickRoofLat, "home");
-                            resetGcsSelectedFeatureColor(); ctxMenu.style.display = "none";
-                            scene.frameState.requiresRender = true; scene.requestRender();
-                        };
-                    } else if (text.includes("경유지") || i === 1) {
-                        item.onclick = function (e) {
-                            e.stopPropagation();
-                            window.triggerGcsCommand(window.GcsApp.state.lastRightClickRoofLon, window.GcsApp.state.lastRightClickRoofLat, "waypoint");
-                            resetGcsSelectedFeatureColor(); ctxMenu.style.display = "none";
-                            scene.frameState.requiresRender = true; scene.requestRender();
-                        };
-                    } else if (text.includes("목적지") || text.includes("Destination") || i === 2) {
-                        item.onclick = function (e) {
-                            e.stopPropagation();
-                            window.triggerGcsCommand(window.GcsApp.state.lastRightClickRoofLon, window.GcsApp.state.lastRightClickRoofLat, "destination");
-                            resetGcsSelectedFeatureColor(); ctxMenu.style.display = "none";
-                            scene.frameState.requiresRender = true; scene.requestRender();
-                        };
-                    }
-                }
-                scene.requestRender();
+            if (isBuildingTarget) {
+                targetLon = window.GcsApp.state.lastRightClickRoofLon;
+                targetLat = window.GcsApp.state.lastRightClickRoofLat;
             } else {
-                var pickedCartesian = scene.pickPosition(contextMousePosition);
-                if (!Cesium.defined(pickedCartesian)) pickedCartesian = scene.camera.pickEllipsoid(contextMousePosition, scene.globe.ellipsoid);
-                if (Cesium.defined(pickedCartesian)) {
-                    var cartographic = Cesium.Cartographic.fromCartesian(pickedCartesian);
-                    var rawLon = Cesium.Math.toDegrees(cartographic.longitude);
-                    var rawLat = Cesium.Math.toDegrees(cartographic.latitude);
-                    if (!isNaN(rawLon) && !isNaN(rawLat) && rawLon !== 0 && rawLat !== 0) {
-                        window.GcsApp.state.lastRightClickLon = rawLon;
-                        window.GcsApp.state.lastRightClickLat = rawLat;
-                        window.GcsApp.state.isRightClickOnBuilding = false;
-                        window.GcsApp.state.lastRightClickRoofHeight = 0;
-
-                        ctxMenu.style.position = "fixed";
-                        ctxMenu.style.left = (canvasRect.left + contextMousePosition.x) + "px";
-                        ctxMenu.style.top = (canvasRect.top + contextMousePosition.y) + "px";
-                        ctxMenu.style.display = "block";
-                        ctxMenu.style.zIndex = "999999";
-
-                        var menuItems = ctxMenu.children;
-                        for (var i = 0; i < menuItems.length; i++) {
-                            let item = menuItems[i];
-                            var text = item.textContent || "";
-                            if (text.includes("홈") || i === 0) {
-                                item.onclick = function (e) { e.stopPropagation(); window.triggerGcsCommand(window.GcsApp.state.lastRightClickLon, window.GcsApp.state.lastRightClickLat, "home"); ctxMenu.style.display = "none"; };
-                            } else if (text.includes("경유지") || i === 1) {
-                                item.onclick = function (e) { e.stopPropagation(); window.triggerGcsCommand(window.GcsApp.state.lastRightClickLon, window.GcsApp.state.lastRightClickLat, "waypoint"); ctxMenu.style.display = "none"; };
-                            } else if (text.includes("목적지") || i === 2) {
-                                item.onclick = function (e) { e.stopPropagation(); window.triggerGcsCommand(window.GcsApp.state.lastRightClickLon, window.GcsApp.state.lastRightClickLat, "destination"); ctxMenu.style.display = "none"; };
-                            }
-                        }
-                        scene.requestRender();
-                    }
+                var ray = scene.camera.getPickRay(contextMousePosition);
+                var pickedCartesian = ray ? scene.globe.pick(ray, scene) : undefined;
+                if (!Cesium.defined(pickedCartesian)) {
+                    pickedCartesian = scene.pickPosition(contextMousePosition);
                 }
+                if (!Cesium.defined(pickedCartesian)) {
+                    pickedCartesian = scene.camera.pickEllipsoid(contextMousePosition, scene.globe.ellipsoid);
+                }
+                if (!Cesium.defined(pickedCartesian)) return;
+
+                var cartographic = Cesium.Cartographic.fromCartesian(pickedCartesian);
+                targetLon = Cesium.Math.toDegrees(cartographic.longitude);
+                targetLat = Cesium.Math.toDegrees(cartographic.latitude);
+                if (isNaN(targetLon) || isNaN(targetLat) || targetLon === 0 || targetLat === 0) return;
+
+                window.GcsApp.state.lastRightClickLon = targetLon;
+                window.GcsApp.state.lastRightClickLat = targetLat;
+                window.GcsApp.state.isRightClickOnBuilding = false;
+                window.GcsApp.state.lastRightClickRoofHeight = 0;
             }
+
+            var canvasRect = scene.canvas.getBoundingClientRect();
+            ctxMenu.style.position = "fixed";
+            ctxMenu.style.display = "block";
+            ctxMenu.style.zIndex = "999999";
+
+            var menuW = ctxMenu.offsetWidth || 165;
+            var menuH = ctxMenu.offsetHeight || 195;
+            var rawLeft = canvasRect.left + contextMousePosition.x;
+            var rawTop = canvasRect.top + contextMousePosition.y;
+            ctxMenu.style.left = Math.min(window.innerWidth - menuW - 8, Math.max(8, rawLeft)) + "px";
+            ctxMenu.style.top = Math.min(window.innerHeight - menuH - 8, Math.max(52, rawTop)) + "px";
+
+            var finishCtxAction = function () {
+                if (isBuildingTarget) resetGcsSelectedFeatureColor();
+                ctxMenu.style.display = "none";
+                scene.frameState.requiresRender = true;
+                scene.requestRender();
+            };
+
+            var homeItem = document.getElementById("ctx_menu_home");
+            var portItem = document.getElementById("ctx_menu_port");
+            var wpItem = document.getElementById("ctx_menu_wp");
+            var destItem = document.getElementById("ctx_menu_dest");
+            var optItem = document.getElementById("ctx_menu_flight_opt");
+
+            if (homeItem) {
+                homeItem.onclick = function (e) {
+                    e.stopPropagation();
+                    window.triggerGcsCommand(targetLon, targetLat, "home");
+                    finishCtxAction();
+                };
+            }
+            if (portItem) {
+                portItem.onclick = function (e) {
+                    e.stopPropagation();
+                    window.triggerGcsCommand(targetLon, targetLat, "newport");
+                    finishCtxAction();
+                };
+            }
+            if (wpItem) {
+                wpItem.onclick = function (e) {
+                    e.stopPropagation();
+                    window.triggerGcsCommand(targetLon, targetLat, "waypoint");
+                    finishCtxAction();
+                };
+            }
+            if (destItem) {
+                destItem.onclick = function (e) {
+                    e.stopPropagation();
+                    window.triggerGcsCommand(targetLon, targetLat, "destination");
+                    finishCtxAction();
+                };
+            }
+            if (optItem) {
+                optItem.onclick = function (e) {
+                    e.stopPropagation();
+                    finishCtxAction();
+                    if (typeof window.openGcsFlightOptionsModal === "function") {
+                        window.openGcsFlightOptionsModal(e);
+                    }
+                };
+            }
+
+            scene.requestRender();
         }, Cesium.ScreenSpaceEventType.RIGHT_CLICK);
 
         scene.canvas.addEventListener("mousedown", function (e) {
@@ -5915,51 +5947,6 @@ window.updateSitlToggleButtonsUI = function () {
 })();
 
 
-
-// map_3d.js 우클릭 메뉴 바인딩 부분 (건물 위 & 일반 지면 공통 적용)
-var bindContextMenuItems = function (targetLon, targetLat, isBuilding) {
-    var menuItems = ctxMenu.children;
-    for (var i = 0; i < menuItems.length; i++) {
-        let item = menuItems[i];
-        item.style.cursor = "pointer";
-        var text = item.textContent || "";
-
-        if (text.indexOf("홈") !== -1) {
-            item.onclick = function (e) {
-                e.stopPropagation();
-                window.triggerGcsCommand(targetLon, targetLat, "home");
-                if (isBuilding) resetGcsSelectedFeatureColor();
-                ctxMenu.style.display = "none";
-                scene.requestRender();
-            };
-        } else if (text.indexOf("새포트") !== -1 || text.indexOf("포트") !== -1) {
-            item.onclick = function (e) {
-                e.stopPropagation();
-                window.triggerGcsCommand(targetLon, targetLat, "newport");
-                if (isBuilding) resetGcsSelectedFeatureColor();
-                ctxMenu.style.display = "none";
-                scene.requestRender();
-            };
-        } else if (text.indexOf("경유지") !== -1) {
-            item.onclick = function (e) {
-                e.stopPropagation();
-                window.triggerGcsCommand(targetLon, targetLat, "waypoint");
-                if (isBuilding) resetGcsSelectedFeatureColor();
-                ctxMenu.style.display = "none";
-                scene.requestRender();
-            };
-        } else if (text.indexOf("목적지") !== -1 || text.indexOf("Destination") !== -1) {
-            item.onclick = function (e) {
-                e.stopPropagation();
-                window.triggerGcsCommand(targetLon, targetLat, "destination");
-                if (isBuilding) resetGcsSelectedFeatureColor();
-                ctxMenu.style.display = "none";
-                scene.requestRender();
-            };
-        }
-    }
-};
-
 // =========================================================================
 // 카메라 자유 휠 줌(반경 제한 해제) + 더블클릭 시 홈카드/라인카드 설정 위치 복귀
 // =========================================================================
@@ -6035,7 +6022,9 @@ window.initPortCameraBoundsAndZoomLimit = function () {
             viewer.scene.requestRender();
         };
 
+
         mapHost.addEventListener("wheel", handleFreeWheelZoom, { passive: false, capture: true });
+        
         if (viewer.scene && viewer.scene.canvas && viewer.scene.canvas !== mapHost) {
             viewer.scene.canvas.addEventListener("wheel", handleFreeWheelZoom, { passive: false, capture: true });
         }

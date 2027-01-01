@@ -10,6 +10,41 @@
     let currentWindFromDeg = null; // 기상청 기준 '바람이 불어오는 방위각(0~360)'
     let weatherMoveDebounceTimer = null;
 
+    // ▼ 바로 이 위치에 추가하세요!
+    let lastWeatherSuccessAt = null; // 마지막 정상 수신 시각(ms)
+    let isWeatherFetchFailed = false;
+
+    // 경과 시간 자동 계산 및 실패 상태 표시 추가
+    function formatRelativeTime(timestampMs) {
+        if (!timestampMs) return '대기중';
+        const diffSec = Math.max(0, Math.floor((Date.now() - timestampMs) / 1000));
+        if (diffSec < 60) return '방금 전';
+        const diffMin = Math.floor(diffSec / 60);
+        if (diffMin < 60) return `${diffMin}분 전`;
+        const diffHour = Math.floor(diffMin / 60);
+        if (diffHour < 24) return `${diffHour}시간 전`;
+        const diffDay = Math.floor(diffHour / 24);
+        return `${diffDay}일 전`;
+    }
+
+    function updateWeatherAgeLabel() {
+        const updatedEl = document.getElementById('w-updated');
+        if (!updatedEl) return;
+
+        if (isWeatherFetchFailed) {
+            updatedEl.textContent = lastWeatherSuccessAt
+                ? `연결실패 (${formatRelativeTime(lastWeatherSuccessAt)})`
+                : '연결실패';
+            updatedEl.style.color = '#f87171';
+            return;
+        }
+
+        updatedEl.textContent = formatRelativeTime(lastWeatherSuccessAt);
+        const elapsedMin = lastWeatherSuccessAt ? Math.floor((Date.now() - lastWeatherSuccessAt) / 60000) : 0;
+        updatedEl.style.color = (elapsedMin >= 30) ? '#facc15' : '#94a3b8';
+    }
+    // ▲ 여기까지 추가
+
     function getDirectionText(degree) {
         if (degree === null || degree === undefined) return '';
         const directions = ['북', '북동', '동', '남동', '남', '남서', '서', '북서', '북'];
@@ -255,12 +290,131 @@
         setInterval(updateRelativeWindGauge, 200);
     }
 
-    window.fetchWeatherData = function (lat, lon) {
-        return fetchWeatherData(lat, lon, true);
-    };
+    function renderWeatherFallback(statusText) {
+      isWeatherFetchFailed = true;
+      updateWeatherAgeLabel();
+
+      // 한 번도 수신된 적이 없을 때만 '--'로 초기화 (기존 관측값이 있으면 유지하되 '연결실패 (2시간 전)' 표시)
+      if (!lastWeatherSuccessAt) {
+          const speedEl = document.getElementById('w-speed');
+          const dirEl = document.getElementById('w-dir');
+          const condEl = document.getElementById('w-cond');
+          const relBadgeEl = document.getElementById('w-rel-wind');
+
+          if (speedEl) speedEl.innerText = '-- m/s';
+          if (dirEl) dirEl.innerText = '--°';
+          if (condEl) condEl.innerText = statusText || '관측불가';
+          if (relBadgeEl) {
+              relBadgeEl.textContent = '수신대기';
+              relBadgeEl.style.color = '#94a3b8';
+              relBadgeEl.style.background = 'rgba(148, 163, 184, 0.16)';
+          }
+      }
+    }
+
+    async function fetchWeatherData(lat, lon, force = false) {
+        let targetLat = parseFloat(lat);
+        let targetLon = parseFloat(lon);
+
+        if (isNaN(targetLat) || isNaN(targetLon)) {
+            const cur = getCurrentMapOrPortCoords();
+            targetLat = cur.lat;
+            targetLon = cur.lon;
+        }
+
+        lastWeatherLat = targetLat;
+        lastWeatherLon = targetLon;
+
+        if (!force && lastFetchedLat !== null && lastFetchedLon !== null) {
+            const distM = Math.hypot((targetLon - lastFetchedLon) * 88000, (targetLat - lastFetchedLat) * 111320);
+            if (distM < 500) return;
+        }
+
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 8000);
+
+        try {
+            const response = await fetch(`/api/weather?lat=${targetLat.toFixed(6)}&lon=${targetLon.toFixed(6)}`, {
+                signal: controller.signal
+            });
+            clearTimeout(timeoutId);
+
+            if (!response.ok) throw new Error(`HTTP_${response.status}`);
+            const data = await response.json();
+
+            // -90 이하 이상치가 화면에 찍히지 않도록 차단
+            const rawWind = Number(data.wind_speed);
+            const rawDir = Number(data.wind_direction);
+            const isValidWind = (data.wind_speed !== null && data.wind_speed !== undefined && !isNaN(rawWind) && rawWind > -90 && rawWind < 200);
+            const isValidDir = (data.wind_direction !== null && data.wind_direction !== undefined && !isNaN(rawDir) && rawDir >= 0 && rawDir <= 360);
+
+            if (!isValidWind && data.weather_code == null && data.temperature == null) {
+                lastFetchedLat = null;
+                lastFetchedLon = null;
+                renderWeatherFallback('관측실패 ⚠️');
+                return;
+            }
+
+            // 모든 외부 기상 프로바이더가 실패한 경우 폴백 처리
+            const hasAnyValidMetric = (data.wind_speed != null || data.weather_code != null || data.temperature != null);
+            if (!hasAnyValidMetric) {
+                lastFetchedLat = null;
+                lastFetchedLon = null;
+                renderWeatherFallback('관측실패 ⚠️');
+                return;
+            }
+
+            // 성공 시에만 좌표 캐시 확정
+            lastFetchedLat = targetLat;
+            lastFetchedLon = targetLon;
+            lastWeatherSuccessAt = Date.now();
+            isWeatherFetchFailed = false;
+            updateWeatherAgeLabel();
+
+
+            const speedEl = document.getElementById('w-speed');
+            const dirEl = document.getElementById('w-dir');
+            const condEl = document.getElementById('w-cond');
+            const overlayEl = document.getElementById('gcs_map_weather_overlay');
+
+            const windVal = Number(data.wind_speed);
+            if (speedEl) {
+                speedEl.innerText = (!isNaN(windVal) && data.wind_speed !== null) ? `${windVal.toFixed(1)} m/s` : '-- m/s';
+            }
+
+            if (data.wind_direction !== null && data.wind_direction !== undefined && !isNaN(Number(data.wind_direction))) {
+                currentWindFromDeg = parseFloat(data.wind_direction);
+                if (dirEl) dirEl.innerText = `${Math.round(currentWindFromDeg)}°(${getDirectionText(currentWindFromDeg)})`;
+                updateRelativeWindGauge();
+            } else if (dirEl) {
+                dirEl.innerText = '--°';
+            }
+
+            if (condEl) {
+                condEl.innerText = getWeatherConditionText(data.weather_code, data.precipitation_type);
+            }
+
+            // 백엔드 risk(HIGH/CAUTION/NORMAL)에 따른 오버레이 테두리 및 툴팁 경고 표시
+            if (overlayEl && data.risk) {
+                const lvl = data.risk.level;
+                overlayEl.style.borderColor = (lvl === 'HIGH') ? '#ef4444' : (lvl === 'CAUTION' ? '#f59e0b' : 'rgba(56, 189, 248, 0.35)');
+                overlayEl.title = `[운용판단: ${lvl}] ${data.risk.action || ''}`;
+            }
+        } catch (error) {
+            clearTimeout(timeoutId);
+            // 실패 시 캐시를 비워 다음 이동/새로고침 때 즉시 재시도하도록 허용
+            lastFetchedLat = null;
+            lastFetchedLon = null;
+            const isTimeout = (error && error.name === 'AbortError');
+            renderWeatherFallback(isTimeout ? '응답지연 ⏳' : '오프라인 ⚠️');
+        }
+    }
+
+
     document.addEventListener("DOMContentLoaded", () => {
         bindWeatherLocationSync();
         fetchWeatherData(undefined, undefined, true);
         setInterval(() => fetchWeatherData(undefined, undefined, true), 600000);
+        setInterval(updateWeatherAgeLabel, 30000); // 30초마다 '10분 전', '2시간 전' 자동 갱신
     });
 })();

@@ -18,173 +18,8 @@
         'FENCE_ENABLE', 'FENCE_ALT_MAX', 'FENCE_RADIUS', 'BATT_CRT_VOLT', 'LAND_SPEED', 'RTL_ALT_FINAL'
     ];
 
-    // // 1. 관제 화면 우측 상단에 내장 3D SITL 전용 컨트롤 패널 자동 삽입 (2탭 구조)
-    // // 1. 관제 화면 우측 상단에 내장 3D SITL 전용 컨트롤 패널 자동 삽입 (2탭 구조)
-    // function injectSitlControlPanel() {
-    //     if (document.getElementById('sv-3d-sitl-panel')) return;
-
-    //     const mapContainer = document.getElementById('vmap') || document.body;
-    //     if (mapContainer !== document.body && getComputedStyle(mapContainer).position === 'static') {
-    //         mapContainer.style.position = 'relative';
-    //     }
-
-    //     const panel = document.createElement('div');
-    //     panel.id = 'sv-3d-sitl-panel';
-    //     panel.style.cssText = [
-    //         'position:absolute', 'right:16px', 'top:48px', 'z-index:1005',
-    //         'width:325px', 'background:rgba(15, 23, 42, 0.93)',
-    //         'backdrop-filter:blur(6px)',
-    //         'border:1px solid rgba(56, 189, 248, 0.75)', 'border-radius:8px',
-    //         'padding:10px 12px', 'color:#f1f5f9',
-    //         'box-shadow:0 8px 24px rgba(0,0,0,0.65)',
-    //         'font-family:"Malgun Gothic", sans-serif', 'font-size:11.5px',
-    //         'transition:transform 0.28s ease'
-    //     ].join(';');
-
-    //     panel.innerHTML = `
-    //         <!-- 우측 SITL 패널 서랍식 열기/닫기 손잡이 버튼 -->
-    //         <button type="button" id="sitl-panel-drawer-handle" onclick="window.sitl3dToggleRightPanel()" title="3D SITL 패널 접기/펼치기"
-    //                 style="position:absolute; left:-22px; top:50%; transform:translateY(-50%); width:22px; height:56px; background:rgba(15,23,42,0.95); color:#38bdf8; border:1px solid rgba(56,189,248,0.75); border-right:none; border-radius:8px 0 0 8px; cursor:pointer; font-size:11px; font-weight:900; display:flex; align-items:center; justify-content:center; box-shadow:-4px 0 12px rgba(0,0,0,0.5); padding:0; margin:0;">
-    //             ▶
-    //         </button>
-    //         <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid rgba(51,65,85,0.8); padding-bottom:6px; margin-bottom:7px;">
-    //             <span style="font-weight:800; color:#38bdf8; font-size:12px;">🌐 3D SITL 파라미터 튜닝 & 비행</span>
-    //             <span id="sitl-3d-badge" style="font-size:10.5px; color:#94a3b8; font-weight:700;">⚪ 대기</span>
-    //         </div>
-
-    //         <!-- 선택 경로 한 줄 스위처 (방안 B <-> 방안 A 즉시 전환, 실행은 우측 [3D 자율비행 실행]과 연동) -->
-    //         <div style="display:flex; justify-content:space-between; align-items:center; background:rgba(15,23,42,0.95); border:1px solid #334155; border-radius:5px; padding:4px 7px; margin-bottom:7px; font-size:10.5px; gap:4px;">
-    //             <span style="color:#94a3b8; font-weight:700; white-space:nowrap;">🧭 선택경로</span>
-    //             <div style="display:flex; gap:4px; flex:1; justify-content:flex-end;">
-    //                 <button type="button" id="sitl-route-btn-B" onclick="window.sitl3dSelectOptRoute('PLAN_B')"
-    //                         style="background:#059669; color:#fff; border:1px solid #34d399; border-radius:4px; padding:3px 7px; font-size:10px; font-weight:700; cursor:pointer; white-space:nowrap;">
-    //                     🛡️ 방안 B (150m)
-    //                 </button>
-    //                 <button type="button" id="sitl-route-btn-A" onclick="window.sitl3dSelectOptRoute('PLAN_A')"
-    //                         style="background:#1e293b; color:#94a3b8; border:1px solid #334155; border-radius:4px; padding:3px 7px; font-size:10px; font-weight:700; cursor:pointer; white-space:nowrap;">
-    //                     🚀 방안 A (고고도)
-    //                 </button>
-    //             </div>
-    //         </div>
-
-    //         <!-- 실시간 텔레메트리 요약 바 (4칸 고정 그리드) -->
-    //         <div style="background:rgba(2,6,23,0.9); border:1px solid #1e293b; border-radius:5px; padding:6px 6px; margin-bottom:7px; font-family:Consolas,monospace; display:grid; grid-template-columns:0.9fr 0.95fr 1.35fr 0.8fr; gap:4px; text-align:center;">
-    //             <div style="background:#0f172a; border-radius:4px; padding:3px 3px;">
-    //                 <div style="font-size:9px; color:#94a3b8; margin-bottom:2px;">비행 모드</div>
-    //                 <div id="sitl-m-mode" style="font-size:10.5px; font-weight:800; color:#facc15; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">STANDBY</div>
-    //             </div>
-    //             <div style="background:#0f172a; border-radius:4px; padding:3px 3px;">
-    //                 <div style="font-size:9px; color:#94a3b8; margin-bottom:2px;">현재 속도</div>
-    //                 <div id="sitl-m-speed" style="font-size:10.5px; font-weight:800; color:#00ffcc; white-space:nowrap;">0.0 m/s</div>
-    //             </div>
-    //             <div style="background:#0f172a; border-radius:4px; padding:3px 3px;">
-    //                 <div style="font-size:9px; color:#94a3b8; margin-bottom:2px;">고도 (해발/상대)</div>
-    //                 <div id="sitl-m-alt" style="font-size:10.5px; font-weight:800; color:#34d399; white-space:nowrap;">0.0m (+0.0m)</div>
-    //             </div>
-    //             <div style="background:#0f172a; border-radius:4px; padding:3px 3px;">
-    //                 <div style="font-size:9px; color:#94a3b8; margin-bottom:2px;">배터리</div>
-    //                 <div id="sitl-m-volt" style="font-size:10.5px; font-weight:800; color:#38bdf8; white-space:nowrap;">16.8V</div>
-    //             </div>
-    //         </div>
-
-
-
-    //         <div style="background:rgba(2,6,23,0.78); border:1px solid #334155; border-radius:6px; padding:7px 8px; margin-bottom:7px;">
-    //             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; gap:4px;">
-    //                 <div style="display:flex; gap:4px;">
-    //                     <button type="button" id="sitl-tab-btn-flight" onclick="window.sitl3dSwitchTab('flight')"
-    //                             style="background:#0284c7; color:#fff; border:1px solid #38bdf8; border-radius:4px; padding:3px 7px; font-size:10.5px; font-weight:700; cursor:pointer;">
-    //                         🚀 비행·속도
-    //                     </button>
-    //                     <button type="button" id="sitl-tab-btn-safety" onclick="window.sitl3dSwitchTab('safety')"
-    //                             style="background:#1e293b; color:#94a3b8; border:1px solid #334155; border-radius:4px; padding:3px 7px; font-size:10.5px; font-weight:700; cursor:pointer;">
-    //                         🛡️ 안전·지오펜스
-    //                     </button>
-    //                 </div>
-    //                 <button type="button" onclick="window.sitl3dApplyInlineParams()"
-    //                         style="background:#2563eb; color:#fff; border:none; border-radius:4px; padding:3px 9px; font-size:10.5px; font-weight:700; cursor:pointer;">
-    //                     💾 적용
-    //                 </button>
-    //             </div>
-
-    //             <!-- TAB 1: 기존 6대 비행·속도 파라미터 -->
-    //             <div id="sitl-tab-pane-flight" style="display:grid; grid-template-columns:1fr 1fr; gap:5px; font-size:10.5px;">
-    //                 <label style="display:flex; justify-content:space-between; align-items:center; background:#0f172a; padding:3px 6px; border-radius:4px; border:1px solid #1e293b;">
-    //                     <span title="WPNAV_SPEED (cm/s)">순항속도</span>
-    //                     <input id="sitl-p-WPNAV_SPEED" type="number" step="100" value="500" style="width:54px; background:#020617; color:#38bdf8; border:1px solid #334155; border-radius:3px; text-align:right; font-family:Consolas,monospace; font-size:11px; padding:1px 3px;">
-    //                 </label>
-    //                 <label style="display:flex; justify-content:space-between; align-items:center; background:#0f172a; padding:3px 6px; border-radius:4px; border:1px solid #1e293b;">
-    //                     <span title="WPNAV_SPEED_UP (cm/s)">상승속도</span>
-    //                     <input id="sitl-p-WPNAV_SPEED_UP" type="number" step="50" value="250" style="width:54px; background:#020617; color:#38bdf8; border:1px solid #334155; border-radius:3px; text-align:right; font-family:Consolas,monospace; font-size:11px; padding:1px 3px;">
-    //                 </label>
-    //                 <label style="display:flex; justify-content:space-between; align-items:center; background:#0f172a; padding:3px 6px; border-radius:4px; border:1px solid #1e293b;">
-    //                     <span title="WPNAV_SPEED_DN (cm/s)">하강속도</span>
-    //                     <input id="sitl-p-WPNAV_SPEED_DN" type="number" step="50" value="150" style="width:54px; background:#020617; color:#38bdf8; border:1px solid #334155; border-radius:3px; text-align:right; font-family:Consolas,monospace; font-size:11px; padding:1px 3px;">
-    //                 </label>
-    //                 <label style="display:flex; justify-content:space-between; align-items:center; background:#0f172a; padding:3px 6px; border-radius:4px; border:1px solid #1e293b;">
-    //                     <span title="WPNAV_RADIUS (cm)">선회반경</span>
-    //                     <input id="sitl-p-WPNAV_RADIUS" type="number" step="100" value="200" style="width:54px; background:#020617; color:#38bdf8; border:1px solid #334155; border-radius:3px; text-align:right; font-family:Consolas,monospace; font-size:11px; padding:1px 3px;">
-    //                 </label>
-    //                 <label style="display:flex; justify-content:space-between; align-items:center; background:#0f172a; padding:3px 6px; border-radius:4px; border:1px solid #1e293b;">
-    //                     <span title="RTL_ALT (cm)">귀환고도</span>
-    //                     <input id="sitl-p-RTL_ALT" type="number" step="500" value="1500" style="width:54px; background:#020617; color:#facc15; border:1px solid #334155; border-radius:3px; text-align:right; font-family:Consolas,monospace; font-size:11px; padding:1px 3px;">
-    //                 </label>
-    //                 <label style="display:flex; justify-content:space-between; align-items:center; background:#0f172a; padding:3px 6px; border-radius:4px; border:1px solid #1e293b;">
-    //                     <span title="BATT_LOW_VOLT (V)">저전압(V)</span>
-    //                     <input id="sitl-p-BATT_LOW_VOLT" type="number" step="0.2" value="14.2" style="width:54px; background:#020617; color:#f87171; border:1px solid #334155; border-radius:3px; text-align:right; font-family:Consolas,monospace; font-size:11px; padding:1px 3px;">
-    //                 </label>
-    //             </div>
-
-    //             <!-- TAB 2: 신규 6대 안전·지오펜스·착륙 파라미터 -->
-    //             <!-- TAB 2: 신규 6대 안전·지오펜스·착륙 파라미터 -->
-    //             <div id="sitl-tab-pane-safety" style="display:none; grid-template-columns:1fr 1fr; gap:5px; font-size:10.5px;">
-    //                 <label style="display:flex; justify-content:space-between; align-items:center; background:#0f172a; padding:3px 6px; border-radius:4px; border:1px solid #1e293b;">
-    //                     <span title="FENCE_ENABLE (0:끔, 1:켬)">펜스활성</span>
-    //                     <select id="sitl-p-FENCE_ENABLE" style="width:62px; background:#020617; color:#34d399; border:1px solid #334155; border-radius:3px; font-family:Consolas,monospace; font-size:11px; padding:1px 2px;">
-    //                         <option value="1" selected>1 (ON)</option>
-    //                         <option value="0">0 (OFF)</option>
-    //                     </select>
-    //                 </label>
-    //                 <label style="display:flex; justify-content:space-between; align-items:center; background:#0f172a; padding:3px 6px; border-radius:4px; border:1px solid #1e293b;">
-    //                     <span title="FENCE_ALT_MAX (m)">최대고도</span>
-    //                     <input id="sitl-p-FENCE_ALT_MAX" type="number" step="10" value="150" style="width:54px; background:#020617; color:#f87171; border:1px solid #334155; border-radius:3px; text-align:right; font-family:Consolas,monospace; font-size:11px; padding:1px 3px;">
-    //                 </label>
-    //                 <label style="display:flex; justify-content:space-between; align-items:center; background:#0f172a; padding:3px 6px; border-radius:4px; border:1px solid #1e293b;">
-    //                     <span title="FENCE_RADIUS (m)">최대반경</span>
-    //                     <input id="sitl-p-FENCE_RADIUS" type="number" step="50" value="300" style="width:54px; background:#020617; color:#f87171; border:1px solid #334155; border-radius:3px; text-align:right; font-family:Consolas,monospace; font-size:11px; padding:1px 3px;">
-    //                 </label>
-    //                 <label style="display:flex; justify-content:space-between; align-items:center; background:#0f172a; padding:3px 6px; border-radius:4px; border:1px solid #1e293b;">
-    //                     <span title="BATT_CRT_VOLT (V)">긴급전압</span>
-    //                     <input id="sitl-p-BATT_CRT_VOLT" type="number" step="0.2" value="13.5" style="width:54px; background:#020617; color:#ef4444; border:1px solid #334155; border-radius:3px; text-align:right; font-family:Consolas,monospace; font-size:11px; padding:1px 3px;">
-    //                 </label>
-    //                 <label style="display:flex; justify-content:space-between; align-items:center; background:#0f172a; padding:3px 6px; border-radius:4px; border:1px solid #1e293b;">
-    //                     <span title="LAND_SPEED (cm/s)">접지속도</span>
-    //                     <input id="sitl-p-LAND_SPEED" type="number" step="10" value="50" style="width:54px; background:#020617; color:#38bdf8; border:1px solid #334155; border-radius:3px; text-align:right; font-family:Consolas,monospace; font-size:11px; padding:1px 3px;">
-    //                 </label>
-    //                 <label style="display:flex; justify-content:space-between; align-items:center; background:#0f172a; padding:3px 6px; border-radius:4px; border:1px solid #1e293b;">
-    //                     <span title="RTL_ALT_FINAL (cm)">귀환대기</span>
-    //                     <input id="sitl-p-RTL_ALT_FINAL" type="number" step="100" value="0" style="width:54px; background:#020617; color:#facc15; border:1px solid #334155; border-radius:3px; text-align:right; font-family:Consolas,monospace; font-size:11px; padding:1px 3px;">
-    //                 </label>
-    //                 <button type="button" onclick="window.sitl3dSendCmd('DRAIN_BATT')"
-    //                         style="grid-column:span 2; background:#7f1d1d; color:#fecaca; border:1px solid #ef4444; border-radius:4px; padding:4px 6px; font-size:10.5px; font-weight:700; cursor:pointer; margin-top:2px;">
-    //                     ⚡ 배터리 급방전 시뮬레이션 (저전압 페일세이프 테스트)
-    //                 </button>
-    //             </div>
-    //         </div>
-
-    //         <div style="display:grid; grid-template-columns:1fr 1fr; gap:5px; margin-bottom:5px;">
-    //             <button type="button" onclick="window.sitl3dConnectAndSync()" style="background:#0284c7; color:#fff; border:none; border-radius:4px; padding:5px 6px; font-size:11px; font-weight:700; cursor:pointer;">🔌 SITL 연결·동기화</button>
-    //             <button type="button" onclick="window.sitl3dRunIntegratedFlight()" style="background:#059669; color:#fff; border:none; border-radius:4px; padding:5px 6px; font-size:11px; font-weight:700; cursor:pointer;">🚀 3D 자율비행 실행</button>
-    //         </div>
-
-    //         <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:4px;">
-    //             <button type="button" onclick="window.sitl3dSendCmd('RTL')" style="background:#1e293b; color:#facc15; border:1px solid #334155; border-radius:4px; padding:4px 2px; font-size:10.5px; font-weight:700; cursor:pointer;">🏠 RTL 귀환</button>
-    //             <button type="button" onclick="window.sitl3dSendCmd('LAND')" style="background:#1e293b; color:#f87171; border:1px solid #334155; border-radius:4px; padding:4px 2px; font-size:10.5px; font-weight:700; cursor:pointer;">🛬 즉시 착륙</button>
-    //             <button type="button" onclick="window.sitl3dStopIntegratedFlight()" style="background:#1e293b; color:#94a3b8; border:1px solid #334155; border-radius:4px; padding:4px 2px; font-size:10.5px; cursor:pointer;">⏹ 초기화</button>
-    //         </div>
-    //     `;
-    //     mapContainer.appendChild(panel);
-    // }
+    // sitl_3d_bridge.js 상단 추가
+    window.GCS_DISABLE_GEOFENCE = true;
 
     window.isSitlRightPanelCollapsed = false;
 
@@ -261,7 +96,10 @@
             const pMap = data.parameters || {};
             SITL_INLINE_KEYS.forEach(k => {
                 const el = document.getElementById(`sitl-p-${k}`);
-                if (el && pMap[k] !== undefined) {
+                if (!el) return;
+                if (window.GCS_DISABLE_GEOFENCE && k === 'FENCE_ENABLE') {
+                    el.value = '0';
+                } else if (pMap[k] !== undefined) {
                     el.value = pMap[k];
                 }
             });
@@ -274,7 +112,13 @@
         for (const k of SITL_INLINE_KEYS) {
             const el = document.getElementById(`sitl-p-${k}`);
             if (!el) continue;
-            const val = parseFloat(el.value);
+
+            // 지오펜스 전체 차단 모드일 때 FENCE_ENABLE은 무조건 0(OFF)으로 고정
+            if (window.GCS_DISABLE_GEOFENCE && k === 'FENCE_ENABLE') {
+                el.value = '0';
+            }
+
+            const val = (window.GCS_DISABLE_GEOFENCE && k === 'FENCE_ENABLE') ? 0 : parseFloat(el.value);
             if (isNaN(val)) continue;
 
             const res = await fetch('/api/web/setup/parameters', {
@@ -287,6 +131,7 @@
                 if (window.svParams) window.svParams[k] = val;
             }
         }
+
         if (typeof window.svRenderIntegratedTree === 'function') {
             window.svRenderIntegratedTree();
         }
@@ -510,7 +355,14 @@
         }
 
         // 3) 지오펜스 3D 원통형 보호막 렌더링 (FENCE_ENABLE == 1)
-        const fenceEnable = Number(document.getElementById('sitl-p-FENCE_ENABLE')?.value || 0);
+        // const fenceEnable = Number(document.getElementById('sitl-p-FENCE_ENABLE')?.value || 0);
+        
+        // 3) 지오펜스 3D 원통형 보호막 렌더링 (GCS_DISABLE_GEOFENCE 시 완전 차단)
+        const fenceEnable = window.GCS_DISABLE_GEOFENCE
+            ? 0
+            : Number(document.getElementById('sitl-p-FENCE_ENABLE')?.value || 0);
+        
+        
         const fenceAltMax = Number(document.getElementById('sitl-p-FENCE_ALT_MAX')?.value || 150);
         const fenceRadius = Number(document.getElementById('sitl-p-FENCE_RADIUS')?.value || 300);
 

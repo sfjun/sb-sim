@@ -54,7 +54,10 @@ function savePortsToStorage(portArray) {
 
     fetch(`/api/gcs/ports/${encodeURIComponent(group)}`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+            "Content-Type": "application/json",
+            "X-Admin-Token": window.GCS_AUTH ? window.GCS_AUTH.getToken() : ""
+        },
         body: JSON.stringify(sorted)
     })
         .then(res => {
@@ -5126,7 +5129,11 @@ window.renderStage3DGuideLine = function (stageKey) {
             const altEl = document.getElementById("sitl-m-alt");
             if (altEl) altEl.textContent = `${curAlt.toFixed(1)} m(+${relAlt.toFixed(1)}m)`;
             const spdEl = document.getElementById("sitl-m-speed");
-            if (spdEl) spdEl.textContent = `dist3D > 0.05 ? ${(moveSpeed * simSpeedMultiplier).toFixed(1)} m / s : "0.0 m/s"`;
+            
+            // if (spdEl) spdEl.textContent = `dist3D > 0.05 ? ${(moveSpeed * simSpeedMultiplier).toFixed(1)} m / s : "0.0 m/s"`;
+            // 수정 권장
+            if (spdEl) spdEl.textContent = dist3D > 0.05 ? `${(moveSpeed * simSpeedMultiplier).toFixed(1)} m/s` : "0.0 m/s";
+            
             const bodyRad = Cesium.Math.toRadians(curHdgDeg);
             let rcFwd = 0, rcRight = 0, rcClimb = 0, rcYaw = 0;
             if (dist3D > 0.05) {
@@ -5894,7 +5901,10 @@ window.renderStage3DGuideLine = function (stageKey) {
                 try {
                     const res = await fetch("/api/gcs/groups", {
                         method: "POST",
-                        headers: { "Content-Type": "application/json" },
+                        headers: {
+                            "Content-Type": "application/json",
+                            "X-Admin-Token": window.GCS_AUTH ? window.GCS_AUTH.getToken() : ""
+                        },
                         body: JSON.stringify({ group_id: gId, group_name: gName })
                     });
                     const result = await res.json();
@@ -5992,38 +6002,137 @@ window.renderStage3DGuideLine = function (stageKey) {
         return null;
     }
 
-    window.applyFpvCameraPose = function () {
-        if (window._gcsViewpointMode !== "FPV") return;
-        if (typeof ws3d === "undefined" || !ws3d || !ws3d.viewer || !ws3d.viewer.camera) return;
+    // =========================================================================
+    // [관점 통합 제어] 조종자(OPERATOR) / 45도 상공뷰(FOLLOW_45) / 1인칭(FPV)
+    // =========================================================================
+    window._gcsViewpointMode = window._gcsViewpointMode || "OPERATOR";
+    window._gcsCameraGimbalPitchOffsetDeg = 0; // CH8 조종기 다이얼로 조절되는 상하 틸트 오프셋(도)
 
-        const pose = getActiveFlightDronePose();
+    window.applyFollow45CameraPose = function () {
+        if (typeof ws3d === "undefined" || !ws3d || !ws3d.viewer || typeof Cesium === "undefined") return;
+        const viewer = ws3d.viewer;
+        const pose = window._gcsManualPoseRef;
         if (!pose || isNaN(pose.lon) || isNaN(pose.lat)) return;
 
-        const viewer = ws3d.viewer;
-        if (viewer.camera._currentFlight) viewer.camera.cancelFlight();
+        // -45도 중심 + CH8 조종기 다이얼(-45° ~ +90° 오프셋 -> 최종 -85° ~ +45° 범위)
+        const offset = Number(window._gcsCameraGimbalPitchOffsetDeg) || 0;
+        const targetPitchDeg = Math.max(-85, Math.min(45, -45 + offset));
 
-        const headRad = Cesium.Math.toRadians(pose.heading);
+        const slantRangeM = 26.0;
+        let backDistM = 24.0;
+        let heightOffsetM = 0.0;
+
+        if (targetPitchDeg <= 0) {
+            // 하향 시선(-85° ~ 0°): 드론 뒤 대각선 위에서 내려다봄
+            const absRad = Cesium.Math.toRadians(Math.abs(targetPitchDeg));
+            backDistM = slantRangeM * Math.cos(absRad);
+            heightOffsetM = slantRangeM * Math.sin(absRad);
+        } else {
+            // 상향 시선(0° ~ +45°): 드론 뒤 24m 거리에서 주탑/고층 상단을 치켜올려 봄 (수면/지면 침범 방지)
+            const upRad = Cesium.Math.toRadians(targetPitchDeg);
+            backDistM = slantRangeM * Math.cos(upRad);
+            heightOffsetM = -Math.min(2.5, slantRangeM * Math.sin(upRad) * 0.15);
+        }
+
         const mPerDegLat = 111320.0;
         const mPerDegLon = 111320.0 * Math.cos(Cesium.Math.toRadians(pose.lat));
 
-        const backDistMeters = 5.5;
-        const upOffsetMeters = 1.8;
+        const camLon = pose.lon - (backDistM * Math.sin(pose.heading)) / mPerDegLon;
+        const camLat = pose.lat - (backDistM * Math.cos(pose.heading)) / mPerDegLat;
+        const camAlt = pose.alt + 0.4 + heightOffsetM;
 
-        const camLon = pose.lon - ((backDistMeters * Math.sin(headRad)) / mPerDegLon);
-        const camLat = pose.lat - ((backDistMeters * Math.cos(headRad)) / mPerDegLat);
-        const camAlt = pose.alt + upOffsetMeters;
-
-        viewer.trackedEntity = undefined;
         viewer.camera.lookAtTransform(Cesium.Matrix4.IDENTITY);
         viewer.camera.setView({
             destination: Cesium.Cartesian3.fromDegrees(camLon, camLat, camAlt),
             orientation: {
-                heading: headRad,
-                pitch: Cesium.Math.toRadians(pose.pitch),
+                heading: pose.heading,
+                pitch: Cesium.Math.toRadians(targetPitchDeg),
                 roll: 0.0
             }
         });
     };
+
+    window.applyFpvCameraPose = function () {
+        if (typeof ws3d === "undefined" || !ws3d || !ws3d.viewer || typeof Cesium === "undefined") return;
+        const viewer = ws3d.viewer;
+        const pose = window._gcsManualPoseRef;
+        if (!pose || isNaN(pose.lon) || isNaN(pose.lat)) return;
+
+        // 1인칭 관점: -10도 중심 + CH8 조종기 다이얼 -> 최종 -85° ~ +45° 짐벌 틸트
+        const offset = Number(window._gcsCameraGimbalPitchOffsetDeg) || 0;
+        const targetPitchDeg = Math.max(-85, Math.min(45, -10 + offset));
+
+        const mPerDegLat = 111320.0;
+        const mPerDegLon = 111320.0 * Math.cos(Cesium.Math.toRadians(pose.lat));
+        const noseAheadM = 0.8;
+        const camLon = pose.lon + (noseAheadM * Math.sin(pose.heading)) / mPerDegLon;
+        const camLat = pose.lat + (noseAheadM * Math.cos(pose.heading)) / mPerDegLat;
+
+        viewer.camera.lookAtTransform(Cesium.Matrix4.IDENTITY);
+        viewer.camera.setView({
+            destination: Cesium.Cartesian3.fromDegrees(camLon, camLat, pose.alt + 0.45),
+            orientation: {
+                heading: pose.heading,
+                pitch: Cesium.Math.toRadians(targetPitchDeg),
+                roll: 0.0
+            }
+        });
+    };
+
+    window.setGcsViewpointMode = function (mode) {
+        window._gcsViewpointMode = mode;
+        const radio = document.querySelector(`input[name="gcs_viewpoint_mode"][value="${mode}"]`);
+        if (radio) radio.checked = true;
+
+        if (typeof ws3d === "undefined" || !ws3d || !ws3d.viewer || typeof Cesium === "undefined") return;
+        const viewer = ws3d.viewer;
+
+        if (mode === "FOLLOW_45") {
+            if (window.TourSidebarMgr) window.TourSidebarMgr.stopOrbit();
+            window.applyFollow45CameraPose();
+            viewer.scene.requestRender();
+            return;
+        }
+
+        if (mode === "FPV") {
+            if (window.TourSidebarMgr) window.TourSidebarMgr.stopOrbit();
+            window.applyFpvCameraPose();
+            viewer.scene.requestRender();
+            return;
+        }
+
+        // "OPERATOR" (조종자 고정 시점)
+        if (window._isTourFreeCameraMode === true) {
+            const pose = window._gcsManualPoseRef;
+            if (pose && pose.lon && pose.lat) {
+                const mLat = 111320.0;
+                const mLon = 111320.0 * Math.cos(Cesium.Math.toRadians(pose.lat));
+                const backLon = pose.lon - (20.0 * Math.sin(pose.heading)) / mLon;
+                const backLat = pose.lat - (20.0 * Math.cos(pose.heading)) / mLat;
+                viewer.camera.lookAtTransform(Cesium.Matrix4.IDENTITY);
+                viewer.camera.setView({
+                    destination: Cesium.Cartesian3.fromDegrees(backLon, backLat, pose.alt + 10.0),
+                    orientation: {
+                        heading: pose.heading,
+                        pitch: Cesium.Math.toRadians(-25.0),
+                        roll: 0.0
+                    }
+                });
+            }
+            viewer.scene.requestRender();
+            return;
+        }
+
+        if (typeof window.restoreOperatorCameraView === "function") {
+            window.restoreOperatorCameraView();
+        }
+    };
+
+    document.querySelectorAll('input[name="gcs_viewpoint_mode"]').forEach(radio => {
+        radio.addEventListener("change", function () {
+            if (this.checked) window.setGcsViewpointMode(this.value);
+        });
+    });
 
     function bindFpvPreRenderHook() {
         if (typeof ws3d === "undefined" || !ws3d || !ws3d.viewer || !ws3d.viewer.scene) {

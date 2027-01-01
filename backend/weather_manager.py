@@ -94,23 +94,33 @@ class KmaUltraShortProvider:
     async def fetch(self, client: httpx.AsyncClient, lat: float, lon: float, icao: str | None = None) -> dict[str, Any]:
         if not self.service_key:
             raise RuntimeError("KMA_SERVICE_KEY 미설정")
-        base = datetime.now(KST) - timedelta(hours=1)  # 발표 지연을 고려한 직전 정시
+        now_kst = datetime.now(KST)
+        base = now_kst - timedelta(hours=1 if now_kst.minute >= 45 else 2)
         nx, ny = latlon_to_kma_grid(lat, lon)
-        response = await client.get("https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/getUltraSrtNcst", params={
+        response = await client.get("https://data.go.kr", params={
             "serviceKey": self.service_key, "pageNo": 1, "numOfRows": 60, "dataType": "JSON",
             "base_date": base.strftime("%Y%m%d"), "base_time": base.strftime("%H00"), "nx": nx, "ny": ny})
         response.raise_for_status()
-        body = response.json()["response"]["body"]
+        body = response.json().get("response", {}).get("body", {})
         if body.get("totalCount", 0) == 0:
             raise RuntimeError("기상청 관측값 미발표")
+
+        def _valid_obs(val: Any) -> float | None:
+            num = _number(val)
+            return None if (num is None or num <= -90 or num >= 900) else num
+
         items = {item["category"]: item["obsrValue"] for item in body["items"]["item"]}
-        return {"temperature": _number(items.get("T1H")), "humidity": _number(items.get("REH")),
-                "wind_speed": _number(items.get("WSD")), "wind_direction": _number(items.get("VEC")),
-                "precipitation_mm": _number(items.get("RN1")), 
-                # ✨ 수정: 아래 한 줄 추가
-                "precipitation_type": _number(items.get("PTY")), 
-                "observed_at": f"{base:%Y-%m-%d %H:00} KST",
-                "source": self.name, "kma_grid": {"nx": nx, "ny": ny}}
+        return {
+            "temperature": _valid_obs(items.get("T1H")),
+            "humidity": _valid_obs(items.get("REH")),
+            "wind_speed": _valid_obs(items.get("WSD")),
+            "wind_direction": _valid_obs(items.get("VEC")),
+            "precipitation_mm": _valid_obs(items.get("RN1")),
+            "precipitation_type": _valid_obs(items.get("PTY")),
+            "observed_at": f"{base:%Y-%m-%d %H:00} KST",
+            "source": self.name,
+            "kma_grid": {"nx": nx, "ny": ny}
+        }
 
 
 class MetarProvider:

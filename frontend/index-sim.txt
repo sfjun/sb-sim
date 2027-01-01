@@ -25,6 +25,10 @@
             visibility: hidden !important;
             pointer-events: none !important;
         }
+        /* 비로그인 시 관리자 전용 메뉴·탭·버튼 자동 숨김 */
+        body:not(.is-admin) .admin-only {
+            display: none !important;
+        }
     </style>
 
     <!-- 분리된 모듈 CSS -->
@@ -612,8 +616,7 @@
     <button type="button" id="sv-tab-op" class="sv-tab-btn" onclick="svSwitchTab('op')">Simulator</button>
     <button type="button" id="sv-tab-tour" class="sv-tab-btn" onclick="svSwitchTab('tour')">Tour</button>
     <button type="button" id="sv-tab-set" class="sv-tab-btn" onclick="svSwitchTab('set')">Setup</button>
-    <button type="button" id="sv-tab-admin" class="sv-tab-btn" onclick="svSwitchTab('admin')">관리자</button>
-
+    <button type="button" id="sv-tab-admin" class="sv-tab-btn admin-only" onclick="svSwitchTab('admin')">관리자</button>
     <!-- 3) 상단 바 통합 기체 연결 컨트롤러 -->
     <div style="margin-left: auto; display: flex; align-items: center; gap: 8px; flex-shrink: 0;">
         <button type="button" id="btnLogin" onclick="handleLogin()" style="padding: 6px 14px; background-color: #334155; color: #f8fafc; border: 1px solid #475569; border-radius: 4px; cursor: pointer; font-weight: 600;">
@@ -673,16 +676,16 @@
                 
                 </div>
                 <!-- 검색창(.search-box-container) 닫는 </div> 바로 아래에 추가 -->
-<div style="margin-bottom: 8px; width: 100%; display: flex; align-items: center; gap: 6px;">
-    <span>교육장:</span>
-    <select id="drone-group-select" style="flex:1; height:34px; background:#0f172a; color:#f8fafc; border:1px solid #334155; border-radius:6px; padding:0 8px; font-weight:700;">
-        <option value="">-- 교육장 선택 --</option>
-    </select>
-    <span>라인:</span>
-    <select id="drone-line-select"
-        style="width: auto; background: #020617; color: #38bdf8; border: 1px solid #334155; padding: 5px 8px; border-radius: 5px; font-size: 11.5px; font-weight: 700; cursor: pointer; outline: none;">
-    </select>
-</div>
+                <div style="margin-bottom: 8px; width: 100%; display: flex; align-items: center; gap: 6px;">
+                    <span>교육장:</span>
+                    <select id="drone-group-select" style="flex:1; height:34px; background:#0f172a; color:#f8fafc; border:1px solid #334155; border-radius:6px; padding:0 8px; font-weight:700;">
+                        <option value="">-- 교육장 선택 --</option>
+                    </select>
+                    <span>라인:</span>
+                    <select id="drone-line-select"
+                        style="width: auto; background: #020617; color: #38bdf8; border: 1px solid #334155; padding: 5px 8px; border-radius: 5px; font-size: 11.5px; font-weight: 700; cursor: pointer; outline: none;">
+                    </select>
+                </div>
 
                 <!-- [신규 추가] 2단 탭 메뉴 바 -->
                 <div id="gcs-left-panel-tabs" style="display: flex; border-bottom: 1px solid #334155; background: #0b1120; flex-shrink: 0;">
@@ -745,7 +748,7 @@
                         <h3 style="margin: 12px 0 6px 0;">FLIGHT LOG RECORD</h3>
                         <div style="display:flex; flex-direction:column; gap:8px; background:#0f172a; border:1px solid #1e293b; border-radius:6px; padding:10px; box-sizing:border-box;">
                             <!-- 개발/UI 테스트용 미연결 검사 우회 체크박스 -->
-                            <label style="display:flex; align-items:center; gap:6px; font-size:11.5px; color:#facc15; font-weight:700; cursor:pointer; user-select:none;">
+                            <label class="admin-only" style="display:flex; align-items:center; gap:6px; font-size:11.5px; color:#facc15; font-weight:700; cursor:pointer; user-select:none;">
                                 <input type="checkbox" id="chk-fl-bypass-connect" style="accent-color:#facc15; cursor:pointer; margin:0;">
                                 <span>🔧 미연결 검사 잠시 해제 (모달 테스트)</span>
                             </label>
@@ -760,75 +763,6 @@
         
                 <!-- [탭 2] 기존 첫 번째 창에 있던 'DRONE / FLIGHT STATUS ~ FLIGHT LOG & REPLAY' 전체 영역 -->
                 <div id="gcs-tab-status" class="gcs-lp-tab-pane" style="flex: 1; overflow-y: auto; padding: 6px; display: none;">
-                    <div class="sidebar-title">🚁비행옵션</div>
-                    <!-- 4대옵션: 가상조종기 | 시험장 규격, HUD창, 비행상황바 -->
-                    <div id="gcs-left-layer-toggles"
-                        style="display: grid; grid-template-columns: 1fr 1fr; row-gap: 7px; column-gap: 8px; padding: 8px 10px; background: rgba(15,23,42,0.75); border: 1px solid #334155; border-radius: 6px; font-family: inherit; font-size: 12px; line-height: 1.3; color: #e2e8f0; align-items: center;">
-                        <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; margin: 0; white-space: nowrap;">
-                            <input type="checkbox" id="chk-left-virtual-gamepad" onchange="toggleVirtualGamepadPanel(this.checked)"
-                                style="accent-color: #38bdf8; cursor: pointer; margin: 0;">
-                            <span>가상조종기</span>
-                        </label>
-                        <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; margin: 0; white-space: nowrap;">
-                            <input type="checkbox" id="chk-exam-course-grid" checked onchange="if(typeof toggleExamCourseGrid==='function') toggleExamCourseGrid(this.checked)"
-                                style="accent-color: #38bdf8; cursor: pointer; margin: 0;">
-                            <span>시험장 규격표시</span>
-                        </label>
-                        <!-- 2줄: HUD 창(2D/3D뷰) | 비행 상황바 -->
-                        <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; margin: 0; white-space: nowrap;">
-                            <input type="checkbox" id="chk-left-hud-view" onchange="toggleGcsHudVisibility(this.checked)"
-                                style="accent-color: #38bdf8; cursor: pointer; margin: 0;">
-                            <span>HUD 창(2D/3D뷰)</span>
-                        </label>
-                        <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; margin: 0; white-space: nowrap;">
-                            <input type="checkbox" id="chk-left-flight-status-bar" onchange="toggleClass1PlaybackBar(this.checked)"
-                                style="accent-color: #38bdf8; cursor: pointer; margin: 0;">
-                            <span>비행 상황바</span>
-                        </label>
-
-                        <!-- 3줄: 시설 -->
-                        <div style="grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; padding-top: 7px; margin-top: 1px; border-top: 1px solid #334155; white-space: nowrap;">
-                            <span style="font-weight: 700; color: #94a3b8; min-width: 44px;">시설:</span>
-                            <label style="display: inline-flex; align-items: center; gap: 4px; cursor: pointer; margin: 0;">
-                                <input type="radio" name="gcs_port_facility_type" id="radio-facility-port" value="PORT" style="accent-color: #38bdf8; cursor: pointer; margin: 0;">
-                                <span>포트</span>
-                            </label>
-                            <label style="display: inline-flex; align-items: center; gap: 4px; cursor: pointer; margin: 0;">
-                                <input type="radio" name="gcs_port_facility_type" id="radio-facility-drone" value="DRONE" checked style="accent-color: #38bdf8; cursor: pointer; margin: 0;">
-                                <span>드론</span>
-                            </label>
-                            <label style="display: inline-flex; align-items: center; gap: 4px; cursor: pointer; margin: 0;">
-                                <input type="radio" name="gcs_port_facility_type" id="radio-facility-vtol" value="VTOL" style="accent-color: #38bdf8; cursor: pointer; margin: 0;">
-                                <span>VTOL</span>
-                            </label>
-                        </div>
-                        <!-- 4줄: 관점 -->
-                        <div style="grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; white-space: nowrap;">
-                            <span style="font-weight: 700; color: #94a3b8; min-width: 44px;">관점:</span>
-                            <label style="display: inline-flex; align-items: center; gap: 4px; cursor: pointer; margin: 0;">
-                                <input type="radio" name="gcs_viewpoint_mode" id="radio-view-operator" value="OPERATOR" checked style="accent-color: #38bdf8; cursor: pointer; margin: 0;">
-                                <span>조종자</span>
-                            </label>
-                            <label style="display: inline-flex; align-items: center; gap: 4px; cursor: pointer; margin: 0;">
-                                <input type="radio" name="gcs_viewpoint_mode" id="radio-view-fpv" value="FPV" style="accent-color: #38bdf8; cursor: pointer; margin: 0;">
-                                <span>1인칭 관점</span>
-                            </label>
-                        </div>
-
-                        <!-- 5줄: 가이드 -->
-                        <div style="grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; white-space: nowrap;">
-                            <span style="font-weight: 700; color: #94a3b8; min-width: 44px;">가이드:</span>
-                            <label style="display: inline-flex; align-items: center; gap: 4px; cursor: pointer; margin: 0;">
-                                <input type="checkbox" id="chk-guide-gate-ring" checked style="accent-color: #38bdf8; cursor: pointer; margin: 0;">
-                                <span>게이트링</span>
-                            </label>
-                            <label style="display: inline-flex; align-items: center; gap: 4px; cursor: pointer; margin: 0;">
-                                <input type="checkbox" id="chk-guide-3d-solid" style="accent-color: #34d399; cursor: pointer; margin: 0;">
-                                <span>3D 입체</span>
-                            </label>
-                        </div>
-                    </div> <!-- ◀ 테두리 박스 닫는 태그 -->
-                                
                     <!-- 포트리스트,웨이포인트 리스트 -->
                     <div class="gcs-scroll-body">
                         <!-- <div class="gcs-section-label">📋포트리스트</div> -->
@@ -841,11 +775,11 @@
                                 <span style="color:#facc15; font-weight:800; font-size:11px; white-space:nowrap;">포트명:</span>
                                 <input type="text" id="gcs_port_name_input" placeholder="포트명 입력..."
                                     style="flex:1; min-width:0; background:#020617; color:#ffffff; border:1px solid #475569; border-radius:4px; padding:3px 6px; font-size:11px; font-weight:700; outline:none;">
-                                <button type="button" class="gcs-home-save-btn"
+                                <button type="button" class="gcs-home-save-btn admin-only"
                                     style="background:#f1c40f; color:#000; border:none; border-radius:4px; padding:3px 7px; font-size:10.5px; font-weight:800; cursor:pointer; white-space:nowrap;">
                                     💾 저장
                                 </button>
-                                <button type="button" class="gcs-home-delete-btn"
+                                <button type="button" class="gcs-home-delete-btn admin-only"
                                     style="background:#dc2626; color:#fff; border:none; border-radius:4px; padding:3px 7px; font-size:10.5px; font-weight:800; cursor:pointer; white-space:nowrap;">
                                     🗑️ 삭제
                                 </button>
@@ -1017,14 +951,95 @@
 
         <!-- 우클릭 컨텍스트 메뉴 부분 -->
         <div id="gcs_context_menu" style="display:none; position:fixed; background:#1e293b; border:1px solid #38bdf8; border-radius:6px; padding:4px 0; min-width:155px; box-shadow:0 8px 20px rgba(0,0,0,0.6); z-index:999999;">
-            <div id="ctx_menu_home" style="padding:8px 14px; color:#facc15; font-size:13px; font-weight:bold; cursor:pointer; border-bottom:1px solid #334155;">🏠홈 설정</div>
-            <div id="ctx_menu_port" style="padding:8px 14px; color:#38bdf8; font-size:13px; font-weight:bold; cursor:pointer; border-bottom:1px solid #334155;">🛸새포트 추가</div>
-            <div id="ctx_menu_wp" style="padding:8px 14px; color:#e2e8f0; font-size:13px; cursor:pointer; border-bottom:1px solid #334155;">📍경유지 추가</div>
-            <div id="ctx_menu_dest" style="padding:8px 14px; color:#f87171; font-size:13px; font-weight:bold; cursor:pointer;">🎯목적지 설정</div>
+            <div id="ctx_menu_home" class="admin-only" style="padding:8px 14px; color:#facc15; font-size:13px; font-weight:bold; cursor:pointer; border-bottom:1px solid #334155;">🏠홈 설정</div>
+            <div id="ctx_menu_port" class="admin-only" style="padding:8px 14px; color:#38bdf8; font-size:13px; font-weight:bold; cursor:pointer; border-bottom:1px solid #334155;">🛸새포트 추가</div>
+            <div id="ctx_menu_wp" class="admin-only" style="padding:8px 14px; color:#e2e8f0; font-size:13px; cursor:pointer; border-bottom:1px solid #334155;">📍경유지 추가</div>
+            <div id="ctx_menu_dest" class="admin-only" style="padding:8px 14px; color:#f87171; font-size:13px; font-weight:bold; cursor:pointer; border-bottom:1px solid #334155;">🎯목적지 설정</div>
+            <div id="ctx_menu_flight_opt" onclick="window.openGcsFlightOptionsModal(event)" style="padding:8px 14px; color:#34d399; font-size:13px; font-weight:bold; cursor:pointer;">⚙️ 비행옵션 설정</div>
         </div>
 
         <!-- 3D 지도 -->
         <div id="vmap"></div>
+
+
+        <!-- [정적 UI] 홈카드 하단 일자별 · 비행종류별(연동/수동) 비행기록 대시보드 -->
+        <div id="fl-home-summary-board"
+            style="display: none; position: absolute; width: 740px; max-height: 255px; background: rgba(15, 23, 42, 0.92); backdrop-filter: blur(8px); border: 1.5px solid rgba(56, 189, 248, 0.65); border-radius: 8px; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.7); z-index: 1500; pointer-events: auto; flex-direction: column; overflow: hidden; font-family: 'Malgun Gothic', sans-serif; color: #f8fafc;">
+            <!-- 헤더 바 -->
+            <div style="background: #1e293b; padding: 6px 10px; border-bottom: 1px solid #334155; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-shrink: 0;">
+                <span id="fl-board-academy-title" style="font-size: 12px; font-weight: 800; color: #facc15; white-space: nowrap;">
+                    🏠 교육장 · 일자별 비행기록 (연동 / 수동)
+                </span>
+
+                <!-- 일자별 양쪽 화살표 조회 컨트롤 -->
+                <div style="display: flex; align-items: center; gap: 6px;">
+                    <button type="button" id="fl-btn-prev-date" title="하루 전 날짜 보기"
+                        style="width: 26px !important; min-width: 26px !important; height: 24px !important; border-radius: 4px; border: 1px solid #38bdf8; background: #0f172a; color: #38bdf8; font-size: 12px; font-weight: bold; cursor: pointer; padding: 0; margin: 0; display: inline-flex; align-items: center; justify-content: center;">
+                        ◀
+                    </button>
+                    <span id="fl-board-date-label" style="font-size: 11.5px; font-weight: 800; color: #f8fafc; min-width: 132px; text-align: center; background: #020617; border: 1px solid #334155; border-radius: 4px; padding: 3px 8px;">
+                        📅 0000-00-00 (0건)
+                    </span>
+                    <button type="button" id="fl-btn-next-date" title="다음 날짜 보기"
+                        style="width: 26px !important; min-width: 26px !important; height: 24px !important; border-radius: 4px; border: 1px solid #38bdf8; background: #0f172a; color: #38bdf8; font-size: 12px; font-weight: bold; cursor: pointer; padding: 0; margin: 0; display: inline-flex; align-items: center; justify-content: center;">
+                        ▶
+                    </button>
+                </div>
+
+                <div style="display: flex; align-items: center; gap: 6px;">
+                    <button type="button" id="fl-btn-refresh-board" title="DB 새로고침"
+                        style="width: 24px !important; height: 24px !important; background: none; border: none; color: #38bdf8; font-size: 12px; cursor: pointer; padding: 0; margin: 0;">🔄</button>
+                    <button type="button" id="fl-btn-close-board" title="현황창 닫기"
+                        style="width: 24px !important; height: 24px !important; background: none; border: none; color: #94a3b8; font-size: 14px; font-weight: bold; cursor: pointer; padding: 0; margin: 0;">✕</button>
+                </div>
+            </div>
+
+            <!-- 본문: 좌측 [연동비행] | 중앙 구분선 | 우측 [수동비행] -->
+            <div style="padding: 8px; display: grid; grid-template-columns: 1fr 1px 1fr; gap: 8px; overflow-y: auto; align-items: stretch;">
+                <!-- 좌측: 연동비행 -->
+                <div style="background: rgba(2, 6, 23, 0.72); border: 1px solid #1e293b; border-radius: 6px; padding: 6px; display: flex; flex-direction: column; gap: 5px; min-width: 0;">
+                    <div style="font-size: 11.5px; font-weight: 800; color: #38bdf8; border-bottom: 1px solid #1e293b; padding-bottom: 4px; display: flex; justify-content: space-between; align-items: center;">
+                        <span>📡 연동비행</span>
+                        <span id="fl-live-count-badge" style="color: #94a3b8; font-size: 10.5px;">0건</span>
+                    </div>
+                    <div id="fl-board-live-list" style="display: flex; flex-direction: column; gap: 5px;"></div>
+                </div>
+
+                <!-- 중앙 세로 구분선 -->
+                <div style="background: #334155; width: 1px; height: 100%;"></div>
+
+                <!-- 우측: 수동비행 -->
+                <div style="background: rgba(2, 6, 23, 0.72); border: 1px solid #1e293b; border-radius: 6px; padding: 6px; display: flex; flex-direction: column; gap: 5px; min-width: 0;">
+                    <div style="font-size: 11.5px; font-weight: 800; color: #34d399; border-bottom: 1px solid #1e293b; padding-bottom: 4px; display: flex; justify-content: space-between; align-items: center;">
+                        <span>🎮 수동비행</span>
+                        <span id="fl-manual-count-badge" style="color: #94a3b8; font-size: 10.5px;">0건</span>
+                    </div>
+                    <div id="fl-board-manual-list" style="display: flex; flex-direction: column; gap: 5px;"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- [정적 템플릿] 비행기록 개별 항목 카드 -->
+        <template id="fl-log-item-template">
+            <div class="fl-log-card-item" title="클릭 시 해당 라인으로 얼라인 후 3D 리플레이 재생"
+                style="background: rgba(15, 23, 42, 0.92); border: 1px solid #334155; border-radius: 6px; padding: 6px 8px; cursor: pointer; transition: 0.15s;">
+                <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 3px;">
+                    <div style="display: flex; align-items: center; gap: 5px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                        <span class="tpl-log-line"
+                            style="background: rgba(56, 189, 248, 0.16); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.45); border-radius: 4px; padding: 1px 5px; font-size: 10px; font-weight: 800; flex-shrink: 0;">
+                            #1라인
+                        </span>
+                        <strong class="tpl-log-student" style="color: #f8fafc; font-size: 11.5px;">이름</strong>
+                        <span class="tpl-log-phone" style="color: #facc15; font-size: 11px; font-weight: 700;">(0000)</span>
+                        <span class="tpl-log-score" style="color: #34d399; font-size: 10px; display: none;"></span>
+                    </div>
+                    <span style="color: #34d399; font-size: 10.5px; font-weight: 800; flex-shrink: 0;">▶ 재생</span>
+                </div>
+                <div class="tpl-log-time" style="font-size: 10.5px; color: #cbd5e1; font-family: Consolas, monospace;">
+                    🕒 00:00 ~ 00:00 (0초)
+                </div>
+            </div>
+        </template>
         
         <!-- [정적 UI] 3D 지도 우측 상단 콤팩트 기상 & 상대 풍향계 바 -->
         <div id="gcs_map_weather_overlay" style="position:absolute; top:10px; right:12px; z-index:1010; display:flex; align-items:center; gap:10px; padding:5px 12px; background:rgba(15,23,42,0.88); backdrop-filter:blur(6px); border:1px solid rgba(56,189,248,0.45); border-radius:8px; box-shadow:0 4px 14px rgba(0,0,0,0.45); font-size:12px; color:#e2e8f0; white-space:nowrap; pointer-events:auto;">
@@ -1045,6 +1060,8 @@
             </span>
             <span style="color:#475569;">|</span>
             <span>⛅ <strong id="w-cond" style="color:#f8fafc;">--</strong></span>
+            <span style="color:#475569; margin:0 2px;">|</span>
+<span id="w-updated" style="font-size:10.5px; color:#94a3b8; font-weight:600; letter-spacing:-0.3px;">대기중</span>
         </div>
 
         <!-- ① HUD 창 (우측 상단) -->
@@ -1426,6 +1443,10 @@
                 style="display:flex; align-items:center; gap:8px; width:100%; text-align:left;">
                 <span>🛫</span><span>비행장관리</span>
             </button>
+            <button type="button" id="sv-admin-menu-users" class="sv-menu-btn" onclick="svSwitchAdminMenu('users')"
+                style="display:flex; align-items:center; gap:8px; width:100%; text-align:left;">
+                <span>👤</span><span>회원관리</span>
+            </button>
         </div>
 
         <!-- 우측 관리자 메인 컨텐츠 영역 -->
@@ -1461,6 +1482,114 @@
                         </thead>
                         <tbody id="sv-admin-airfield-tbody">
                             <tr><td colspan="3" style="text-align:center; padding:24px; color:#94a3b8;">목록을 불러오는 중...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            
+            <div id="sv-admin-section-users" style="display:none; flex-direction:column; gap:14px;">
+                <!-- 등록 폼 카드 (2행 그리드 정렬로 컬럼 높이 일치) -->
+                <div style="background:#0f172a; border:1px solid #1e293b; border-radius:8px; padding:16px 18px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+                        <span style="font-size:15px; font-weight:800; color:#34d399;">👤 회원관리 (사용자 · 교관 · 관리자)</span>
+                        <button type="button" onclick="window.svResetAdminMemberForm()"
+                            style="background:#1e293b; color:#94a3b8; border:1px solid #475569; border-radius:5px; padding:4px 10px; font-size:11.5px; cursor:pointer;">
+                            입력 초기화
+                        </button>
+                    </div>
+                    <input type="hidden" id="adm-member-edit-id" value="">
+
+                    <!-- 1행: 구분 · 이름 · 이메일 -->
+                    <div style="display:grid; grid-template-columns: 160px 1fr 1.4fr; gap:10px; margin-bottom:10px;">
+                        <div>
+                            <label style="display:block; font-size:11.5px; color:#94a3b8; font-weight:700; margin-bottom:5px;">구분 <span style="color:#f87171;">*</span></label>
+                            <select id="adm-user-role"
+                                style="width:100%; height:36px; background:#020617; color:#facc15; border:1px solid #475569; border-radius:6px; padding:0 8px; font-size:12.5px; font-weight:800; box-sizing:border-box;">
+                                <option value="USER">🎓 사용자(교육생)</option>
+                                <option value="INSTRUCTOR">🧭 교관</option>
+                                <option value="ADMIN">👑 관리자</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label style="display:block; font-size:11.5px; color:#94a3b8; font-weight:700; margin-bottom:5px;">이름 <span style="color:#f87171;">*</span></label>
+                            <input type="text" id="adm-user-name" placeholder="예: 홍길동"
+                                style="width:100%; height:36px; background:#020617; color:#ffffff; border:1px solid #475569; border-radius:6px; padding:0 10px; font-size:12.5px; font-weight:700; box-sizing:border-box;">
+                        </div>
+
+                        <div>
+                            <label style="display:block; font-size:11.5px; color:#94a3b8; font-weight:700; margin-bottom:5px;">이메일 <span style="color:#f87171;">*</span></label>
+                            <input type="email" id="adm-user-email" placeholder="예: hong@sunbee.kr"
+                                style="width:100%; height:36px; background:#020617; color:#38bdf8; border:1px solid #475569; border-radius:6px; padding:0 10px; font-size:12.5px; box-sizing:border-box;">
+                        </div>
+                    </div>
+
+                    <!-- 2행: 비밀번호 · 전화번호 · 비행장 검색 및 선택 · 등록 버튼 -->
+                    <div style="display:grid; grid-template-columns: 1fr 1fr 1.6fr auto; gap:10px; align-items:end;">
+                        <div>
+                            <label style="display:block; font-size:11.5px; color:#94a3b8; font-weight:700; margin-bottom:5px;">비밀번호 <span style="color:#64748b; font-weight:400;">(신규 필수)</span></label>
+                            <input type="password" id="adm-user-password" placeholder="수정 시 변경할 경우만 입력"
+                                style="width:100%; height:36px; background:#020617; color:#e2e8f0; border:1px solid #475569; border-radius:6px; padding:0 10px; font-size:12.5px; box-sizing:border-box;">
+                        </div>
+
+                        <div>
+                            <label style="display:block; font-size:11.5px; color:#94a3b8; font-weight:700; margin-bottom:5px;">전화번호 <span style="color:#f87171;">*</span></label>
+                            <input type="tel" id="adm-user-phone" placeholder="예: 010-1234-5678"
+                                style="width:100%; height:36px; background:#020617; color:#e2e8f0; border:1px solid #475569; border-radius:6px; padding:0 10px; font-size:12.5px; box-sizing:border-box;">
+                        </div>
+
+                        <div>
+                            <label style="display:block; font-size:11.5px; color:#94a3b8; font-weight:700; margin-bottom:5px;">비행장 선택 (검색 가능)</label>
+                            <div style="display:flex; gap:4px;">
+                                <input type="text" id="adm-user-airfield-search" placeholder="🔍 검색..."
+                                    oninput="window.filterAirfieldSelect('adm-user-airfield', this.value)"
+                                    style="width:105px; height:36px; background:#090f1d; color:#cbd5e1; border:1px solid #475569; border-radius:6px; padding:0 8px; font-size:12px; box-sizing:border-box;">
+                                <select id="adm-user-airfield"
+                                    style="flex:1; height:36px; background:#020617; color:#34d399; border:1px solid #475569; border-radius:6px; padding:0 8px; font-size:12.5px; font-weight:700; box-sizing:border-box;">
+                                    <option value="baseport">기본비행장 (비행장없음)</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <button type="button" onclick="svSubmitAdminUser()"
+                            style="height:36px; padding:0 20px; background:linear-gradient(135deg,#059669,#10b981); color:#ffffff; border:none; border-radius:6px; font-size:13px; font-weight:800; cursor:pointer; white-space:nowrap;">
+                            💾 등록/수정
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 등록 회원 목록 테이블 -->
+                <div style="background:#0f172a; border:1px solid #1e293b; border-radius:8px; overflow:hidden;">
+                    <div style="padding:10px 16px; background:#1e293b; border-bottom:1px solid #334155; display:flex; justify-content:space-between; align-items:center;">
+                        <div style="display:flex; align-items:center; gap:10px;">
+                            <span style="font-size:13px; font-weight:700; color:#e2e8f0;">📋 등록된 회원 목록</span>
+                            <select id="adm-user-filter-role" onchange="svRefreshAdminUserList()"
+                                style="height:26px; background:#0f172a; color:#38bdf8; border:1px solid #475569; border-radius:4px; padding:0 8px; font-size:11.5px; font-weight:700;">
+                                <option value="ALL">전체 보기</option>
+                                <option value="USER">사용자(교육생)</option>
+                                <option value="INSTRUCTOR">교관</option>
+                                <option value="ADMIN">관리자</option>
+                            </select>
+                        </div>
+                        <button type="button" onclick="svRefreshAdminUserList()"
+                            style="background:#334155; color:#38bdf8; border:1px solid #475569; border-radius:5px; padding:4px 10px; font-size:11.5px; font-weight:700; cursor:pointer;">
+                            🔄 새로고침
+                        </button>
+                    </div>
+
+                    <table class="sv-table" style="width:100%; border-collapse:collapse;">
+                        <thead>
+                            <tr>
+                                <th style="width:13%; padding:10px 14px; text-align:left;">구분</th>
+                                <th style="width:14%; padding:10px 14px; text-align:left;">이름</th>
+                                <th style="width:23%; padding:10px 14px; text-align:left;">이메일</th>
+                                <th style="width:17%; padding:10px 14px; text-align:left;">전화번호</th>
+                                <th style="width:18%; padding:10px 14px; text-align:left;">비행장</th>
+                                <th style="width:15%; padding:10px 14px; text-align:right;">관리</th>
+                            </tr>
+                        </thead>
+                        <tbody id="sv-admin-user-tbody">
+                            <tr><td colspan="6" style="text-align:center; padding:24px; color:#94a3b8;">목록을 불러오는 중...</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -1558,8 +1687,6 @@
         </div>
     </div>
 </div>
-
-
 
 
 <!-- [개편] 녹화 중지 및 DB 저장 정보 입력 확인 모달 -->
@@ -1817,6 +1944,264 @@
     </div>
 </div>
 
+
+<!-- [신규] 우클릭 메뉴 호출용 비행옵션 플로팅 창 -->
+<div id="gcs_flight_options_modal"
+    style="display: none; position: fixed; top: 110px; left: 50%; transform: translateX(-50%); width: 345px; max-width: 94vw; background: rgba(15, 23, 42, 0.96); backdrop-filter: blur(8px); border: 1.5px solid #38bdf8; border-radius: 10px; box-shadow: 0 14px 36px rgba(0, 0, 0, 0.8); z-index: 999995; overflow: hidden; font-family: 'Malgun Gothic', sans-serif; color: #e2e8f0; user-select: none;">
+    
+    <!-- 드래그 가능한 상단 헤더 -->
+    <div id="gcs_flight_options_header"
+        style="background: #1e293b; padding: 9px 14px; border-bottom: 1px solid #334155; display: flex; justify-content: space-between; align-items: center; cursor: move;">
+        <span style="font-size: 13px; font-weight: 800; color: #38bdf8;">🚁 비행옵션 설정</span>
+        <button type="button" onclick="window.closeGcsFlightOptionsModal()"
+            style="background: none; border: none; color: #94a3b8; font-size: 15px; font-weight: bold; cursor: pointer; padding: 0 4px; line-height: 1;">✕</button>
+    </div>
+
+    <!-- 기존 좌측 패널에서 분리한 비행옵션 컨트롤 본문 (ID 및 이벤트 100% 유지) -->
+    <div id="gcs-left-layer-toggles"
+        style="display: grid; grid-template-columns: 1fr 1fr; row-gap: 9px; column-gap: 10px; padding: 12px 14px; font-size: 12px; line-height: 1.3; color: #e2e8f0; align-items: center;">
+        <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; margin: 0; white-space: nowrap;">
+            <input type="checkbox" id="chk-left-virtual-gamepad" onchange="toggleVirtualGamepadPanel(this.checked)"
+                style="accent-color: #38bdf8; cursor: pointer; margin: 0;">
+            <span>가상조종기</span>
+        </label>
+        <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; margin: 0; white-space: nowrap;">
+            <input type="checkbox" id="chk-exam-course-grid" checked onchange="if(typeof toggleExamCourseGrid==='function') toggleExamCourseGrid(this.checked)"
+                style="accent-color: #38bdf8; cursor: pointer; margin: 0;">
+            <span>시험장 규격표시</span>
+        </label>
+
+        <!-- 2줄: HUD 창(2D/3D뷰) | 비행 상황바 -->
+        <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; margin: 0; white-space: nowrap;">
+            <input type="checkbox" id="chk-left-hud-view" onchange="toggleGcsHudVisibility(this.checked)"
+                style="accent-color: #38bdf8; cursor: pointer; margin: 0;">
+            <span>HUD 창(2D/3D뷰)</span>
+        </label>
+        <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; margin: 0; white-space: nowrap;">
+            <input type="checkbox" id="chk-left-flight-status-bar" onchange="toggleClass1PlaybackBar(this.checked)"
+                style="accent-color: #38bdf8; cursor: pointer; margin: 0;">
+            <span>비행 상황바</span>
+        </label>
+
+        <!-- 3줄: 시설 -->
+        <div style="grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; padding-top: 8px; margin-top: 2px; border-top: 1px solid #334155; white-space: nowrap;">
+            <span style="font-weight: 700; color: #94a3b8; min-width: 58px;">시설:</span>
+            <label style="display: inline-flex; align-items: center; gap: 4px; cursor: pointer; margin: 0;">
+                <input type="radio" name="gcs_port_facility_type" id="radio-facility-port" value="PORT" style="accent-color: #38bdf8; cursor: pointer; margin: 0;">
+                <span>포트</span>
+            </label>
+            <label style="display: inline-flex; align-items: center; gap: 4px; cursor: pointer; margin: 0;">
+                <input type="radio" name="gcs_port_facility_type" id="radio-facility-drone" value="DRONE" checked style="accent-color: #38bdf8; cursor: pointer; margin: 0;">
+                <span>드론</span>
+            </label>
+            <label style="display: inline-flex; align-items: center; gap: 4px; cursor: pointer; margin: 0;">
+                <input type="radio" name="gcs_port_facility_type" id="radio-facility-vtol" value="VTOL" style="accent-color: #38bdf8; cursor: pointer; margin: 0;">
+                <span>VTOL</span>
+            </label>
+        </div>
+
+        <!-- 4줄: 관점 -->
+        <div style="grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; white-space: nowrap;">
+            <span style="font-weight: 700; color: #94a3b8; min-width: 58px;">관점:</span>
+            <label style="display: inline-flex; align-items: center; gap: 4px; cursor: pointer; margin: 0;">
+                <input type="radio" name="gcs_viewpoint_mode" id="radio-view-operator" value="OPERATOR" checked style="accent-color: #38bdf8; cursor: pointer; margin: 0;">
+                <span>조종자</span>
+            </label>
+            <label style="display: inline-flex; align-items: center; gap: 4px; cursor: pointer; margin: 0;">
+                <input type="radio" name="gcs_viewpoint_mode" id="radio-view-fpv" value="FPV" style="accent-color: #38bdf8; cursor: pointer; margin: 0;">
+                <span>1인칭 관점</span>
+            </label>
+        </div>
+
+        <!-- 5줄: 가이드 -->
+        <div style="grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; white-space: nowrap;">
+            <span style="font-weight: 700; color: #94a3b8; min-width: 58px;">가이드:</span>
+            <label style="display: inline-flex; align-items: center; gap: 4px; cursor: pointer; margin: 0;">
+                <input type="checkbox" id="chk-guide-line" checked style="accent-color: #38bdf8; cursor: pointer; margin: 0;">
+                <span>가이드라인</span>
+            </label>
+            <label style="display: inline-flex; align-items: center; gap: 4px; cursor: pointer; margin: 0;">
+                <input type="checkbox" id="chk-guide-gate-ring" checked style="accent-color: #38bdf8; cursor: pointer; margin: 0;">
+                <span>게이트링</span>
+            </label>
+            <label style="display: inline-flex; align-items: center; gap: 4px; cursor: pointer; margin: 0;">
+                <input type="checkbox" id="chk-guide-3d-solid" style="accent-color: #34d399; cursor: pointer; margin: 0;">
+                <span>3D 입체</span>
+            </label>
+        </div>
+
+        <!-- 6줄: 드론사이즈 -->
+        <div style="grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; white-space: nowrap;">
+            <span style="font-weight: 700; color: #94a3b8; min-width: 58px;">드론:</span>
+            <label style="display: inline-flex; align-items: center; gap: 4px; cursor: pointer; margin: 0;">
+                <input type="radio" name="gcs_drone_size_scale" value="0.8" style="accent-color: #38bdf8; cursor: pointer; margin: 0;">
+                <span>소형(0.8)</span>
+            </label>
+            <label style="display: inline-flex; align-items: center; gap: 4px; cursor: pointer; margin: 0;">
+                <input type="radio" name="gcs_drone_size_scale" value="1.0" checked style="accent-color: #38bdf8; cursor: pointer; margin: 0;">
+                <span>중형(1.0)</span>
+            </label>
+            <label style="display: inline-flex; align-items: center; gap: 4px; cursor: pointer; margin: 0;">
+                <input type="radio" name="gcs_drone_size_scale" value="1.5" style="accent-color: #38bdf8; cursor: pointer; margin: 0;">
+                <span>대형(1.5)</span>
+            </label>
+        </div>
+
+        <!-- 7줄: 음량 -->
+        <div style="grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; white-space: nowrap;">
+            <span style="font-weight: 700; color: #94a3b8; min-width: 58px;">음량:</span>
+            <label style="display: inline-flex; align-items: center; gap: 3px; cursor: pointer; margin: 0;">
+                <input type="radio" name="gcs_audio_volume_level" value="0" style="accent-color: #f87171; cursor: pointer; margin: 0;">
+                <span>무음(X)</span>
+            </label>
+            <label style="display: inline-flex; align-items: center; gap: 3px; cursor: pointer; margin: 0;">
+                <input type="radio" name="gcs_audio_volume_level" value="0.8" style="accent-color: #38bdf8; cursor: pointer; margin: 0;">
+                <span>작게(0.8)</span>
+            </label>
+            <label style="display: inline-flex; align-items: center; gap: 3px; cursor: pointer; margin: 0;">
+                <input type="radio" name="gcs_audio_volume_level" value="1.0" checked style="accent-color: #38bdf8; cursor: pointer; margin: 0;">
+                <span>보통</span>
+            </label>
+            <label style="display: inline-flex; align-items: center; gap: 3px; cursor: pointer; margin: 0;">
+                <input type="radio" name="gcs_audio_volume_level" value="1.5" style="accent-color: #38bdf8; cursor: pointer; margin: 0;">
+                <span>크게(1.5)</span>
+            </label>
+        </div>
+    </div>
+</div>
+
+
+<!-- 1) 통합 로그인 모달 -->
+<div id="gcs-auth-login-modal"
+    style="display:none; position:fixed; inset:0; background:rgba(2,6,23,0.78); backdrop-filter:blur(4px); z-index:1000000; align-items:center; justify-content:center; font-family:'Malgun Gothic',sans-serif;">
+    <div style="width:350px; max-width:94vw; background:#0f172a; border:1.5px solid #38bdf8; border-radius:10px; padding:18px; color:#f8fafc; box-shadow:0 16px 40px rgba(0,0,0,0.85);">
+        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #334155; padding-bottom:10px; margin-bottom:14px;">
+            <strong style="color:#38bdf8; font-size:15px;">🔐 로그인</strong>
+            <button type="button" onclick="window.closeAuthLoginModal()" style="background:none; border:none; color:#94a3b8; font-size:16px; cursor:pointer;">✕</button>
+        </div>
+
+        <div style="margin-bottom:10px;">
+            <label style="display:block; font-size:11.5px; color:#94a3b8; font-weight:700; margin-bottom:4px;">이메일 / 이름 / 전화번호</label>
+            <input type="text" id="login-identifier" placeholder="이메일, 이름 또는 전화번호 입력"
+                onkeyup="if(event.key==='Enter') document.getElementById('login-password').focus()"
+                style="width:100%; height:36px; background:#1e293b; color:#fff; border:1px solid #475569; border-radius:6px; padding:0 10px; font-size:13px; box-sizing:border-box;">
+        </div>
+
+        <div style="margin-bottom:14px;">
+            <label style="display:block; font-size:11.5px; color:#94a3b8; font-weight:700; margin-bottom:4px;">비밀번호</label>
+            <input type="password" id="login-password" placeholder="비밀번호 입력"
+                onkeyup="if(event.key==='Enter') window.submitMemberLogin()"
+                style="width:100%; height:36px; background:#1e293b; color:#fff; border:1px solid #475569; border-radius:6px; padding:0 10px; font-size:13px; box-sizing:border-box;">
+        </div>
+
+        <button type="button" onclick="window.submitMemberLogin()"
+            style="width:100%; height:38px; background:linear-gradient(135deg,#0284c7,#059669); color:#fff; border:none; border-radius:6px; font-size:13.5px; font-weight:800; cursor:pointer; margin-bottom:10px;">
+            로그인
+        </button>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; padding-top:8px; border-top:1px solid #1e293b; font-size:12px;">
+            <button type="button" onclick="window.openRegisterModal('REGISTER')"
+                style="background:none; border:none; color:#34d399; font-weight:800; cursor:pointer; padding:0;">
+                📝 회원가입
+            </button>
+            <button type="button" onclick="window.openRegisterModal('RESET')"
+                style="background:none; border:none; color:#facc15; font-weight:700; cursor:pointer; padding:0;">
+                🔑 비밀번호 재설정
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- 2) 회원가입 & 비밀번호 재설정 모달 -->
+<div id="gcs-register-modal"
+    style="display:none; position:fixed; inset:0; background:rgba(2,6,23,0.82); backdrop-filter:blur(4px); z-index:1000001; align-items:center; justify-content:center; font-family:'Malgun Gothic',sans-serif;">
+    <div style="width:390px; max-width:94vw; background:#0f172a; border:1.5px solid #34d399; border-radius:10px; padding:18px; color:#f8fafc; box-shadow:0 16px 40px rgba(0,0,0,0.85);">
+        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #334155; padding-bottom:10px; margin-bottom:12px;">
+            <strong id="reg-modal-title" style="color:#34d399; font-size:15px;">📝 회원가입</strong>
+            <button type="button" onclick="window.closeRegisterModal()" style="background:none; border:none; color:#94a3b8; font-size:16px; cursor:pointer;">✕</button>
+        </div>
+
+        <div id="reg-reset-guide" style="display:none; background:rgba(250,204,21,0.12); border:1px solid #ca8a04; color:#fde047; font-size:11.5px; padding:7px 10px; border-radius:6px; margin-bottom:10px;">
+            * 가입 시 등록한 <b>이름 · 이메일 · 전화번호</b>가 모두 일치하면 새 비밀번호로 재설정됩니다.
+        </div>
+
+        <div style="display:flex; flex-direction:column; gap:9px; font-size:12px;">
+            <!-- 1. 구분 (교관 / 사용자(교육생)) -->
+            <div id="reg-role-row">
+                <label style="display:block; color:#94a3b8; font-weight:700; margin-bottom:4px;">구분 <span style="color:#f87171;">*</span></label>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                    <label style="display:flex; align-items:center; justify-content:center; gap:6px; height:34px; background:#1e293b; border:1px solid #475569; border-radius:6px; cursor:pointer; font-weight:800;">
+                        <input type="radio" name="reg_member_role" value="USER" checked style="accent-color:#38bdf8;">
+                        <span>🎓 사용자(교육생)</span>
+                    </label>
+                    <label style="display:flex; align-items:center; justify-content:center; gap:6px; height:34px; background:#1e293b; border:1px solid #475569; border-radius:6px; cursor:pointer; font-weight:800;">
+                        <input type="radio" name="reg_member_role" value="INSTRUCTOR" style="accent-color:#34d399;">
+                        <span>🧭 교관</span>
+                    </label>
+                </div>
+            </div>
+
+            <!-- 2. 이름 -->
+            <div>
+                <label style="display:block; color:#94a3b8; font-weight:700; margin-bottom:4px;">이름 <span style="color:#f87171;">*</span></label>
+                <input type="text" id="reg-name" placeholder="예: 홍길동"
+                    style="width:100%; height:34px; background:#020617; color:#fff; border:1px solid #475569; border-radius:6px; padding:0 10px; font-size:13px; box-sizing:border-box;">
+            </div>
+
+            <!-- 3. 이메일 -->
+            <div>
+                <label style="display:block; color:#94a3b8; font-weight:700; margin-bottom:4px;">이메일 <span style="color:#f87171;">*</span></label>
+                <input type="email" id="reg-email" placeholder="예: hong@sunbee.kr"
+                    style="width:100%; height:34px; background:#020617; color:#38bdf8; border:1px solid #475569; border-radius:6px; padding:0 10px; font-size:13px; box-sizing:border-box;">
+            </div>
+
+            <!-- 4. 비밀번호 -->
+            <div>
+                <label id="reg-pw-label" style="display:block; color:#94a3b8; font-weight:700; margin-bottom:4px;">비밀번호 <span style="color:#f87171;">*</span></label>
+                <input type="password" id="reg-password" placeholder="비밀번호 입력"
+                    style="width:100%; height:34px; background:#020617; color:#fff; border:1px solid #475569; border-radius:6px; padding:0 10px; font-size:13px; box-sizing:border-box;">
+            </div>
+
+            <!-- 5. 비밀번호 확인 -->
+            <div>
+                <label style="display:block; color:#94a3b8; font-weight:700; margin-bottom:4px;">비밀번호 확인 <span style="color:#f87171;">*</span></label>
+                <input type="password" id="reg-password-confirm" placeholder="비밀번호 다시 입력"
+                    style="width:100%; height:34px; background:#020617; color:#fff; border:1px solid #475569; border-radius:6px; padding:0 10px; font-size:13px; box-sizing:border-box;">
+            </div>
+
+            <!-- 6. 전화번호 -->
+            <div>
+                <label style="display:block; color:#94a3b8; font-weight:700; margin-bottom:4px;">전화번호 <span style="color:#f87171;">*</span></label>
+                <input type="tel" id="reg-phone" placeholder="예: 010-1234-5678"
+                    style="width:100%; height:34px; background:#020617; color:#fff; border:1px solid #475569; border-radius:6px; padding:0 10px; font-size:13px; box-sizing:border-box;">
+            </div>
+
+            <!-- 7. 비행장 선택 (검색 포함) -->
+            <div id="reg-airfield-row">
+                <label style="display:block; color:#94a3b8; font-weight:700; margin-bottom:4px;">비행장 선택</label>
+                <input type="text" id="reg-airfield-search" placeholder="🔍 비행장 이름 검색..."
+                    oninput="window.filterAirfieldSelect('reg-airfield', this.value)"
+                    style="width:100%; height:30px; background:#090f1d; color:#cbd5e1; border:1px solid #334155; border-bottom:none; border-radius:6px 6px 0 0; padding:0 10px; font-size:12px; box-sizing:border-box;">
+                <select id="reg-airfield"
+                    style="width:100%; height:35px; background:#020617; color:#facc15; border:1px solid #475569; border-radius:0 0 6px 6px; padding:0 10px; font-size:13px; font-weight:700; box-sizing:border-box;">
+                    <option value="baseport">기본비행장 (비행장없음)</option>
+                </select>
+            </div>
+        </div>
+
+        <div style="display:flex; gap:8px; margin-top:14px;">
+            <button type="button" onclick="window.closeRegisterModal()"
+                style="flex:1; height:36px; background:#334155; color:#e2e8f0; border:none; border-radius:6px; font-weight:700; cursor:pointer;">
+                취소
+            </button>
+            <button type="button" id="reg-submit-btn" onclick="window.submitRegisterOrReset()"
+                style="flex:1.6; height:36px; background:#059669; color:#fff; border:none; border-radius:6px; font-weight:800; cursor:pointer;">
+                ✅ 가입 완료
+            </button>
+        </div>
+    </div>
+</div>
+
 <!-- 분리된 모듈 JS -->
 <script src="/static/legacy_js/map_3d.js"></script>
 <script src="/static/legacy_js/sitl_3d_bridge.js"></script>
@@ -1831,6 +2216,743 @@
 <script src="/static/legacy_js/sim-manager.js"></script>  
 <script src="/static/legacy_js/flight-log-manager.js"></script>     
 
+
+
+<!-- 통합 로그인 · 회원가입 · 비밀번호 재설정 -->
+<script>
+window._gcsAirfieldGroups = [];
+window._gcsAirfieldMap = {
+    baseport: '기본비행장(비행장없음)',
+    NONE: '기본비행장(비행장없음)',
+    ALL: '전체 비행장'
+};
+
+window.populateAirfieldSelectOptions = async function (selectIds) {
+    const mergedMap = new Map();
+    mergedMap.set('baseport', '기본비행장(비행장없음)');
+
+    // 1) 상단 교육장 드롭다운(#drone-group-select)에 이미 불러온 목록 우선 수집
+    const topSelect = document.getElementById('drone-group-select');
+    if (topSelect) {
+        Array.from(topSelect.options).forEach(function (opt) {
+            const val = (opt.value || '').trim();
+            const txt = (opt.textContent || '').trim();
+            if (!val || txt.includes('선택')) return;
+            mergedMap.set(val, val === 'baseport' ? '기본비행장(비행장없음)' : txt);
+        });
+    }
+
+    // 2) 서버 DB(/api/gcs/groups)에서 전체 비행장 목록 조회 (배열 및 {groups:[]} 양쪽 대응)
+    try {
+        const res = await fetch('/api/gcs/groups', { cache: 'no-store' });
+        if (res.ok) {
+            const raw = await res.json();
+            const list = Array.isArray(raw) ? raw : (Array.isArray(raw.groups) ? raw.groups : []);
+            list.forEach(function (g) {
+                const gid = String(g.group_id || g.id || '').trim();
+                const gname = String(g.group_name || g.name || gid).trim();
+                if (!gid) return;
+                mergedMap.set(gid, gid === 'baseport' ? '기본비행장(비행장없음)' : gname);
+            });
+        }
+    } catch (_) {}
+
+    window._gcsAirfieldGroups = [];
+    window._gcsAirfieldMap = {
+        baseport: '기본비행장(비행장없음)',
+        NONE: '기본비행장(비행장없음)',
+        ALL: '전체 비행장'
+    };
+
+    mergedMap.forEach(function (name, id) {
+        window._gcsAirfieldGroups.push({ group_id: id, group_name: name });
+        window._gcsAirfieldMap[id] = name;
+    });
+
+    (selectIds || []).forEach(function (id) {
+        window.filterAirfieldSelect(id, '');
+    });
+};
+
+window.filterAirfieldSelect = function (selectId, keyword) {
+    const sel = document.getElementById(selectId);
+    if (!sel) return;
+
+    const kw = (keyword || '').trim().toLowerCase();
+    const prevVal = sel.value || 'baseport';
+    sel.innerHTML = '';
+
+    const sourceList = (window._gcsAirfieldGroups && window._gcsAirfieldGroups.length > 0)
+        ? window._gcsAirfieldGroups
+        : [{ group_id: 'baseport', group_name: '기본비행장(비행장없음)' }];
+
+    const filtered = kw
+        ? sourceList.filter(function (g) {
+            return g.group_name.toLowerCase().includes(kw) || g.group_id.toLowerCase().includes(kw);
+        })
+        : sourceList;
+
+    if (filtered.length === 0) {
+        const emptyOpt = document.createElement('option');
+        emptyOpt.value = 'baseport';
+        emptyOpt.textContent = '검색 결과 없음';
+        sel.appendChild(emptyOpt);
+        return;
+    }
+
+    filtered.forEach(function (g) {
+        const opt = document.createElement('option');
+        opt.value = g.group_id;
+        opt.textContent = g.group_name;
+        sel.appendChild(opt);
+    });
+
+    if (Array.from(sel.options).some(function (o) { return o.value === prevVal; })) {
+        sel.value = prevVal;
+    } else {
+        sel.selectedIndex = 0;
+    }
+};
+
+window.svSwitchAdminMenu = async function (menuKey) {
+    const btnAir = document.getElementById('sv-admin-menu-airfield');
+    const btnUsr = document.getElementById('sv-admin-menu-users');
+    const secAir = document.getElementById('sv-admin-section-airfield');
+    const secUsr = document.getElementById('sv-admin-section-users');
+
+    if (btnAir) btnAir.classList.toggle('active', menuKey === 'airfield');
+    if (btnUsr) btnUsr.classList.toggle('active', menuKey === 'users');
+    if (secAir) secAir.style.display = (menuKey === 'airfield') ? 'flex' : 'none';
+    if (secUsr) secUsr.style.display = (menuKey === 'users') ? 'flex' : 'none';
+
+    if (menuKey === 'users') {
+        await window.populateAirfieldSelectOptions(['adm-user-airfield']);
+        await window.svRefreshAdminUserList();
+    } else if (typeof window.svRefreshAdminAirfieldList === 'function') {
+        window.svRefreshAdminAirfieldList();
+    }
+};
+
+window.svResetAdminMemberForm = function () {
+    document.getElementById('adm-member-edit-id').value = '';
+    document.getElementById('adm-user-role').value = 'USER';
+    document.getElementById('adm-user-name').value = '';
+    document.getElementById('adm-user-email').value = '';
+    document.getElementById('adm-user-password').value = '';
+    document.getElementById('adm-user-phone').value = '';
+    const searchEl = document.getElementById('adm-user-airfield-search');
+    if (searchEl) searchEl.value = '';
+    window.filterAirfieldSelect('adm-user-airfield', '');
+    document.getElementById('adm-user-airfield').value = 'baseport';
+};
+
+window.svRefreshAdminUserList = async function () {
+    const tbody = document.getElementById('sv-admin-user-tbody');
+    if (!tbody) return;
+
+    await window.populateAirfieldSelectOptions(['adm-user-airfield']);
+
+    const filterRole = document.getElementById('adm-user-filter-role')?.value || 'ALL';
+    try {
+        const res = await fetch('/api/admin/users?role=' + encodeURIComponent(filterRole), { cache: 'no-store' });
+        const data = await res.json();
+        const users = Array.isArray(data.users) ? data.users : [];
+        tbody.innerHTML = '';
+
+        if (users.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:22px; color:#94a3b8;">등록된 회원이 없습니다.</td></tr>';
+            return;
+        }
+
+        const roleMap = {
+            USER: { label: '🎓 사용자', color: '#38bdf8', bg: 'rgba(56,189,248,0.18)', border: '#0284c7' },
+            INSTRUCTOR: { label: '🧭 교관', color: '#34d399', bg: 'rgba(52,211,153,0.18)', border: '#059669' },
+            ADMIN: { label: '👑 관리자', color: '#facc15', bg: 'rgba(250,204,21,0.18)', border: '#ca8a04' }
+        };
+
+        users.forEach(function (u) {
+            const tr = document.createElement('tr');
+            tr.style.borderBottom = '1px solid #1e293b';
+
+            const rInfo = roleMap[u.role] || { label: u.role || '', color: '#fff', bg: '#1e293b', border: '#475569' };
+            const afKey = (!u.airfield || u.airfield === 'NONE') ? 'baseport' : u.airfield;
+            const airfieldLabel = window._gcsAirfieldMap[afKey] || afKey;
+
+            // 1열: 구분
+            const tdRole = document.createElement('td');
+            tdRole.style.padding = '9px 14px';
+            const badge = document.createElement('span');
+            badge.textContent = rInfo.label;
+            badge.style.cssText = 'padding:2px 7px; border-radius:4px; font-size:11px; font-weight:800; color:' + rInfo.color + '; background:' + rInfo.bg + '; border:1px solid ' + rInfo.border + ';';
+            tdRole.appendChild(badge);
+
+            // 2열: 이름
+            const tdName = document.createElement('td');
+            tdName.style.cssText = 'padding:9px 14px; font-weight:800; color:#ffffff;';
+            tdName.textContent = u.name || '-';
+
+            // 3열: 이메일
+            const tdEmail = document.createElement('td');
+            tdEmail.style.cssText = 'padding:9px 14px; color:#38bdf8;';
+            tdEmail.textContent = u.email || '-';
+
+            // 4열: 전화번호
+            const tdPhone = document.createElement('td');
+            tdPhone.style.cssText = 'padding:9px 14px; font-family:Consolas,monospace; color:#cbd5e1;';
+            tdPhone.textContent = u.phone || '-';
+
+            // 5열: 비행장
+            const tdAir = document.createElement('td');
+            tdAir.style.cssText = 'padding:9px 14px; color:#34d399; font-weight:700;';
+            tdAir.textContent = airfieldLabel;
+
+            // 6열: 관리(수정/삭제)
+            const tdAct = document.createElement('td');
+            tdAct.style.cssText = 'padding:9px 14px; text-align:right; white-space:nowrap;';
+
+            const editBtn = document.createElement('button');
+            editBtn.type = 'button';
+            editBtn.textContent = '수정';
+            editBtn.style.cssText = 'background:#1e293b; color:#38bdf8; border:1px solid #475569; border-radius:4px; padding:3px 8px; font-size:11px; cursor:pointer; margin-right:4px;';
+            editBtn.onclick = function () { window.svFillAdminUserForm(u); };
+
+            const delBtn = document.createElement('button');
+            delBtn.type = 'button';
+            delBtn.textContent = '삭제';
+            delBtn.style.cssText = 'background:#7f1d1d; color:#fecaca; border:1px solid #ef4444; border-radius:4px; padding:3px 8px; font-size:11px; cursor:pointer;';
+            delBtn.onclick = function () { window.svDeleteAdminUser(u.id, u.name); };
+
+            tdAct.appendChild(editBtn);
+            tdAct.appendChild(delBtn);
+
+            tr.append(tdRole, tdName, tdEmail, tdPhone, tdAir, tdAct);
+            tbody.appendChild(tr);
+        });
+    } catch (_) {
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:22px; color:#f87171;">회원 목록 조회 중 오류가 발생했습니다.</td></tr>';
+    }
+};
+
+window.svFillAdminUserForm = function (user) {
+    document.getElementById('adm-member-edit-id').value = user.id || '';
+    document.getElementById('adm-user-role').value = user.role || 'USER';
+    document.getElementById('adm-user-name').value = user.name || '';
+    document.getElementById('adm-user-email').value = user.email || '';
+    document.getElementById('adm-user-password').value = '';
+    document.getElementById('adm-user-phone').value = user.phone || '';
+    const searchEl = document.getElementById('adm-user-airfield-search');
+    if (searchEl) searchEl.value = '';
+    window.filterAirfieldSelect('adm-user-airfield', '');
+    const afVal = (!user.airfield || user.airfield === 'NONE') ? 'baseport' : user.airfield;
+    document.getElementById('adm-user-airfield').value = afVal;
+    document.getElementById('adm-user-name').focus();
+};
+
+window.svSubmitAdminUser = async function () {
+    const editId = document.getElementById('adm-member-edit-id').value;
+    const role = document.getElementById('adm-user-role').value;
+    const name = document.getElementById('adm-user-name').value.trim();
+    const email = document.getElementById('adm-user-email').value.trim();
+    const password = document.getElementById('adm-user-password').value.trim();
+    const phone = document.getElementById('adm-user-phone').value.trim();
+    const airfield = document.getElementById('adm-user-airfield').value || 'baseport';
+    if (!name || !email || !phone) {
+    alert('⚠️ 이름, 이메일, 전화번호를 모두 입력해 주세요.');
+    return;
+    }
+    const res = await fetch('/api/admin/users', {
+    method: 'POST',
+    headers: {
+        'Content-Type': 'application/json',
+        'X-Admin-Token': window.GCS_AUTH.getToken()
+    },
+    body: JSON.stringify({
+        member_id: editId ? Number(editId) : null,
+        role: role,
+        name: name,
+        email: email,
+        password: password,
+        phone: phone,
+        airfield: airfield
+    })
+});
+
+const data = await res.json().catch(function () { return {}; });
+if (!res.ok) {
+    alert('⚠️ 저장 실패: ' + (data.detail || res.status));
+    return;
+}
+window.svResetAdminMemberForm();
+await window.svRefreshAdminUserList();
+};
+
+window._regModalMode = 'REGISTER';
+
+window.GCS_AUTH = {
+    getToken: function () { return sessionStorage.getItem('gcs_auth_token') || ''; },
+    getUser: function () {
+        try { return JSON.parse(sessionStorage.getItem('gcs_auth_user') || 'null'); }
+        catch (_) { return null; }
+    },
+    isAdmin: function () {
+        const u = window.GCS_AUTH.getUser();
+        return Boolean(u && u.role === 'ADMIN');
+    }
+};
+
+window.syncAdminUiState = function () {
+    const user = window.GCS_AUTH.getUser();
+    const isAdmin = Boolean(user && user.role === 'ADMIN');
+    document.body.classList.toggle('is-admin', isAdmin);
+
+    const loginBtn = document.getElementById('btnLogin');
+    if (loginBtn) {
+        if (user) {
+            const icon = user.role === 'ADMIN' ? '👑' : (user.role === 'INSTRUCTOR' ? '🧭' : '🎓');
+            loginBtn.textContent = icon + ' ' + user.name + ' (로그아웃)';
+            loginBtn.style.backgroundColor = isAdmin ? '#059669' : '#0284c7';
+        } else {
+            loginBtn.textContent = '로그인';
+            loginBtn.style.backgroundColor = '#334155';
+        }
+    }
+};
+
+window.handleLogin = async function () {
+    const curUser = window.GCS_AUTH.getUser();
+    if (curUser) {
+        if (!confirm('[' + curUser.name + '] 로그아웃 하시겠습니까?')) return;
+        await fetch('/api/auth/logout', {
+            method: 'POST',
+            headers: { 'X-Admin-Token': window.GCS_AUTH.getToken() }
+        }).catch(function () {});
+        sessionStorage.removeItem('gcs_auth_token');
+        sessionStorage.removeItem('gcs_auth_user');
+        window.syncAdminUiState();
+        return;
+    }
+
+    const modal = document.getElementById('gcs-auth-login-modal');
+    if (modal) {
+        modal.style.display = 'flex';
+        const idInput = document.getElementById('login-identifier');
+        if (idInput) { idInput.value = ''; idInput.focus(); }
+        const pwInput = document.getElementById('login-password');
+        if (pwInput) pwInput.value = '';
+    }
+};
+
+window.closeAuthLoginModal = function () {
+    const modal = document.getElementById('gcs-auth-login-modal');
+    if (modal) modal.style.display = 'none';
+};
+
+window.submitMemberLogin = async function () {
+    const identifier = (document.getElementById('login-identifier')?.value || '').trim();
+    const password = (document.getElementById('login-password')?.value || '').trim();
+    if (!identifier || !password) {
+        alert('⚠️ 이메일/이름/전화번호와 비밀번호를 입력해 주세요.');
+        return;
+    }
+
+    const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ identifier: identifier, password: password })
+    });
+    const data = await res.json().catch(function () { return {}; });
+    if (!res.ok) {
+        alert('⚠️ ' + (data.detail || '로그인에 실패했습니다.'));
+        return;
+    }
+
+    sessionStorage.setItem('gcs_auth_token', data.token);
+    sessionStorage.setItem('gcs_auth_user', JSON.stringify(data.user));
+    window.closeAuthLoginModal();
+    window.syncAdminUiState();
+};
+
+window.openRegisterModal = async function (mode) {
+    window._regModalMode = mode || 'REGISTER';
+    window.closeAuthLoginModal();
+    if (typeof window.populateAirfieldSelectOptions === 'function') {
+        await window.populateAirfieldSelectOptions(['reg-airfield']);
+    }
+
+    const isReset = (window._regModalMode === 'RESET');
+    document.getElementById('reg-modal-title').textContent = isReset ? '🔑 비밀번호 재설정' : '📝 회원가입';
+    document.getElementById('reg-reset-guide').style.display = isReset ? 'block' : 'none';
+    document.getElementById('reg-role-row').style.display = isReset ? 'none' : 'block';
+    document.getElementById('reg-airfield-row').style.display = isReset ? 'none' : 'block';
+    document.getElementById('reg-pw-label').innerHTML = isReset
+        ? '새 비밀번호 <span style="color:#f87171;">*</span>'
+        : '비밀번호 <span style="color:#f87171;">*</span>';
+    document.getElementById('reg-submit-btn').textContent = isReset ? '🔑 비밀번호 재설정' : '✅ 가입 완료';
+
+    ['reg-name', 'reg-email', 'reg-password', 'reg-password-confirm', 'reg-phone', 'reg-airfield-search'].forEach(function (id) {
+        const el = document.getElementById(id);
+        if (el) el.value = '';
+    });
+
+    const modal = document.getElementById('gcs-register-modal');
+    if (modal) modal.style.display = 'flex';
+    document.getElementById('reg-name')?.focus();
+};
+
+window.closeRegisterModal = function () {
+    const modal = document.getElementById('gcs-register-modal');
+    if (modal) modal.style.display = 'none';
+};
+
+window.submitRegisterOrReset = async function () {
+    const name = document.getElementById('reg-name').value.trim();
+    const email = document.getElementById('reg-email').value.trim();
+    const password = document.getElementById('reg-password').value.trim();
+    const pwConfirm = document.getElementById('reg-password-confirm').value.trim();
+    const phone = document.getElementById('reg-phone').value.trim();
+
+    if (!name || !email || !password || !phone) {
+        alert('⚠️ 이름, 이메일, 비밀번호, 전화번호를 모두 입력해 주세요.');
+        return;
+    }
+    if (password !== pwConfirm) {
+        alert('⚠️ 비밀번호와 비밀번호 확인이 일치하지 않습니다.');
+        document.getElementById('reg-password-confirm').focus();
+        return;
+    }
+
+    if (window._regModalMode === 'RESET') {
+        const res = await fetch('/api/auth/reset-password', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name: name, email: email, phone: phone, new_password: password })
+        });
+        const data = await res.json().catch(function () { return {}; });
+        if (!res.ok) {
+            alert('⚠️ ' + (data.detail || '비밀번호 재설정에 실패했습니다.'));
+            return;
+        }
+        alert('✅ 비밀번호가 재설정되었습니다. 새 비밀번호로 로그인해 주세요.');
+        window.closeRegisterModal();
+        window.handleLogin();
+        return;
+    }
+
+    const role = document.querySelector('input[name="reg_member_role"]:checked')?.value || 'USER';
+    const airfield = document.getElementById('reg-airfield')?.value || 'baseport';
+
+    const res = await fetch('/api/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ role: role, name: name, email: email, password: password, phone: phone, airfield: airfield })
+    });
+    const data = await res.json().catch(function () { return {}; });
+    if (!res.ok) {
+        alert('⚠️ ' + (data.detail || '회원가입에 실패했습니다.'));
+        return;
+    }
+
+    alert('✅ 회원가입이 완료되었습니다. 로그인해 주세요.');
+    window.closeRegisterModal();
+    window.handleLogin();
+};
+
+window.svDeleteAdminUser = async function (memberId, memberName) {
+    if (!confirm('🗑️ [' + memberName + '] 회원을 삭제하시겠습니까?')) return;
+    const res = await fetch('/api/admin/users/' + memberId, {
+        method: 'DELETE',
+        headers: { 'X-Admin-Token': window.GCS_AUTH.getToken() }
+    });
+    if (res.ok && typeof window.svRefreshAdminUserList === 'function') {
+        window.svRefreshAdminUserList();
+    } else {
+        alert('⚠️ 삭제 권한이 없거나 오류가 발생했습니다.');
+    }
+};
+
+document.addEventListener('DOMContentLoaded', async function () {
+    const token = window.GCS_AUTH.getToken();
+    if (token) {
+        try {
+            const res = await fetch('/api/auth/me', { headers: { 'X-Admin-Token': token } });
+            const data = await res.json();
+            if (!data.logged_in) {
+                sessionStorage.removeItem('gcs_auth_token');
+                sessionStorage.removeItem('gcs_auth_user');
+            }
+        } catch (_) {
+            sessionStorage.removeItem('gcs_auth_token');
+            sessionStorage.removeItem('gcs_auth_user');
+        }
+    }
+    window.syncAdminUiState();
+});
+</script>
+
+<!-- 관리자 회원관리 테이블 · 등록 · 수정 · 삭제 -->
+ <script>
+window.svSwitchAdminMenu = async function (menuKey) {
+    const btnAir = document.getElementById('sv-admin-menu-airfield');
+    const btnUsr = document.getElementById('sv-admin-menu-users');
+    const secAir = document.getElementById('sv-admin-section-airfield');
+    const secUsr = document.getElementById('sv-admin-section-users');
+
+    if (btnAir) btnAir.classList.toggle('active', menuKey === 'airfield');
+    if (btnUsr) btnUsr.classList.toggle('active', menuKey === 'users');
+    if (secAir) secAir.style.display = (menuKey === 'airfield') ? 'flex' : 'none';
+    if (secUsr) secUsr.style.display = (menuKey === 'users') ? 'flex' : 'none';
+
+    if (menuKey === 'users') {
+        await window.populateAirfieldSelectOptions(['adm-user-airfield']);
+        window.svRefreshAdminUserList();
+    } else if (typeof window.svRefreshAdminAirfieldList === 'function') {
+        window.svRefreshAdminAirfieldList();
+    }
+};
+
+window.svResetAdminMemberForm = function () {
+    document.getElementById('adm-member-edit-id').value = '';
+    document.getElementById('adm-user-role').value = 'USER';
+    document.getElementById('adm-user-name').value = '';
+    document.getElementById('adm-user-email').value = '';
+    document.getElementById('adm-user-password').value = '';
+    document.getElementById('adm-user-phone').value = '';
+    const searchEl = document.getElementById('adm-user-airfield-search');
+    if (searchEl) searchEl.value = '';
+    window.filterAirfieldSelect('adm-user-airfield', '');
+    document.getElementById('adm-user-airfield').value = 'baseport';
+};
+
+window.svSubmitAdminUser = async function () {
+    const editId = document.getElementById('adm-member-edit-id').value;
+    const role = document.getElementById('adm-user-role').value;
+    const name = document.getElementById('adm-user-name').value.trim();
+    const email = document.getElementById('adm-user-email').value.trim();
+    const password = document.getElementById('adm-user-password').value.trim();
+    const phone = document.getElementById('adm-user-phone').value.trim();
+    const airfield = document.getElementById('adm-user-airfield').value || 'baseport';
+
+    if (!name || !email || !phone) {
+        alert('⚠️ 이름, 이메일, 전화번호를 모두 입력해 주세요.');
+        return;
+    }
+
+    const res = await fetch('/api/admin/users', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-Admin-Token': window.GCS_AUTH.getToken()
+        },
+        body: JSON.stringify({
+            member_id: editId ? Number(editId) : null,
+            role: role,
+            name: name,
+            email: email,
+            password: password,
+            phone: phone,
+            airfield: airfield
+        })
+    });
+
+    const data = await res.json().catch(function () { return {}; });
+    if (!res.ok) {
+        alert('⚠️ 저장 실패: ' + (data.detail || res.status));
+        return;
+    }
+
+    window.svResetAdminMemberForm();
+    window.svRefreshAdminUserList();
+};
+
+window.svDeleteAdminUser = async function (memberId, memberName) {
+    if (!confirm('🗑️ [' + memberName + '] 회원을 삭제하시겠습니까?')) return;
+
+    const res = await fetch('/api/admin/users/' + memberId, {
+        method: 'DELETE',
+        headers: { 'X-Admin-Token': window.GCS_AUTH.getToken() }
+    });
+    if (res.ok) {
+        window.svRefreshAdminUserList();
+    } else {
+        alert('⚠️ 삭제 권한이 없거나 오류가 발생했습니다.');
+    }
+};
+
+document.addEventListener('DOMContentLoaded', async function () {
+    const token = window.GCS_AUTH.getToken();
+    if (token) {
+        try {
+            const res = await fetch('/api/auth/me', { headers: { 'X-Admin-Token': token } });
+            const data = await res.json();
+            if (!data.logged_in) {
+                sessionStorage.removeItem('gcs_auth_token');
+                sessionStorage.removeItem('gcs_auth_user');
+            }
+        } catch (_) {
+            sessionStorage.removeItem('gcs_auth_token');
+            sessionStorage.removeItem('gcs_auth_user');
+        }
+    }
+    window.syncAdminUiState();
+});
+
+<!-- 계정등록(사용자/교관) 메뉴 관리 -->
+window.svSwitchAdminMenu = function (menuKey) {
+    const btnAir = document.getElementById('sv-admin-menu-airfield');
+    const btnUsr = document.getElementById('sv-admin-menu-users');
+    const secAir = document.getElementById('sv-admin-section-airfield');
+    const secUsr = document.getElementById('sv-admin-section-users');
+
+    if (btnAir) btnAir.classList.toggle('active', menuKey === 'airfield');
+    if (btnUsr) btnUsr.classList.toggle('active', menuKey === 'users');
+    if (secAir) secAir.style.display = (menuKey === 'airfield') ? 'flex' : 'none';
+    if (secUsr) secUsr.style.display = (menuKey === 'users') ? 'flex' : 'none';
+
+    if (menuKey === 'users') {
+        window.svRefreshAdminUserList();
+    } else if (typeof window.svRefreshAdminAirfieldList === 'function') {
+        window.svRefreshAdminAirfieldList();
+    }
+};
+
+window.svFillAdminUserForm = function (user) {
+    document.getElementById('adm-member-edit-id').value = user.id || '';
+    document.getElementById('adm-user-role').value = user.role || 'USER';
+    document.getElementById('adm-user-name').value = user.name || '';
+    document.getElementById('adm-user-email').value = user.email || '';
+    document.getElementById('adm-user-password').value = '';
+    document.getElementById('adm-user-phone').value = user.phone || '';
+    const searchEl = document.getElementById('adm-user-airfield-search');
+    if (searchEl) searchEl.value = '';
+    window.filterAirfieldSelect('adm-user-airfield', '');
+    const afVal = (!user.airfield || user.airfield === 'NONE') ? 'baseport' : user.airfield;
+    document.getElementById('adm-user-airfield').value = afVal;
+    document.getElementById('adm-user-name').focus();
+};
+
+window.svSubmitAdminUser = async function () {
+    const editId = document.getElementById('adm-member-edit-id').value;
+    const role = document.getElementById('adm-user-role').value;
+    const name = document.getElementById('adm-user-name').value.trim();
+    const email = document.getElementById('adm-user-email').value.trim();
+    const password = document.getElementById('adm-user-password').value.trim();
+    const phone = document.getElementById('adm-user-phone').value.trim();
+    const airfield = document.getElementById('adm-user-airfield').value || 'baseport';
+
+    if (!name || !email || !phone) {
+        alert('⚠️ 이름, 이메일, 전화번호를 모두 입력해 주세요.');
+        return;
+    }
+
+    const res = await fetch('/api/admin/users', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-Admin-Token': window.GCS_AUTH.getToken()
+        },
+        body: JSON.stringify({
+            member_id: editId ? Number(editId) : null,
+            role: role,
+            name: name,
+            email: email,
+            password: password,
+            phone: phone,
+            airfield: airfield
+        })
+    });
+
+    const data = await res.json().catch(function () { return {}; });
+    if (!res.ok) {
+        alert('⚠️ 저장 실패: ' + (data.detail || res.status));
+        return;
+    }
+
+    window.svResetAdminMemberForm();
+    window.svRefreshAdminUserList();
+};
+
+
+window.svDeleteAdminUser = async function (userId) {
+    if (!confirm(`🗑️ [${userId}] 계정을 삭제하시겠습니까?`)) return;
+
+    const res = await fetch(`/api/admin/users/${encodeURIComponent(userId)}`, {
+        method: 'DELETE',
+        headers: {
+            'X-Admin-Token': window.GCS_AUTH ? window.GCS_AUTH.getToken() : ''
+        }
+    });
+
+    if (res.ok) {
+        window.svRefreshAdminUserList();
+    } else {
+        alert('⚠️ 삭제 권한이 없거나 오류가 발생했습니다.');
+    }
+};
+</script>
+
+<!-- 비행옵션 플로팅 창 HTML & 제어 스크립트 추가 -->
+<script>
+window.openGcsFlightOptionsModal = function (e) {
+    if (e) {
+        e.stopPropagation();
+        e.preventDefault();
+    }
+    const ctxMenu = document.getElementById('gcs_context_menu');
+    if (ctxMenu) ctxMenu.style.display = 'none';
+
+    const modal = document.getElementById('gcs_flight_options_modal');
+    if (!modal) return;
+
+    // 우클릭한 지점 근처(화면 밖 이탈 방지)에 창 배치
+    if (e && typeof e.clientX === 'number' && typeof e.clientY === 'number') {
+        const w = 345, h = 265;
+        const left = Math.max(12, Math.min(window.innerWidth - w - 12, e.clientX - 40));
+        const top = Math.max(56, Math.min(window.innerHeight - h - 12, e.clientY - 20));
+        modal.style.transform = 'none';
+        modal.style.left = left + 'px';
+        modal.style.top = top + 'px';
+    }
+    modal.style.display = 'block';
+};
+
+window.closeGcsFlightOptionsModal = function () {
+    const modal = document.getElementById('gcs_flight_options_modal');
+    if (modal) modal.style.display = 'none';
+};
+
+// 비행옵션 플로팅 창 드래그 이동 바인딩
+document.addEventListener('DOMContentLoaded', () => {
+        const modal = document.getElementById('gcs_flight_options_modal');
+
+    const header = document.getElementById('gcs_flight_options_header');
+    if (!modal || !header) return;
+    let isDragging = false, startX = 0, startY = 0, origL = 0, origT = 0;
+    header.addEventListener('mousedown', (e) => {
+        if (e.target.tagName === 'BUTTON') return;
+        isDragging = true;
+        const r = modal.getBoundingClientRect();
+        startX = e.clientX;
+        startY = e.clientY;
+        origL = r.left;
+        origT = r.top;
+        modal.style.transform = 'none';
+        modal.style.left = origL + 'px';
+        modal.style.top = origT + 'px';
+        e.preventDefault();
+    });
+    document.addEventListener('mousemove', (e) => {
+        if (!isDragging) return;
+        const nextL = Math.max(8, Math.min(window.innerWidth - modal.offsetWidth - 8, origL + (e.clientX - startX)));
+        const nextT = Math.max(48, Math.min(window.innerHeight - modal.offsetHeight - 8, origT + (e.clientY - startY)));
+        modal.style.left = nextL + 'px';
+        modal.style.top = nextT + 'px';
+    });
+    document.addEventListener('mouseup', () => { isDragging = false; });
+});
+</script>
+
+
+<!-- 교육모드/투어모드 -->
 <script>
 window.gcsSelectedGroup = "";
 
@@ -2179,8 +3301,6 @@ document.addEventListener("DOMContentLoaded", () => {
     else window.switchMainView("launcher");
 });
 </script>
-
-
 
 <!-- // 1) 상단 로고 클릭 시 초기 로딩(런처) 화면으로 이동 -->
 <script>
